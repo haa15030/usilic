@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1457. **src/U_proto.sh: UbuntuもRESCUE_KERNEL_DEV=""に戻す(14GiBの/に8GB-rescue.imgが入らなかった)(2026-11-29)**
+    - 項目1401の続き(「増える量は要確認」のまま、実機で作ったのは今回が初めて)。外付けSSDを14(Ubuntu)+14(Debian)+80+残りで作り直し、Ubuntu の -u で「8GB-rescue: img 6485016KB > free 5407116KB (/mnt/ubuntu/opt)」「8GB-rescue.img: not created」。
+    - 原因: build-dep linux が rustc・rust-src・clang/libclang・llvm・default-jdk-headless 等(約1.7GB、/usr/lib/jvm 332M・rust-1.97 281M・/usr/src/rustc-1.97.1 301M・llvm-22 320M 等)を入れ、それがシステムとイメージ(rescue は / の区画に置く)の両方に入る。11/24 の 8GB-rescue.img(組み立ての環境なし)は約4.7GB で収まっていた。
+    - 直接のユーザー判断: Ubuntu も RESCUE_KERNEL_DEV=""(Debian の 4GB-rescue と同じ)。rescue の上の -k は、始めに `apt build-dep linux`・fakeroot・libncurses-dev を入れるので、ネットがあれば使える。Python 版は設定を U.sh から読むので変更なし。
+    - 残っていること(項目1379の保留と同じ): BASE.u に戻す時、python3-docutils・libpython3.14-dev(^python3・^libpython3 は記録に載せず外さない)が要する docutils-common・libexpat1-dev・zlib1g-dev が「not purged」。
+
 1456. **src/U_proto.sh・src/python: -aでOSの/のZFSプール(FreeBSDのzroot等)を選んでも読み込んだままにしない(2026-11-29)**
     - 項目1451の続き。Ubuntu の -a で zroot(FreeBSD の /)を選んでしまうと、マウントの前に `zpool import -N -f` で読み込み、マウントには失敗したのに読み込んだまま残った(U.opt にも zroot が書かれた)。そのまま FreeBSD を起動すると、別のホストが使っているプールになる(ユーザーの操作ミスから分かった)。
     - **変更**:

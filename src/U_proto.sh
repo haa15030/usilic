@@ -438,7 +438,9 @@ if [ "$ON_UBUNTU" ]; then
     NVIDIA_VER=615
     NVIDIA_LIST="nvidia-dkms-$NVIDIA_VER-open"
     NVIDIA_DESKTOP="nvidia-driver-$NVIDIA_VER-open"
-    RESCUE_KERNEL_DEV=y # 8GB-rescue は 4.3GB 程度で空きがある（4GB-rescue は作れない）
+    # 2026-11-29、直接のユーザー判断: "" に戻す（y だった。build-dep linux の rustc・clang・llvm・jdk 等で約1.7GB 増え、それが
+    # システムとイメージの両方に入るので、14GiB の / に 8GB-rescue.img（6.5GB の見積もり）が入らなかった。-k は始めに build-dep を入れる）
+    RESCUE_KERNEL_DEV=""
     NVIDIA_NOUVEAU_FW="linux-firmware-nvidia-graphics" # nouveau 用の GSP（約106MB。純正は nvidia-firmware-580 の方を使う）
     RESCUE_LIST=`echo " $RESCUE_LIST " | sed -e 's/ firefox-esr / firefox /'`
     if [ "$RESCUE_LIST_X" ]; then
