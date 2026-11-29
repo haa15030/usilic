@@ -101,7 +101,7 @@ make usilic</code></pre>
 <p>手順(1.)の表記の区別(FreeBSDと同じ。インストーラの画面の色に合わせて、設定項目名だけ色を変えてある):</p>
 <ul><li><span class="item-orange">設定項目名</span></li><li><strong>選択対象のハイライト表示</strong></li><li><code>自分で決めてよい値</code></li><li><em>キー入力</em></li><li>[Enterで選択]</li><li>「表示文字列」</li></ul>
 <h3>1. インストーラー</h3>
-<p>1台のSSDにUbuntuとDebianを並べ、UEFIでもBIOS(CSM)でも起動できるようにする例(片方だけなら、その節だけでよい)。<strong>Ubuntuを先に入れる</strong>(Debianを先に入れると、Ubuntuのインストーラは既にあるDebianの区画を「空き」として扱ってしまう)。どちらもUEFIで入れ、BIOSでの起動は最後にDebianから足す(下の「BIOS(CSM)でも起動できるようにする」)。</p>
+<p>1台のSSDにUbuntuとDebianを並べ、UEFIでもBIOS(CSM)でも起動できるようにする例(片方だけなら、その節だけでよい)。UbuntuとDebianはどちらを先に入れてもよい(2026-11-29訂正。以前「Debianを先に入れると、Ubuntuのインストーラは既にあるDebianの区画を『空き』として扱う」と書いたのは誤り。Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがあるが、上の方には区画ごとに出る。記憶装置をたくさんつないだマシンでは見落としやすい)。どちらもUEFIで入れ、BIOSでの起動は最後にDebianから足す(下の「BIOS(CSM)でも起動できるようにする」)。</p>
 <h4>Ubuntu 26.10(Server版のISO)</h4>
 <p>Desktop版ではなく<strong>Server版</strong>のISO(Desktop版は最小のインストールでもGNOMEが入る)。</p>
 <p><span class="item-orange">GNU GRUB</span> ＞ <strong>Try or Install Ubuntu Server</strong></p>
@@ -367,13 +367,13 @@ passwd
 echo 'PermitRootLogin yes' &gt;&gt; /etc/ssh/sshd_config
 service sshd onestart
 ifconfig re0 | grep 'inet '</code></pre>
-<p>(<code>re0</code>は <em>ifconfig -l</em> に出た名前に。USBメモリの<code>/etc</code>は書き込めないので、<code>/tmp</code>に写して重ねる。メモリの上だけなので再起動で消える)。Macから <em>ssh root@IPアドレス</em>。本体の画面は <em>exit</em> でインストーラに戻る。</p>
+<p>(<code>re0</code>は <em>ifconfig -l</em> に出た名前に。USBメモリの<code>/etc</code>は書き込めないので、<code>/tmp</code>に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では<code>'</code>は「:<em>」のキー、<code>|</code>はShift+「]}」のキー、<code>_</code>はShift+「-=」のキー。Macから *ssh root@IPアドレス</em>。本体の画面は <em>exit</em> でインストーラに戻る。</p>
 <p>2. RTL9210が読み込みの途中で落ちないよう、quirkを足して、ケースを抜き差しする(下の注意点を参照。sshはケースが落ちても切れない):</p>
 <pre class="key"><code>usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE
 usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_TEST_UNIT_READY
 usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_PREVENT_ALLOW
 usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_START_STOP</code></pre>
-<p>抜き差しした後、<em>dmesg | tail</em> で<code>quirks = 0xc005&lt;...&gt;</code>と出ればよい。<strong>ここからは再起動しない</strong>(quirkが消える)。</p>
+<p>抜き差しした後、<em>dmesg | tail</em> で<code>quirks = </code>が<code>0x0</code>でなければよい(インストーラでは<code>0x2</code>等、入れた後のシステムでは<code>0xc005</code>等。値は環境で変わる)。<strong>ここからは再起動しない</strong>(quirkが消える)。</p>
 <p>3. インストーラを[Install]から進め、<span class="item">Select Installation type</span>は[Packages](16.0-CURRENTの時。下の注意点を参照)、<span class="item">Partitioning</span>は[Shell]。区画を <em>gpart show da1</em> で確かめてから、sshで:</p>
 <pre class="key"><code>sysctl vfs.zfs.vdev.trim_on_init=0
 sysctl kern.cam.da.1.delete_method=DISABLE
@@ -394,8 +394,9 @@ zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
 : &gt; /tmp/bsdinstall_etc/fstab
 zfs list -r zroot</code></pre>
 <p>(<code>da1p6</code>・<code>da.1</code>はその時の名前に。最初の2行は、作る時に区画全体をTRIMしてケースが落ちるのを避ける。<code>compatibility=openzfs-2.3-linux</code>はLinuxからも読めるようにするため。前に作ったプールが残っていれば <em>zpool create</em> の代わりに <em>zpool import -f -o altroot=/mnt zroot</em> で、<em>zfs create</em> は要らない)。本体の画面で <em>exit</em> すると、ダウンロードと展開に進む。</p>
-<p>4. その後は1.と同じ(パスワード・時刻・ユーザー等)。<span class="item">Final Configuration</span>の[Finish]は<code>/etc/rc.conf</code>と<code>/boot/loader.conf</code>を書き直すので、設定は[Finish]の後の<span class="item">Manual Configuration</span>で[Yes]にしてから書く(sshで書くなら、どのパスにも<code>/mnt</code>を付けて、[Finish]の後に):</p>
-<pre class="key"><code>cat &gt;&gt; /boot/loader.conf &lt;&lt;'EOF'
+<p class="note">※<em>exit</em> しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span class="item">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span class="item">Partitioning</span>で再び[Shell]を選んで何もせず <em>exit</em> すると、<span class="item">Select System Components</span>に進む(作ったプールはそのまま残っている)。</p>
+<p>4. その後は1.と同じ(パスワード・時刻・ユーザー等)。<span class="item">Final Configuration</span>の[Finish]は<code>/etc/rc.conf</code>と<code>/boot/loader.conf</code>を書き直すので、設定は[Finish]の後、<span class="item">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは<code>/mnt</code>の下にある(<strong>下の<code>/mnt</code>を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない</strong>):</p>
+<pre class="key"><code>cat &gt;&gt; /mnt/boot/loader.conf &lt;&lt;'EOF'
 zfs_load="YES"
 kern.cam.boot_delay="10000"
 hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
@@ -403,12 +404,26 @@ hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
 hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
 hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
 EOF
-sysrc zfs_enable=YES
-mount -t msdosfs /dev/da1p1 /boot/efi
-mkdir -p /boot/efi/EFI/freebsd
-cp /boot/loader.efi /boot/efi/EFI/freebsd/loader.efi
-umount /boot/efi</code></pre>
-<p>(<code>da1p1</code>はEFIシステム区画。ほかのOSと共用でよい)。起動はファームウェアの起動メニュー(Gigabyteなら <em>F12</em>)か、GRUBからchainloadで<code>EFI/freebsd/loader.efi</code>。起動したら <em>zfs list -o name,mounted -r zroot</em> で<code>/home</code>等がマウントされているか、<em>dmesg | grep 'umass.*quirks'</em> で<code>0xc005</code>かを確かめる。</p>
+sysrc -R /mnt zfs_enable=YES
+mkdir -p /tmp/efi
+mount -t msdosfs /dev/da1p1 /tmp/efi
+mkdir -p /tmp/efi/EFI/freebsd
+cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
+umount /tmp/efi
+cat /mnt/boot/loader.conf
+sysrc -R /mnt zfs_enable</code></pre>
+<p>(<code>da1p1</code>はEFIシステム区画。ほかのOSと共用でよい。最後の2行で、書けたかを確かめる)。本体の画面で<span class="item">Manual Configuration</span>は[No]、[Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので<code>/mnt</code>と<code>-R /mnt</code>を外す。</p>
+<p>ファームウェアの起動メニューには<code>EFI/freebsd</code>を写しただけでは出ない(2026-11-29)。同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す:</p>
+<pre class="key"><code>cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
+if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
+    menuentry 'FreeBSD' {
+        search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+        chainloader /EFI/freebsd/loader.efi
+    }
+fi
+EOF
+update-grub</code></pre>
+<p>起動したら <em>zfs list -o name,mounted -r zroot</em> で<code>/home</code>等がマウントされているか、<em>dmesg | grep 'umass.*quirks'</em> で<code>0xc005</code>かを確かめる。</p>
 <h3>2.〜8.をスクリプトで進める(2026-11-07)</h3>
 <p>2.〜8.(9.の日本語入力の設定とusilicの起動の前まで)は、<code>tools/setup-freebsd.sh</code>で一度に実行できる。インストーラが終わって再起動し、rootでログインした所(<strong>別のマシンからsshでつなぎ、このページからコピペするのがよい</strong>。本体の画面で打つより間違えず、出力もそのまま貼れる。インストーラの[Add User Accounts]で作ったユーザーでsshし、<em>su -</em> でrootに)で:</p>
 <pre class="key"><code>env IGNORE_OSVERSION=yes pkg bootstrap -y &amp;&amp; env IGNORE_OSVERSION=yes pkg install -y git</code></pre>

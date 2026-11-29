@@ -156,7 +156,7 @@ Debian 13とUbuntu(26.10等)を、GUIの無い最低限のインストール(SSH
 ### 1. インストーラー
 
 1台のSSDにUbuntuとDebianを並べ、UEFIでもBIOS(CSM)でも起動できるようにする例(片方だけなら、その節だけでよい)。
-**Ubuntuを先に入れる**(Debianを先に入れると、Ubuntuのインストーラは既にあるDebianの区画を「空き」として扱ってしまう)。
+UbuntuとDebianはどちらを先に入れてもよい(2026-11-29訂正。以前「Debianを先に入れると、Ubuntuのインストーラは既にあるDebianの区画を『空き』として扱う」と書いたのは誤り。Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがあるが、上の方には区画ごとに出る。記憶装置をたくさんつないだマシンでは見落としやすい)。
 どちらもUEFIで入れ、BIOSでの起動は最後にDebianから足す(下の「BIOS(CSM)でも起動できるようにする」)。
 
 #### Ubuntu 26.10(Server版のISO)
@@ -720,7 +720,7 @@ service sshd onestart
 ifconfig re0 | grep 'inet '
 ```
 
-(`re0`は *ifconfig -l* に出た名前に。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
+(`re0`は *ifconfig -l* に出た名前に。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`|`はShift+「]}」のキー、`_`はShift+「-=」のキー。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
 
 2\. RTL9210が読み込みの途中で落ちないよう、quirkを足して、ケースを抜き差しする(下の注意点を参照。sshはケースが落ちても切れない):
 
@@ -731,7 +731,7 @@ usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_PREVENT_ALLOW
 usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_START_STOP
 ```
 
-抜き差しした後、*dmesg | tail* で`quirks = 0xc005<...>`と出ればよい。**ここからは再起動しない**(quirkが消える)。
+抜き差しした後、*dmesg | tail* で`quirks = `が`0x0`でなければよい(インストーラでは`0x2`等、入れた後のシステムでは`0xc005`等。値は環境で変わる)。**ここからは再起動しない**(quirkが消える)。
 
 3\. インストーラを[Install]から進め、<span style="color:#0097a7">Select Installation type</span>は[Packages](16.0-CURRENTの時。下の注意点を参照)、<span style="color:#0097a7">Partitioning</span>は[Shell]。区画を *gpart show da1* で確かめてから、sshで:
 
@@ -758,10 +758,12 @@ zfs list -r zroot
 
 (`da1p6`・`da.1`はその時の名前に。最初の2行は、作る時に区画全体をTRIMしてケースが落ちるのを避ける。`compatibility=openzfs-2.3-linux`はLinuxからも読めるようにするため。前に作ったプールが残っていれば *zpool create* の代わりに *zpool import -f -o altroot=/mnt zroot* で、*zfs create* は要らない)。本体の画面で *exit* すると、ダウンロードと展開に進む。
 
-4\. その後は1.と同じ(パスワード・時刻・ユーザー等)。<span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後の<span style="color:#0097a7">Manual Configuration</span>で[Yes]にしてから書く(sshで書くなら、どのパスにも`/mnt`を付けて、[Finish]の後に):
+※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。
+
+4\. その後は1.と同じ(パスワード・時刻・ユーザー等)。<span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**):
 
 ```key
-cat >> /boot/loader.conf <<'EOF'
+cat >> /mnt/boot/loader.conf <<'EOF'
 zfs_load="YES"
 kern.cam.boot_delay="10000"
 hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
@@ -769,14 +771,33 @@ hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
 hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
 hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
 EOF
-sysrc zfs_enable=YES
-mount -t msdosfs /dev/da1p1 /boot/efi
-mkdir -p /boot/efi/EFI/freebsd
-cp /boot/loader.efi /boot/efi/EFI/freebsd/loader.efi
-umount /boot/efi
+sysrc -R /mnt zfs_enable=YES
+mkdir -p /tmp/efi
+mount -t msdosfs /dev/da1p1 /tmp/efi
+mkdir -p /tmp/efi/EFI/freebsd
+cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
+umount /tmp/efi
+cat /mnt/boot/loader.conf
+sysrc -R /mnt zfs_enable
 ```
 
-(`da1p1`はEFIシステム区画。ほかのOSと共用でよい)。起動はファームウェアの起動メニュー(Gigabyteなら *F12*)か、GRUBからchainloadで`EFI/freebsd/loader.efi`。起動したら *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているか、*dmesg | grep 'umass.\*quirks'* で`0xc005`かを確かめる。
+(`da1p1`はEFIシステム区画。ほかのOSと共用でよい。最後の2行で、書けたかを確かめる)。本体の画面で<span style="color:#0097a7">Manual Configuration</span>は[No]、[Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
+
+ファームウェアの起動メニューには`EFI/freebsd`を写しただけでは出ない(2026-11-29)。同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す:
+
+```key
+cat >> /etc/grub.d/40_custom <<'EOF'
+if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
+    menuentry 'FreeBSD' {
+        search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+        chainloader /EFI/freebsd/loader.efi
+    }
+fi
+EOF
+update-grub
+```
+
+起動したら *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているか、*dmesg | grep 'umass.\*quirks'* で`0xc005`かを確かめる。
 
 ### 2.〜8.をスクリプトで進める(2026-11-07)
 
