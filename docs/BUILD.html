@@ -429,6 +429,7 @@ if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
 fi
 EOF
 update-grub</code></pre>
+<p class="note">※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで <em>ssh-keygen -R IPアドレス</em> を実行してから入り直す(初めの「Are you sure you want to continue connecting」は <em>yes</em>)。</p>
 <p>起動したら <em>zfs list -o name,mounted -r zroot</em> で<code>/home</code>等がマウントされているか、<em>dmesg | grep 'umass.*quirks'</em> で<code>0xc005</code>かを確かめる。</p>
 <h3>2.〜8.をスクリプトで進める(2026-11-07)</h3>
 <p>2.〜8.(9.の日本語入力の設定とusilicの起動の前まで)は、<code>tools/setup-freebsd.sh</code>で一度に実行できる。インストーラが終わって再起動し、rootでログインした所(<strong>別のマシンからsshでつなぎ、このページからコピペするのがよい</strong>。本体の画面で打つより間違えず、出力もそのまま貼れる。インストーラの[Add User Accounts]で作ったユーザーでsshし、<em>su -</em> でrootに)で:</p>

@@ -33408,6 +33408,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1455. **docs/BUILD.md(FreeBSD、1.の別法): インストーラにsshした後、入れたシステムへのsshはホスト鍵が違うのでssh-keygen -Rを(2026-11-29)**
+    - インストーラに root で ssh して作業した後、入れたシステムへ ssh するとエラーになった(ユーザーの報告)。IP アドレスが同じでもホスト鍵が違う。1.の末尾の ※ と同じ *ssh-keygen -R* を、1.の別法にも書く。
+
 1454. **docs/BUILD.md(FreeBSD): ファームウェアの起動メニューに出すため efibootmgr で登録する(2026-11-29)**
     - EFI/freebsd に loader.efi を写すだけでは NVRAM に登録されず、起動メニューに出ない([Partitioning]を[Shell]にすると bsdinstall は登録しない)。
     - GRUB から起動した FreeBSD で `efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD` → Z390UD の起動メニューに出て起動できた(ユーザーが確認)。GRUB の 40_custom は、それまでの起動用・GRUB から選ぶ用に残す。

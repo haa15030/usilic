@@ -807,6 +807,8 @@ EOF
 update-grub
 ```
 
+※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで *ssh-keygen -R IPアドレス* を実行してから入り直す(初めの「Are you sure you want to continue connecting」は *yes*)。
+
 起動したら *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているか、*dmesg | grep 'umass.\*quirks'* で`0xc005`かを確かめる。
 
 ### 2.〜8.をスクリプトで進める(2026-11-07)
