@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1456. **src/U_proto.sh・src/python: -aでOSの/のZFSプール(FreeBSDのzroot等)を選んでも読み込んだままにしない(2026-11-29)**
+    - 項目1451の続き。Ubuntu の -a で zroot(FreeBSD の /)を選んでしまうと、マウントの前に `zpool import -N -f` で読み込み、マウントには失敗したのに読み込んだまま残った(U.opt にも zroot が書かれた)。そのまま FreeBSD を起動すると、別のホストが使っているプールになる(ユーザーの操作ミスから分かった)。
+    - **変更**:
+      - _zfs_boot_pool(Python: zfs.is_boot_pool): bootfs があれば OS の / のプール。
+      - _zfs_dataset(zfs.dataset): OS の / のプールなら使わず、そこで読み込んだのなら `zpool export` して戻す。
+      - _list_zfs(list_zfs): 読み込まれている OS の / のプールは一覧に出さない(読み込まれていなければ分からないので出る)。
+      - add_strage: ZFS を選んだら、U.opt を書き換える前に _zfs_dataset で確かめ、だめならやめる(「not a STRAGE pool」をログに)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1455. **docs/BUILD.md(FreeBSD、1.の別法): インストーラにsshした後、入れたシステムへのsshはホスト鍵が違うのでssh-keygen -Rを(2026-11-29)**
     - インストーラに root で ssh して作業した後、入れたシステムへ ssh するとエラーになった(ユーザーの報告)。IP アドレスが同じでもホスト鍵が違う。1.の末尾の ※ と同じ *ssh-keygen -R* を、1.の別法にも書く。
 

@@ -178,6 +178,11 @@ def add_strage(env, log, ask, out):
         return
     part = chosen[0]
     strage = '/mnt/' + part.kind
+    if part.kind == 'zfs':  # 読み込めない・OSの/のプールなら、U.optを書き換える前にやめる
+        from . import zfs
+        if not zfs.dataset(env, part.uuid, out):
+            log.add('-a: %s: not a STRAGE pool (cannot import, or bootfs is set).' % part.uuid)
+            return
     # 選んだ区画が他の所(-fの/mnt/番号、デスクトップの/media/〜等)にマウントされていれば外す(ntfs-3g・exfat-fuseは
     # 同じ区画を2か所にマウントできず「already exclusively opened」で止まった)。使用中なら、U.optを書き換える前にやめる
     relink = []

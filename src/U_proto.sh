@@ -864,9 +864,25 @@ _zfs_import() { # guid $1 のプールを読み込み（済んでいればその
     _zfs_pool $1
 }
 
+_zfs_boot_pool() { # プール $1 が OS の / のプールか（bootfs がある）
+    local _b=`zpool get -H -o value bootfs $1 2>/dev/null`
+    [ "$_b" ] && [ "$_b" != "-" ]
+}
+
 _zfs_dataset() { # guid $1 のプールの STRAGE にするデータセット（プール名/data があればそれ、無ければプール名）
-    local _pool=`_zfs_import $1`
+    # OS の / のプール（bootfs のある FreeBSD の zroot 等）は STRAGE にしない。ここで読み込んだのなら export して戻す
+    # （2026-11-29、zroot を選んだら読み込んだまま残った。FreeBSD を起動すると別のホストが使っているプールになる）
+    local _pool=`_zfs_pool $1` _imported=""
     if [ ! "$_pool" ]; then
+        _pool=`_zfs_import $1`
+        _imported=1
+    fi
+    if [ ! "$_pool" ]; then
+        return 1
+    elif _zfs_boot_pool $_pool; then
+        if [ "$_imported" ]; then
+            zpool export $_pool
+        fi
         return 1
     elif zfs list -H -o name $_pool/data > /dev/null 2>&1; then
         echo $_pool/data
@@ -1550,7 +1566,9 @@ _list_zfs() { # _list_strage の ZFS（プールごとに1行）。読み込ん�
 	_pool=`_zfs_pool $_uuid`
 	_strage_gb="?"
 	_mp=""
-	if [ "$_pool" ]; then
+	if [ "$_pool" ] && _zfs_boot_pool $_pool; then
+	    continue # OS の / のプール（読み込まれている時だけ分かる）
+	elif [ "$_pool" ]; then
 	    _dataset=`_zfs_dataset $_uuid`
 	    _strage_gb=$((`zfs get -Hp -o value available $_dataset`/1000/1000/1000))
 	    _mp=`findmnt -no TARGET -S $_dataset 2>/dev/null | head -n1`
@@ -1678,6 +1696,10 @@ add_strage() { # -a)
 	_new=`echo $_STRAGE_INFO | sed -n 's/.*STRAGE=\([^ ]*\).*/\1/p'`
 	if ! _release_part $_uuid $_new; then # 使用中なら、U.opt を書き換える前にやめる
 	    echo "$1: close it (or '. U -f -'), then '. U -a' again. : $LINENO" >> /tmp/log.$TMP_LABEL
+	    return
+	fi
+	if [ "$_new" = "/mnt/zfs" ] && ! _zfs_dataset $_uuid > /dev/null; then # 読み込めない・OS の / のプールなら、U.opt を書き換える前にやめる
+	    echo "$1: $_uuid: not a STRAGE pool (cannot import, or bootfs is set). : $LINENO" >> /tmp/log.$TMP_LABEL
 	    return
 	fi
 	if [ "$ON_RAMDISK" ]; then

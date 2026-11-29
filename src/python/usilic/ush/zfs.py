@@ -33,11 +33,26 @@ def import_pool(env, guid, out=None):
     return pool(env, guid)
 
 
+def is_boot_pool(env, name):
+    """OSの/のプールか(bootfsがある)。"""
+    return env.system.output(['zpool', 'get', '-H', '-o', 'value', 'bootfs', name]).strip() not in ('', '-')
+
+
 def dataset(env, guid, out=None):
     """_zfs_dataset(): guidのプールのSTRAGEにするデータセット(プール名/dataがあればそれ、無ければプール名。
     読み込めなければ'')。"""
-    name = import_pool(env, guid, out)
+    # OSの/のプール(bootfsのあるFreeBSDのzroot等)はSTRAGEにしない。ここで読み込んだのならexportして戻す
+    # (2026-11-29、zrootを選んだら読み込んだまま残った。FreeBSDを起動すると別のホストが使っているプールになる)
+    name = pool(env, guid)
+    imported = False
     if not name:
+        name = import_pool(env, guid, out)
+        imported = True
+    if not name:
+        return ''
+    if is_boot_pool(env, name):
+        if imported:
+            env.system.run(['zpool', 'export', name])
         return ''
     if env.system.run(['zfs', 'list', '-H', '-o', 'name', name + '/data'])[0] == 0:
         return name + '/data'

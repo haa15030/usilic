@@ -82,6 +82,8 @@ def list_zfs(env, first, out):
             continue
         done.add(uuid)
         name, free, mount_point = zfs.pool(env, uuid), None, ''
+        if name and zfs.is_boot_pool(env, name):
+            continue  # OSの/のプール(読み込まれている時だけ分かる)
         if name:
             data = zfs.dataset(env, uuid)
             try:
