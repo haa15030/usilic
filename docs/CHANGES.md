@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1454. **docs/BUILD.md(FreeBSD): ファームウェアの起動メニューに出すため efibootmgr で登録する(2026-11-29)**
+    - EFI/freebsd に loader.efi を写すだけでは NVRAM に登録されず、起動メニューに出ない([Partitioning]を[Shell]にすると bsdinstall は登録しない)。
+    - GRUB から起動した FreeBSD で `efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD` → Z390UD の起動メニューに出て起動できた(ユーザーが確認)。GRUB の 40_custom は、それまでの起動用・GRUB から選ぶ用に残す。
+
 1453. **docs/BUILD.md: 実機で入れ直した結果の訂正(Ubuntu・Debianの順、JP106のキー、quirksの値、Updating repositories failed、Manual Configurationの書き先、GRUBからFreeBSD)(2026-11-29)**
     - 1.インストーラ: 「Ubuntuを先に入れる」は誤り。Ubuntuのインストーラは同じSSDを上下2か所に出し、下の方だけ見て区画が無いと思い込んだ(ユーザーの訂正)。
     - 1.の別法: インストーラのキーボードはUS配列(JP106で `'`・`|`・`_` の位置)。quirks は 0x0 でなければよい(インストーラでは 0x2 等だった)。Shell の exit 後に「Updating repositories failed」となった時の進め方。

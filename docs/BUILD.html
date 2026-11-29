@@ -413,7 +413,13 @@ umount /tmp/efi
 cat /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable</code></pre>
 <p>(<code>da1p1</code>はEFIシステム区画。ほかのOSと共用でよい。最後の2行で、書けたかを確かめる)。本体の画面で<span class="item">Manual Configuration</span>は[No]、[Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので<code>/mnt</code>と<code>-R /mnt</code>を外す。</p>
-<p>ファームウェアの起動メニューには<code>EFI/freebsd</code>を写しただけでは出ない(2026-11-29)。同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す:</p>
+<p>ファームウェアの起動メニューには<code>EFI/freebsd</code>を写しただけでは出ない(2026-11-29)。メニューに出るのはマザーボードのNVRAMに登録した項目(Ubuntu・Debianはインストーラが <em>efibootmgr</em> で登録する)と各ディスクの<code>\EFI\BOOT\BOOTX64.EFI</code>だけで、[Partitioning]を[Shell]にするとbsdinstallは登録しないため。入れたFreeBSDがGRUB等から(UEFIで)起動したら、rootで登録する:</p>
+<pre class="key"><code>mkdir -p /boot/efi
+mount -t msdosfs /dev/da1p1 /boot/efi
+efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD
+efibootmgr -v
+umount /boot/efi</code></pre>
+<p>(<em>efibootmgr -v</em> の一覧に<code>FreeBSD</code>が出れば、次からファームウェアの起動メニュー(Gigabyteなら <em>F12</em>)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利):</p>
 <pre class="key"><code>cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
 if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
     menuentry 'FreeBSD' {

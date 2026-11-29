@@ -783,7 +783,17 @@ sysrc -R /mnt zfs_enable
 
 (`da1p1`はEFIシステム区画。ほかのOSと共用でよい。最後の2行で、書けたかを確かめる)。本体の画面で<span style="color:#0097a7">Manual Configuration</span>は[No]、[Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
 
-ファームウェアの起動メニューには`EFI/freebsd`を写しただけでは出ない(2026-11-29)。同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す:
+ファームウェアの起動メニューには`EFI/freebsd`を写しただけでは出ない(2026-11-29)。メニューに出るのはマザーボードのNVRAMに登録した項目(Ubuntu・Debianはインストーラが *efibootmgr* で登録する)と各ディスクの`\EFI\BOOT\BOOTX64.EFI`だけで、[Partitioning]を[Shell]にするとbsdinstallは登録しないため。入れたFreeBSDがGRUB等から(UEFIで)起動したら、rootで登録する:
+
+```key
+mkdir -p /boot/efi
+mount -t msdosfs /dev/da1p1 /boot/efi
+efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD
+efibootmgr -v
+umount /boot/efi
+```
+
+(*efibootmgr -v* の一覧に`FreeBSD`が出れば、次からファームウェアの起動メニュー(Gigabyteなら *F12*)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利):
 
 ```key
 cat >> /etc/grub.d/40_custom <<'EOF'
