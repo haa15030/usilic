@@ -54,10 +54,11 @@ readonly SHM_LIST="home tmp var"
 # --- 4GB-rescue版パッケージリスト（任意）
 # -u は tools/setup-debian.sh（xorg・xfce4・fcitx5-mozc・日本語フォント・firefox-esr・mpv・usilicのビルド等）と
 # これを入れた状態を 4GB-rescue.img として保存する（setup-debian.sh が入れるものは書かない。RAMDISKの空きを残すため最小限に）
-RESCUE_LIST="gparted gdisk surf"
-# ?GB-rescue.img を作る間だけ外すもの（SSDのrootには後で戻す）。2026-11-30、直接のユーザー判断: rescue のブラウザは firefox-esr
-# （約300MB）でなく RESCUE_LIST の surf
-RESCUE_IMG_PURGE="firefox-esr"
+RESCUE_LIST="gparted gdisk"
+# ?GB-rescue.img を作る間だけ外すもの（SSDのrootには後で戻す）。2026-11-30、surf（firefox-esr の代わり、項目1463）は ""
+# に戻した（直接のユーザー判断: nouveau では落ち、ソフトで描かせても画面をクリックしても反応しなかった。4GB-rescue に
+# アプリを足すことは考えず、firefox で）
+RESCUE_IMG_PURGE=""
 # 推奨パッケージ（Recommends）を入れずに入れるもの。emacs は推奨で mailutils・exim4 も入り、GTK版と一緒だと
 # 4GBのRAMDISKに収まらなかった。emacs-nox を --no-install-recommends で入れると約190MB（Debian 13で収まった）
 RESCUE_LIST_NOREC="emacs-nox"
@@ -452,7 +453,7 @@ if [ "$ON_UBUNTU" ]; then
     RESCUE_KERNEL_DEV=""
     NVIDIA_NOUVEAU_FW="linux-firmware-nvidia-graphics" # nouveau 用の GSP（約106MB。純正は nvidia-firmware-580 の方を使う）
     RESCUE_LIST=`echo " $RESCUE_LIST " | sed -e 's/ firefox-esr / firefox /'`
-    RESCUE_IMG_PURGE=`echo " $RESCUE_IMG_PURGE " | sed -e 's/ firefox-esr / firefox /'`
+    RESCUE_IMG_PURGE=`echo " $RESCUE_IMG_PURGE " | sed -e 's/ firefox-esr / firefox /' -e 's/^ *//' -e 's/ *$//'`
     if [ "$RESCUE_LIST_X" ]; then
         RESCUE_LIST_X="$RESCUE_LIST fakeroot libncurses-dev"
     fi
@@ -3085,27 +3086,6 @@ _install_usilic_py() { # Python 版の usilic（src/python、RESCUE の ^J^R で
     echo "usilic-py -> /usr/local/lib/usilic-py (RESCUE: ^J^R)"
 }
 
-_rescue_surf() { # on: ?GB-rescue のブラウザを surf に（Xfce の既定のブラウザ・ソフトで描く）、off: SSD の root の Xfce の既定を戻す
-    # 2026-11-30、直接のユーザー報告: 4GB-rescue で usilic の ^H が「デフォルトのウェブブラウザーの実行に失敗しました」（Xfce の既定は
-    # 外した firefox のまま）、surf は「nouveau: kernel rejected pushbuf」で落ちた（RESCUE_EXCLUDE で nvidia の firmware が無く、
-    # nouveau では GPU で描けない。LIBGL_ALWAYS_SOFTWARE=1 なら開いた）
-    local _home=`getent passwd "$USR" | cut -d: -f6`
-    local _rc=$_home/.config/xfce4/helpers.rc
-
-    [ -x /usr/bin/surf ] || return 0
-    if [ "$1" = on ]; then
-        printf '#!/bin/sh\n# U.sh -u: surf はソフトで描く（rescue は色々な機械で使い、nouveau は firmware 無しでは GPU で描けない）\nLIBGL_ALWAYS_SOFTWARE=1 exec /usr/bin/surf "$@"\n' > /usr/local/bin/surf
-        chmod 755 /usr/local/bin/surf
-        if [ ! -e $_rc ]; then # 自分で決めた既定があれば触らない
-            mkdir -p $_home/.config/xfce4
-            printf '# U.sh -u (rescue)\nWebBrowser=surf\n' > $_rc
-            chown -R $USR: $_home/.config/xfce4
-        fi
-    elif [ "`grep -s 'U.sh -u (rescue)' $_rc`" ]; then
-        rm -f $_rc
-    fi
-}
-
 _setup_usilic() { # usilicの環境（tools/setup-debian.sh）を作り、ビルドにだけ要るもの（RESCUE_DEV_PURGE）を外す
     local _home=`getent passwd "$USR" | cut -d: -f6`
     local _bin _lib _pkgs
@@ -3861,7 +3841,6 @@ EOF
             echo "apt-get purge -y $RESCUE_IMG_PURGE"
             apt-get purge -y $RESCUE_IMG_PURGE
         fi
-        _rescue_surf on
         _output_u ${RESCUE_GB}GB-rescue.u $LINENO # 何が入っているかの記録
         _save_host $1 rescue
         _lap "${RESCUE_GB}GB-rescue.img"
@@ -3873,7 +3852,6 @@ EOF
             echo "apt-get install -y $RESCUE_IMG_PURGE"
             apt-get install -y $RESCUE_IMG_PURGE
         fi
-        _rescue_surf off
         if [ ! -s $MNT_DEBIAN/opt/${RESCUE_GB}GB-rescue.img ]; then # _save_host は rescue をDEBIAN区画に置く（STRAGEではない）
             echo "$1: ${RESCUE_GB}GB-rescue.img: not created. : $LINENO" >> /tmp/log.$TMP_LABEL
             return

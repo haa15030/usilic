@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1467. **src/U_proto.sh・src/python: ?GB-rescue のブラウザを firefox に戻す(surf をやめる)(2026-11-30)**
+    - 直接のユーザー報告: 項目1466 で Debian 13 の 4GB-rescue の / の空きは 341M になったが、surf は画面をクリックしても反応せず、ノクターンの「18歳以上 Yes」を選べない。
+    - 直接のユーザー判断: 「4GB-rescueは区画容量の点でもアプリの追加用途は考慮外でもかまわない。まともに動作する環境は揃えておきたいのでやはりsurfを外してfirefoxでいい」。
+    - 変更: RESCUE_LIST から surf を外し、RESCUE_IMG_PURGE は ""(仕組みは残す。Ubuntu で firefox へ置き換える時に前後の空白を取る)。項目1465 の `_rescue_surf`(Python 版 `rescue_surf`、/usr/local/bin/surf と helpers.rc)は消した。
+    - 今の SSD の Debian には、surf と /usr/local/bin/surf が残っている(手で外す)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1466. **src/U_proto.sh・src/python: rescue だけの RAM の土台からも gcc と nvidia・amdgpu・radeon の firmware を外す(2026-11-30)**
     - 直接のユーザー報告: 項目1463 の後の Debian 13 の 4GB-rescue も、/ の空きは 105M(前は 58M)。`/usr/lib/firmware/nvidia` が残り、`du` は /usr/lib/firmware 328M・/usr/lib/gcc 18M・/usr/libexec/gcc 66M。
     - 原因: RAM の / は RAM-*-base.gz(TEMPLATE-*-base.gz、BASE の状態のルート)に ?GB-rescue.img を上から展開したもの。項目1463 の RESCUE_EXCLUDE は img から外すだけで、土台にある firmware(NVIDIA_NOUVEAU_FW 等)と gcc(ZFS_LIST)は残る。

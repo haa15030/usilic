@@ -59,28 +59,6 @@ def install_usilic_py(env, log, out):
     out('usilic-py -> /usr/local/lib/usilic-py (RESCUE: ^J^R)')
 
 
-SURF_WRAPPER = ('#!/bin/sh\n# U.sh -u: surf はソフトで描く（rescue は色々な機械で使い、nouveau は firmware 無しでは GPU で描けない）\n'
-                'LIBGL_ALWAYS_SOFTWARE=1 exec /usr/bin/surf "$@"\n')
-SURF_HELPERS = '# U.sh -u (rescue)\nWebBrowser=surf\n'
-
-
-def rescue_surf(env, on):
-    """_rescue_surf(): onなら?GB-rescueのブラウザをsurfに(Xfceの既定のブラウザ、ソフトで描く)、offならSSDのrootの
-    Xfceの既定を戻す(2026-11-30、4GB-rescueでXfceの既定が外したfirefoxのまま、surfはnouveauで落ちた)。"""
-    system = env.system
-    rc = '/home/%s/.config/xfce4/helpers.rc' % env.user
-    if not system.exists('/usr/bin/surf'):
-        return
-    if on:
-        system.write_text('/usr/local/bin/surf', SURF_WRAPPER, 0o755)
-        if not system.exists(rc):  # 自分で決めた既定があれば触らない
-            system.run(['mkdir', '-p', os.path.dirname(rc)])
-            system.write_text(rc, SURF_HELPERS)
-            system.run(['chown', '-R', env.user + ':', os.path.dirname(rc)])
-    elif 'U.sh -u (rescue)' in (system.read_text(rc) or ''):
-        system.run(['rm', '-f', rc])
-
-
 def setup_usilic(env, out):
     """_setup_usilic(): usilicの環境(tools/setup-debian.sh)を作り、ビルドにだけ要るもの(RESCUE_DEV_PURGE)を外す。"""
     system = env.system
@@ -513,9 +491,8 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get'] + build_list + ['-y'], out)
             system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev', 'openssl'], out)
         img_purge = env.conf('RESCUE_IMG_PURGE', '').split()
-        if img_purge:  # イメージを作る間だけ外す(下で戻す。rescueのブラウザはRESCUE_LISTのsurf)
+        if img_purge:  # イメージを作る間だけ外す(下で戻す)
             system.stream(['apt-get', 'purge', '-y'] + img_purge, out)
-        rescue_surf(env, True)
         output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
         save_host(env, log, option, ['rescue'], out)
         lap(rescue + '.img', out)
@@ -524,7 +501,6 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get', 'install', '-y'] + purge, out)
         if img_purge:
             system.stream(['apt-get', 'install', '-y'] + img_purge, out)
-        rescue_surf(env, False)
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
