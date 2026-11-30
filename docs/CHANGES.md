@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1460. **tools/setup-debian.sh: Xfceにログインしたらusilicを自動で開く(FreeBSDと同じ)(2026-11-30)**
+    - 直接のユーザー報告: 外付けSSDの Ubuntu を NONE-KERNEL(配布のカーネル)で起動すると、usilic はアクセサリーにあって起動もできるが、最初からは出ていない(漢字・映像・音声は OK)。U.sh の -d のホストは -d が autostart へ写すが、-u の setup-debian.sh は Fcitx 5 しか写していなかった。
+    - **変更**: `make install` の後、~/.local/share/applications/usilic.desktop を ~/.config/autostart へ(既にあれば触らない。項目1450 の tools/setup-freebsd.sh と同じ)。最後の案内も「ログインすると自動で開きます」に。
+    - 確かめたのは `bash -n` のみ。今の Ubuntu には、手で `cp ~/.local/share/applications/usilic.desktop ~/.config/autostart/`。
+
 1459. **src/U_proto.sh・src/python: 今のカーネルにZFSのモジュールが無ければ、-aがheadersとzfs-dkmsを入れて組み立てる(2026-11-30)**
     - 項目1458の続き。Debian 13(USB メモリ、6.12.118+deb13-amd64)の `. U -a` で「-)zfs (no ZFS module: zfs-dkms)」。zfsutils-linux は入ったが、dkms も zfs-dkms も、今のカーネルの headers(/lib/modules/〜/build)も無く、`modprobe zfs` が「Module zfs not found」。-u は ZFS_LIST で入れるが、-a は zfsutils-linux しか入れていなかった。
     - **変更**: _zfs_ready(zfs.ready): `modprobe zfs` が失敗したら、headers が無ければ /opt/linux-headers-今のカーネル_*.deb(作ったカーネル)か `apt-get install linux-headers-今のカーネル` で入れ、zfs-dkms が無ければ noninteractive で入れ(入れる時に組み立てる)、あれば `dkms autoinstall -k 今のカーネル`。その後もう一度 modprobe。出力は端末へ(数分かかる)。

@@ -270,6 +270,14 @@ fi
 cd "$HOME/git/usilic/src/cpp"
 make usilic
 make install
+# 2026-11-30、直接のユーザー報告(NONE-KERNELのUbuntu: usilicはアクセサリーにあって起動もできるが、最初からは出ていない):
+# FreeBSD(tools/setup-freebsd.sh)と同じく、Xfceにログインしたらusilicを自動で開く。メニューと同じランチャー
+# (make installが置く)をautostartへ写す(既にあれば触らない、消せば止まる)。U.shの-dのホストは-dが写す
+app="$HOME/.local/share/applications/usilic.desktop"
+if [ -f "$app" ] && [ ! -f "$HOME/.config/autostart/usilic.desktop" ]; then
+  mkdir -p "$HOME/.config/autostart"
+  cp "$app" "$HOME/.config/autostart/"
+fi
 EOF
 
 # NVIDIAはウィンドウの合成表示を切っておく(FreeBSDで画面が固まったことがある、docs/BUILD.mdのFreeBSDの注意点)。
@@ -294,7 +302,7 @@ if [ "${reboot_needed:-no}" = yes ]; then
 fi
 echo "reboot して、Xfceに $user でログインしてください。"
 echo "その後: アプリケーション → 設定 → Fcitx 5 の設定 でMozcがあることを確かめ、"
-echo "        アプリケーション → アクセサリー → usilic で起動します(docs/BUILD.mdの5.・6.)。"
+echo "        usilic はログインすると自動で開きます(閉じた後は アプリケーション → アクセサリー → usilic、docs/BUILD.mdの5.・6.)。"
 echo "音声: パネルに音量のアイコンが無ければ、パネルを右クリック → パネル → 新しいアイテムの追加 → PulseAudio プラグイン。出力先(内蔵・HDMI)は"
 echo "      そのプラグインかpavucontrolで切り換える。HDMIが出ない時は pavucontrol の「設定」でカードの構成を変える。"
 echo "記録: $LOG"
