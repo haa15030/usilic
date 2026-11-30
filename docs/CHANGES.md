@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1465. **src/U_proto.sh・src/python: ?GB-rescue の Xfce の既定のブラウザを surf にし、surf はソフトで描く(2026-11-30)**
+    - 直接のユーザー報告(項目1463 の 4GB-rescue): usilic の ^H で「デフォルトのウェブブラウザーの実行に失敗しました。入力/出力エラーです。」。端末からの `surf https://www.yahoo.co.jp` は「nouveau: kernel rejected pushbuf: そのようなデバイスはありません」「web process terminated: crashed」「Segmentation fault」。`LIBGL_ALWAYS_SOFTWARE=1 surf …` なら開いた。
+    - 原因: Xfce の既定のブラウザ(helpers.rc が無いので firefox)は img を作る間に外してある。nvidia の firmware を img から外したので、nouveau では GPU で描けず、WebKit が落ちる(firefox は自分でソフトの描画に切り替えていた)。
+    - 変更: `_rescue_surf on`(Python 版は `rescue_surf`)。-u が img を作る前に、/usr/local/bin/surf(`LIBGL_ALWAYS_SOFTWARE=1 exec /usr/bin/surf "$@"`、SSD の root にも残る)を作る。~/.config/xfce4/helpers.rc が無ければ `WebBrowser=surf`(印の「# U.sh -u (rescue)」付き)を書く。img を作った後の `off` で、印のある helpers.rc を消す(SSD の root の既定は firefox のまま)。surf が無ければ何もしない。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1464. **src/cpp・src/python: HELP.1 を組む groff に -Wfont(JPM の無い groff で「cannot select font 'JPM'」が大量に出た)(2026-11-30)**
     - 直接のユーザー報告: Debian 13 で「troff:<standard input>:2066: warning: cannot select font 'JPM'」が画面に大量に出る。「root/に.usilicがないので出るエラーだっけ？ 最初に作っとけば？」。
     - 原因: 項目1358 と同じ警告。HELP.1 は濁点・半濁点の付いた仮名 58 字を \f[JPM] で出す(markup_to_roff.cpp の isMiscountedKana()、groff 1.24.1 の devutf8/R が幅を 1 桁に数えるため)。JPM の無い groff では、字ごとに警告が出る。U.sh・Python 版のページャー(-v)は項目1358 で標準エラー出力を捨てていたが、usilic 自身が HELP を組む時の groff は端末へ出していた。~/.usilic が無い(最初の起動)と HELP を開くので目立つが、~/.usilic を先に作っても HELP を groff で組めば同じく出る。

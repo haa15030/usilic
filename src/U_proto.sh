@@ -3074,6 +3074,27 @@ _install_usilic_py() { # Python 版の usilic（src/python、RESCUE の ^J^R で
     echo "usilic-py -> /usr/local/lib/usilic-py (RESCUE: ^J^R)"
 }
 
+_rescue_surf() { # on: ?GB-rescue のブラウザを surf に（Xfce の既定のブラウザ・ソフトで描く）、off: SSD の root の Xfce の既定を戻す
+    # 2026-11-30、直接のユーザー報告: 4GB-rescue で usilic の ^H が「デフォルトのウェブブラウザーの実行に失敗しました」（Xfce の既定は
+    # 外した firefox のまま）、surf は「nouveau: kernel rejected pushbuf」で落ちた（RESCUE_EXCLUDE で nvidia の firmware が無く、
+    # nouveau では GPU で描けない。LIBGL_ALWAYS_SOFTWARE=1 なら開いた）
+    local _home=`getent passwd "$USR" | cut -d: -f6`
+    local _rc=$_home/.config/xfce4/helpers.rc
+
+    [ -x /usr/bin/surf ] || return 0
+    if [ "$1" = on ]; then
+        printf '#!/bin/sh\n# U.sh -u: surf はソフトで描く（rescue は色々な機械で使い、nouveau は firmware 無しでは GPU で描けない）\nLIBGL_ALWAYS_SOFTWARE=1 exec /usr/bin/surf "$@"\n' > /usr/local/bin/surf
+        chmod 755 /usr/local/bin/surf
+        if [ ! -e $_rc ]; then # 自分で決めた既定があれば触らない
+            mkdir -p $_home/.config/xfce4
+            printf '# U.sh -u (rescue)\nWebBrowser=surf\n' > $_rc
+            chown -R $USR: $_home/.config/xfce4
+        fi
+    elif [ "`grep -s 'U.sh -u (rescue)' $_rc`" ]; then
+        rm -f $_rc
+    fi
+}
+
 _setup_usilic() { # usilicの環境（tools/setup-debian.sh）を作り、ビルドにだけ要るもの（RESCUE_DEV_PURGE）を外す
     local _home=`getent passwd "$USR" | cut -d: -f6`
     local _bin _lib _pkgs
@@ -3829,6 +3850,7 @@ EOF
             echo "apt-get purge -y $RESCUE_IMG_PURGE"
             apt-get purge -y $RESCUE_IMG_PURGE
         fi
+        _rescue_surf on
         _output_u ${RESCUE_GB}GB-rescue.u $LINENO # 何が入っているかの記録
         _save_host $1 rescue
         _lap "${RESCUE_GB}GB-rescue.img"
@@ -3840,6 +3862,7 @@ EOF
             echo "apt-get install -y $RESCUE_IMG_PURGE"
             apt-get install -y $RESCUE_IMG_PURGE
         fi
+        _rescue_surf off
         if [ ! -s $MNT_DEBIAN/opt/${RESCUE_GB}GB-rescue.img ]; then # _save_host は rescue をDEBIAN区画に置く（STRAGEではない）
             echo "$1: ${RESCUE_GB}GB-rescue.img: not created. : $LINENO" >> /tmp/log.$TMP_LABEL
             return
