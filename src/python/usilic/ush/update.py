@@ -401,10 +401,8 @@ def update_base(env, log, option, ask, out):
         out('cp /etc/default/grub /opt/grub.ORG')
         system.run(['cp', '/etc/default/grub', '/opt/grub.ORG'])
     # 起動する項目は名前で選ぶ(GRUB_DEFAULT=saved、-nと-mはgrubenvのsaved_entryを書き換える)
-    first = False
     grub = system.read_text('/etc/default/grub') or ''
     if not re.search(r'^GRUB_DEFAULT=saved', grub, re.M):
-        first = True
         grub = re.sub(r'^GRUB_DEFAULT=.*$', 'GRUB_DEFAULT=saved\nGRUB_SAVEDEFAULT=true', grub, flags=re.M)
         grub = grub.replace('GRUB_DISABLE_OS_PROBER=false', 'GRUB_DISABLE_OS_PROBER=true')
         grub = grub.replace('#GRUB_DISABLE_OS_PROBER=', 'GRUB_DISABLE_OS_PROBER=')
@@ -512,6 +510,8 @@ def update_base(env, log, option, ask, out):
     lines = [l for l in (system.read_text('/opt/U.opt') or '').splitlines() if not l.startswith('NEXT%d=' % rescue_gb)]
     system.write_text('/opt/U.opt', ''.join(l + '\n' for l in lines + ['NEXT%d=%s' % (rescue_gb, rescue)]))
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))
-    if first and ask('Reboot now (%s)? (Y/n): ' % rescue_entry, 'n').strip() in ('', 'Y', 'y'):
-        system.run(['reboot'])
+    # 再起動するかは尋ねずプロンプトへ戻る(2026-11-30、直接のユーザー依頼。終わった後に色々確かめる・timeで計るのに、
+    # 毎回nと答えるのが不便)
+    if rescue_entry:
+        out("To boot %s, type 'reboot'." % rescue_entry)
     return True

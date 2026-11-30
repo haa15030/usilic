@@ -433,7 +433,7 @@ class UshTest(unittest.TestCase):
         self.assertIn(['update-grub'], system.calls)
         self.assertIn(['grub-set-default', 'RAM-6.12.57+4gb-base'], system.calls)
         self.assertIn('NEXT4=4GB-rescue', system.files['/opt/U.opt'])
-        self.assertIn('Reboot now (RAM-6.12.57+4gb-base)? (Y/n): n', out)
+        self.assertIn("To boot RAM-6.12.57+4gb-base, type 'reboot'.", out)
         self.assertNotIn(['reboot'], system.calls)
         lines = []
         ush_main.run(['-u'], system=fake(), uname='6.12.57+8gb', out=lines.append, prepare=False)

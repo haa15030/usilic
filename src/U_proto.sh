@@ -3552,7 +3552,7 @@ _no_swap_file() { # /etc/fstab のスワップファイル（Ubuntu のインス
 }
 
 update_base() { # -u)
-    local _new_gb _new_kernel _rescue_kernel _rescue_entry _first="" _yn
+    local _new_gb _new_kernel _rescue_kernel _rescue_entry
 
     if [ ! "$ON_NONE" ]; then
         echo "$1: Not on a NONE-KERNEL. : $LINENO" >> /tmp/log.$TMP_LABEL
@@ -3596,7 +3596,6 @@ update_base() { # -u)
     fi
     # 起動する項目は名前で選ぶ（GRUB_DEFAULT=saved、-n と -m は grubenv の saved_entry を書き換える）
     if [ ! "`grep '^GRUB_DEFAULT=saved' /etc/default/grub`" ]; then
-        _first=y
         sed -i /etc/default/grub \
             -e "s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved\nGRUB_SAVEDEFAULT=true/" \
             -e s/GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=true/ \
@@ -3845,11 +3844,10 @@ EOF
     cat /tmp/opt.$TMP_LABEL > /opt/U.opt
     ls -l /opt
     df /
-    if [ "$_first" ]; then
-        _ask _yn "Reboot now ($_rescue_entry)? (Y/n): " n
-        if [ ! "$_yn" ] || [ "$_yn" = "Y" ] || [ "$_yn" = "y" ]; then
-            reboot
-        fi
+    # 再起動するかは尋ねずプロンプトへ戻る（2026-11-30、直接のユーザー依頼。終わった後に色々確かめる・time で計るのに、毎回 n と
+    # 答えるのが不便）
+    if [ "$_rescue_entry" ]; then
+        echo "To boot $_rescue_entry, type 'reboot'."
     fi
 }
 
