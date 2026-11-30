@@ -851,7 +851,12 @@ _fs() { # mount・umount（$1 が数字なら行番号）。マウントでき�
 # （プールに書いたマウント先はどの OS でも同じになるので、OS ごとに fstab で決める）。マウントの前にプールを読み込む
 # （-N: マウントしない、-f: FreeBSD 等で使ったまま export していなくても）
 _zfs_ready() { # ZFS のモジュールと zpool が使えるか（無ければ zfsutils-linux を入れてみる。モジュールは zfs-dkms 等）
-    _is_inst zfsutils-linux + > /dev/null 2>&1
+    # Debian は zfsutils-linux が zfs-dkms も入れ、zfs-dkms はライセンスの確認画面（whiptail）で OK を待つ。前は出力を捨てていたので
+    # 画面が見えず、-a の一覧の途中で止まったように見えた（2026-11-30）。noninteractive で入れ、組み立て（数分）の出力は端末へ
+    if [ ! "`_is_inst zfsutils-linux`" ]; then
+        echo "apt-get install -y zfsutils-linux (DEBIAN_FRONTEND=noninteractive)" > $U_TTY
+        DEBIAN_FRONTEND=noninteractive apt-get install -y zfsutils-linux > $U_TTY 2>&1
+    fi
     command -v zpool > /dev/null 2>&1 && modprobe zfs > /dev/null 2>&1
 }
 
@@ -3367,7 +3372,7 @@ _zfs_base() { # ZFS_LIST を BASE に（2026-11-28）。BASE.u を作った後�
     cp -p /opt/BASE.u /opt/BASE.u.bak
     _output_u BASE.u -p $LINENO
     echo "apt-get install -y --no-install-recommends $ZFS_LIST"
-    if apt-get install -y --no-install-recommends $ZFS_LIST; then
+    if DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $ZFS_LIST; then # zfs-dkms のライセンスの確認画面で止まらないように
         rm -f /opt/BASE.u
         _output_u BASE.u $LINENO
     else

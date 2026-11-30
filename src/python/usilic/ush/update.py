@@ -230,7 +230,8 @@ def zfs_base(env, log, out):
     system.run(['cp', '-p', '/opt/BASE.u', '/opt/BASE.u.bak'])
     purge_to(env, log, 'BASE.u', out)
     out('apt-get install -y --no-install-recommends ' + ' '.join(packages))
-    if system.stream(['apt-get', 'install', '-y', '--no-install-recommends'] + packages, out) == 0:
+    if system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends'] + packages,
+                     out) == 0:  # zfs-dkmsのライセンスの確認画面で止まらないように
         system.run(['rm', '-f', '/opt/BASE.u'])
         output_u(env, log, ['BASE.u'], out)
     else:

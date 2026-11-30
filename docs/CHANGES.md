@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1458. **src/U_proto.sh・src/python: zfsutils-linux・ZFS_LISTをnoninteractiveで入れる(Debianの-aが一覧の途中で止まった)(2026-11-30)**
+    - 項目1451・1452の続き。Debian 13 の `. U -a` が、ZFS の行(7))が出る前に止まった。ps で、`apt-get install -y zfsutils-linux` の下の whiptail が zfs-dkms の「Licenses of OpenZFS and Linux are incompatible」で OK を待っていた(Debian の zfsutils-linux は zfs-dkms も入れる)。_zfs_ready は出力を /dev/null へ捨てていたので画面が見えなかった。
+    - **変更**:
+      - _zfs_ready(zfs.ready): 無ければ `DEBIAN_FRONTEND=noninteractive apt-get install -y zfsutils-linux`、出力は捨てずに $U_TTY へ(一覧はコマンド置換の中なので。組み立てに数分かかる)。
+      - _zfs_base(zfs_base): ZFS_LIST も noninteractive で。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1457. **src/U_proto.sh: UbuntuもRESCUE_KERNEL_DEV=""に戻す(14GiBの/に8GB-rescue.imgが入らなかった)(2026-11-29)**
     - 項目1401の続き(「増える量は要確認」のまま、実機で作ったのは今回が初めて)。外付けSSDを14(Ubuntu)+14(Debian)+80+残りで作り直し、Ubuntu の -u で「8GB-rescue: img 6485016KB > free 5407116KB (/mnt/ubuntu/opt)」「8GB-rescue.img: not created」。
     - 原因: build-dep linux が rustc・rust-src・clang/libclang・llvm・default-jdk-headless 等(約1.7GB、/usr/lib/jvm 332M・rust-1.97 281M・/usr/src/rustc-1.97.1 301M・llvm-22 320M 等)を入れ、それがシステムとイメージ(rescue は / の区画に置く)の両方に入る。11/24 の 8GB-rescue.img(組み立ての環境なし)は約4.7GB で収まっていた。
