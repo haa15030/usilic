@@ -3772,7 +3772,9 @@ EOF
         echo "dpkg -i /opt/$_rescue_kernel"
         dpkg -i /opt/$_rescue_kernel > /dev/null
     fi
-    rm -f /boot/initrd*+${RESCUE_GB}gb* # RAMDISKの土台（RAM-*-base.gz）を initrd として使うので要らない
+    # /boot/initrd*+${RESCUE_GB}gb*（.deb を入れた時にできる）は消さない（2026-11-30、直接のユーザー依頼。前は「RAMDISK は
+    # RAM-*-base.gz を initrd として使うので要らない」と消していたが、GRUB の既定の「Ubuntu」等は一番新しい +${RESCUE_GB}gb を
+    # initrd 無しで起動し、外付けSSD（usb-storage・uas はモジュール）が見つからず「Unable to mount root fs on unknown-block(0,0)」）
     _update_base $RESCUE_GB
     for _new_kernel in `ls /opt | grep linux-image | grep -E '[+][0-9]+gb_' | grep -v +${RESCUE_GB}gb`
     do

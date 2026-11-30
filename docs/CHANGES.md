@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1461. **src/U_proto.sh・src/python: -uが+?gb(RAMDISK用)のカーネルのinitrdを消さない(GRUBの既定で起動するとカーネルパニック)(2026-11-30)**
+    - 直接のユーザー報告: 外付けSSDの Ubuntu を UEFI の GRUB の既定(「Ubuntu」)で起動すると「KERNEL PANIC!」「VFS: Unable to mount root fs on unknown-block(0,0)」。NONE-KERNEL(配布のカーネル)なら起動できた。
+    - 原因: 既定の「Ubuntu」(saved_entry=gnulinux-simple-〜)は一番新しいカーネル 7.3.1+8gb。/boot に initrd.img-7.3.1+8gb が無く、config-7.3.1+8gb は USB_STORAGE=m・USB_UAS=m なので、initrd 無しでは外付けSSDが見つからない。initrd は .deb を入れた時にできるが、-u が `rm -f /boot/initrd*+${RESCUE_GB}gb*`(「RAM-*-base.gz を initrd として使うので要らない」、項目1303 の最初の版から)で消していた。
+    - 直接のユーザー依頼(「initrd を作るオプションでやれば？」): make に initrd のオプションは無く、.deb の後処理(/etc/kernel/postinst.d)が作るので、消すのをやめる。RAM-*-base の項目は今まで通り RAM-*-base.gz を initrd に使う。
+    - 今の Ubuntu には `sudo dpkg-reconfigure linux-image-7.3.1+8gb`(後処理をやり直して initrd を作り、update-grub)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1460. **tools/setup-debian.sh: Xfceにログインしたらusilicを自動で開く(FreeBSDと同じ)(2026-11-30)**
     - 直接のユーザー報告: 外付けSSDの Ubuntu を NONE-KERNEL(配布のカーネル)で起動すると、usilic はアクセサリーにあって起動もできるが、最初からは出ていない(漢字・映像・音声は OK)。U.sh の -d のホストは -d が autostart へ写すが、-u の setup-debian.sh は Fcitx 5 しか写していなかった。
     - **変更**: `make install` の後、~/.local/share/applications/usilic.desktop を ~/.config/autostart へ(既にあれば触らない。項目1450 の tools/setup-freebsd.sh と同じ)。最後の案内も「ログインすると自動で開きます」に。

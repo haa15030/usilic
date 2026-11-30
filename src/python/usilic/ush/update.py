@@ -452,7 +452,9 @@ def update_base(env, log, option, ask, out):
     if not _installed(env, _kernels(env, rescue_gb)[0]):
         out('dpkg -i ' + '/opt/' + _kernels(env, rescue_gb)[0])
         system.stream(['dpkg', '-i', '/opt/' + _kernels(env, rescue_gb)[0]], out)
-    system.shell('rm -f /boot/initrd*+%dgb*' % rescue_gb)  # RAMの土台(RAM-*-base.gz)をinitrdとして使うので要らない
+    # /boot/initrd*+?gb*(.debを入れた時にできる)は消さない(2026-11-30、直接のユーザー依頼。前は「RAMの土台をinitrdとして
+    # 使うので要らない」と消していたが、GRUBの既定の「Ubuntu」等は一番新しい+?gbをinitrd無しで起動し、外付けSSD
+    # (usb-storage・uasはモジュール)が見つからず「Unable to mount root fs on unknown-block(0,0)」)
     update_base_image(env, log, rescue_gb, out, lap)
     for name in sorted(system.listdir('/opt')):
         m = re.match(r'^linux-image.*\+([0-9]+)gb_', name)
