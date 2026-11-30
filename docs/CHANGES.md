@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1468. **src/U_proto.sh・src/python: RAM の土台を bz2・zst・lz4 でも /opt に置く(GRUB の e で initrd の .gz を書き換えて選ぶ)(2026-11-30)**
+    - 直接のユーザー報告: 項目1467 の 4GB-rescue(firefox)は / の空き 294M で十分、usilic の ^H で firefox が開く、JPM の警告も出ない。
+    - 直接のユーザー依頼: 「遅い古いマシンでは.xzの展開は所要時間的にヘビーだがブートエリアは広そうなので.bz2でも起動可能なはず。Z390UDでも試す価値はあるのでSSDのサイズが許すなら4GB-base.xz、.bz2等複数作っておいてブートローダーでeで選択できるようにしてほしい」。
+    - 変更: 新しい設定 RAM_BASE_MORE="bz2 zst lz4"。`_base_more`(Python 版 `base_more`)が /opt/RAM-*-base.gz(中身は xz)を `xz -dc` で展開し、bzip2 -9・zstd -T0 -19・lz4 -9 -l(カーネルが読める古い形)で /opt/RAM-*-base.bz2・.zst・.lz4 を作る。無いか .gz より古い時だけ作り、/opt の空きが .gz の2倍より少なければ作らず、ログに「not created」。土台を作り直さない時(カーネルより新しい)も、足りないものは作る。GRUB の項目は増やさない(e で `initrd /opt/RAM-…-base.gz` の .gz を .bz2 等へ)。
+    - 展開の速さはおおむね lz4 > zst > xz > bz2 なので、bz2 は xz より遅いかもしれない(依頼の名前どおり作る)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)、macOS で3つのパイプ(xz -dc | 各コマンド)が通り lz4 は展開して元と一致することのみ。実機での起動は未確認。
+
 1467. **src/U_proto.sh・src/python: ?GB-rescue のブラウザを firefox に戻す(surf をやめる)(2026-11-30)**
     - 直接のユーザー報告: 項目1466 で Debian 13 の 4GB-rescue の / の空きは 341M になったが、surf は画面をクリックしても反応せず、ノクターンの「18歳以上 Yes」を選べない。
     - 直接のユーザー判断: 「4GB-rescueは区画容量の点でもアプリの追加用途は考慮外でもかまわない。まともに動作する環境は揃えておきたいのでやはりsurfを外してfirefoxでいい」。

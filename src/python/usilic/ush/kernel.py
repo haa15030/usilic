@@ -425,6 +425,7 @@ def update_base_image(env, log, gb, out, lap):
     base = 'RAM-%s-base' % module
     if system.exists('/opt/%s.gz' % base) and not newest(['/opt/%s.gz' % base] + ([kernel] if kernel else [])
                                                          ).startswith('/opt/linux'):
+        base_more(env, log, base, out, lap)
         ram_entry(env, module)  # カーネルより新しいbaseがあれば作り直さない
         return
     strage = env.strage or env.mnt_debian
@@ -471,5 +472,40 @@ def update_base_image(env, log, gb, out, lap):
     system.shell('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
     lap(base + '.gz', out)
     system.run(['rm', '-f', img0])
+    base_more(env, log, base, out, lap)
     out(system.output(['df', '/']).rstrip('\n'))
     ram_entry(env, module)
+
+
+# RAM_BASE_MOREの形と、展開するコマンド(lz4はカーネルが読める古い形の-l)
+BASE_MORE_CMD = {'bz2': ('bzip2', 'bzip2 -9 -c'), 'zst': ('zstd', 'zstd -T0 -19 -q -c'), 'lz4': ('lz4', 'lz4 -9 -l -q -c')}
+
+
+def base_more(env, log, base, out, lap):
+    """_base_more(): /opt/base.gz(RAMの土台、xz)と同じ中身を、RAM_BASE_MOREの形でも(無いか.gzより古ければ)。GRUBの項目でe
+    を押し、initrdの行の.gzを書き換えて選ぶ(2026-11-30、遅い古い機械ではxzの展開が重い)。/optの空きが.gzの2倍より少なければ作らない。"""
+    from .parts import install_if_missing
+    system = env.system
+    gz = '/opt/%s.gz' % base
+    for c in env.conf('RAM_BASE_MORE', '').split():
+        path = '/opt/%s.%s' % (base, c)
+        if system.exists(path) and (system.mtime(path) or 0) >= (system.mtime(gz) or 0):
+            continue
+        system.run(['rm', '-f', path])
+        if c not in BASE_MORE_CMD:
+            log.add('-u: RAM_BASE_MORE: %s: unknown.' % c)
+            continue
+        package, cmd = BASE_MORE_CMD[c]
+        install_if_missing(env, package, out)
+        need_kb = int((system.output(['du', '-k', gz]).split() or ['0'])[0]) * 2
+        lines = system.output(['df', '-k', '/opt']).splitlines()
+        free_kb = int(lines[1].split()[3]) if len(lines) > 1 and len(lines[1].split()) > 3 else 0
+        if free_kb < need_kb:
+            log.add('-u: %s: not created (%dKB free < %dKB).' % (path, free_kb, need_kb))
+            continue
+        out('xz -dc %s | %s > %s' % (gz, cmd, path))
+        if system.shell('xz -dc %s | %s > %s' % (gz, cmd, path))[0] != 0 or not system.exists(path):
+            log.add('-u: %s: failed.' % path)
+            system.run(['rm', '-f', path])
+            continue
+        lap(base + '.' + c, out)

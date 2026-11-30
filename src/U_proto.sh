@@ -35,6 +35,11 @@ readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/am
 # 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
 # 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
 readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon"
+# RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
+# .gz を書き換えて選ぶ）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
+# 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
+# /opt の空きが .gz の2倍より少なければ作らない。作らないなら ""
+readonly RAM_BASE_MORE="bz2 zst lz4"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -1280,6 +1285,7 @@ _update_base() {
     _new_base=RAM-$_new_module-base
 
     if [ -f "/opt/$_new_base.gz" ] && [ ! "`ls -t /opt/$_new_base.gz /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
+        _base_more $_new_base
         _ram_entry $_new_module # カーネルより新しいbaseがあれば作り直さない
         return
     fi
@@ -1341,9 +1347,41 @@ _update_base() {
     _lap "$_new_base.gz"
     echo "rm -f $strage_opt/IMG0.img"
     rm -f $strage_opt/IMG0.img
+    _base_more $_new_base
     df /
     ls -l /opt/RAM-*
     _ram_entry $_new_module
+}
+
+_base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）
+    local _c _cmd _need_kb _free_kb
+
+    for _c in $RAM_BASE_MORE
+    do
+        if [ -s /opt/$1.$_c ] && [ ! /opt/$1.gz -nt /opt/$1.$_c ]; then
+            continue
+        fi
+        rm -f /opt/$1.$_c
+        case $_c in
+        bz2) _is_inst bzip2 +; _cmd="bzip2 -9 -c" ;;
+        zst) _is_inst zstd +; _cmd="zstd -T0 -19 -q -c" ;;
+        lz4) _is_inst lz4 +; _cmd="lz4 -9 -l -q -c" ;; # カーネルが読めるのは古い形（-l）
+        *) echo "-u: RAM_BASE_MORE: $_c: unknown. : $LINENO" >> /tmp/log.$TMP_LABEL; continue ;;
+        esac
+        _need_kb=$((`du -k /opt/$1.gz | cut -f1` * 2))
+        _free_kb=`df -k /opt | sed -n 2p | awk '{print $4}'`
+        if [ "$_free_kb" -lt "$_need_kb" ]; then
+            echo "-u: /opt/$1.$_c: not created (${_free_kb}KB free < ${_need_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
+            continue
+        fi
+        echo "xz -dc /opt/$1.gz | $_cmd > /opt/$1.$_c"
+        if ! xz -dc /opt/$1.gz | $_cmd > /opt/$1.$_c || [ ! -s /opt/$1.$_c ]; then
+            echo "-u: /opt/$1.$_c: failed. : $LINENO" >> /tmp/log.$TMP_LABEL
+            rm -f /opt/$1.$_c
+            continue
+        fi
+        _lap "$1.$_c"
+    done
 }
 
 _output_u() {
