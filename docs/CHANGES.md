@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1459. **src/U_proto.sh・src/python: 今のカーネルにZFSのモジュールが無ければ、-aがheadersとzfs-dkmsを入れて組み立てる(2026-11-30)**
+    - 項目1458の続き。Debian 13(USB メモリ、6.12.118+deb13-amd64)の `. U -a` で「-)zfs (no ZFS module: zfs-dkms)」。zfsutils-linux は入ったが、dkms も zfs-dkms も、今のカーネルの headers(/lib/modules/〜/build)も無く、`modprobe zfs` が「Module zfs not found」。-u は ZFS_LIST で入れるが、-a は zfsutils-linux しか入れていなかった。
+    - **変更**: _zfs_ready(zfs.ready): `modprobe zfs` が失敗したら、headers が無ければ /opt/linux-headers-今のカーネル_*.deb(作ったカーネル)か `apt-get install linux-headers-今のカーネル` で入れ、zfs-dkms が無ければ noninteractive で入れ(入れる時に組み立てる)、あれば `dkms autoinstall -k 今のカーネル`。その後もう一度 modprobe。出力は端末へ(数分かかる)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1458. **src/U_proto.sh・src/python: zfsutils-linux・ZFS_LISTをnoninteractiveで入れる(Debianの-aが一覧の途中で止まった)(2026-11-30)**
     - 項目1451・1452の続き。Debian 13 の `. U -a` が、ZFS の行(7))が出る前に止まった。ps で、`apt-get install -y zfsutils-linux` の下の whiptail が zfs-dkms の「Licenses of OpenZFS and Linux are incompatible」で OK を待っていた(Debian の zfsutils-linux は zfs-dkms も入れる)。_zfs_ready は出力を /dev/null へ捨てていたので画面が見えなかった。
     - **変更**:

@@ -857,7 +857,27 @@ _zfs_ready() { # ZFS のモジュールと zpool が使えるか（無ければ 
         echo "apt-get install -y zfsutils-linux (DEBIAN_FRONTEND=noninteractive)" > $U_TTY
         DEBIAN_FRONTEND=noninteractive apt-get install -y zfsutils-linux > $U_TTY 2>&1
     fi
-    command -v zpool > /dev/null 2>&1 && modprobe zfs > /dev/null 2>&1
+    command -v zpool > /dev/null 2>&1 || return 1
+    modprobe zfs > /dev/null 2>&1 && return
+    # 今のカーネルに ZFS のモジュールが無い（Debian 13 の配布のカーネルで、zfs-dkms も headers も入っていなかった、2026-11-30。
+    # 作ったカーネル（+?gb）も）: headers（/opt の .deb か apt）と zfs-dkms を入れ、今のカーネル向けに組み立てる（数分）
+    if [ ! -e /lib/modules/`uname -r`/build ]; then
+        if [ "`ls /opt/linux-headers-\`uname -r\`_*.deb 2>/dev/null`" ]; then
+            echo "dpkg -i /opt/linux-headers-`uname -r`_*.deb" > $U_TTY
+            dpkg -i /opt/linux-headers-`uname -r`_*.deb > $U_TTY 2>&1
+        else
+            echo "apt-get install -y linux-headers-`uname -r`" > $U_TTY
+            apt-get install -y linux-headers-`uname -r` > $U_TTY 2>&1
+        fi
+    fi
+    if [ ! "`_is_inst zfs-dkms`" ]; then
+        echo "apt-get install -y zfs-dkms (DEBIAN_FRONTEND=noninteractive)" > $U_TTY
+        DEBIAN_FRONTEND=noninteractive apt-get install -y zfs-dkms > $U_TTY 2>&1
+    else
+        echo "dkms autoinstall -k `uname -r`" > $U_TTY
+        dkms autoinstall -k `uname -r` > $U_TTY 2>&1
+    fi
+    modprobe zfs > /dev/null 2>&1
 }
 
 _zfs_pool() { # guid $1 のプールが読み込まれていれば、その名前を出す

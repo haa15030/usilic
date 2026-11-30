@@ -17,7 +17,29 @@ def ready(env, out=None):
     if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'zfsutils-linux']):
         (out or print)('apt-get install -y zfsutils-linux (DEBIAN_FRONTEND=noninteractive)')
         system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', 'zfsutils-linux'], out or print)
-    return system.run(['which', 'zpool'])[0] == 0 and system.run(['modprobe', 'zfs'])[0] == 0
+    if system.run(['which', 'zpool'])[0] != 0:
+        return False
+    if system.run(['modprobe', 'zfs'])[0] == 0:
+        return True
+    # 今のカーネルにZFSのモジュールが無い(Debian 13の配布のカーネルで、zfs-dkmsもheadersも入っていなかった、2026-11-30。
+    # 作ったカーネル(+?gb)も): headers(/optの.debかapt)とzfs-dkmsを入れ、今のカーネル向けに組み立てる(数分)
+    say = out or print
+    release = env.uname
+    if not system.exists('/lib/modules/%s/build' % release):
+        debs = sorted(n for n in system.listdir('/opt') if n.startswith('linux-headers-%s_' % release) and n.endswith('.deb'))
+        if debs:
+            say('dpkg -i /opt/' + debs[-1])
+            system.stream(['dpkg', '-i', '/opt/' + debs[-1]], say)
+        else:
+            say('apt-get install -y linux-headers-' + release)
+            system.stream(['apt-get', 'install', '-y', 'linux-headers-' + release], say)
+    if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'zfs-dkms']):
+        say('apt-get install -y zfs-dkms (DEBIAN_FRONTEND=noninteractive)')
+        system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', 'zfs-dkms'], say)
+    else:
+        say('dkms autoinstall -k ' + release)
+        system.stream(['dkms', 'autoinstall', '-k', release], say)
+    return system.run(['modprobe', 'zfs'])[0] == 0
 
 
 def pool(env, guid):
