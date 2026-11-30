@@ -490,12 +490,17 @@ def update_base(env, log, option, ask, out):
             out('apt-get %s -y; apt-get install -y fakeroot libncurses-dev openssl' % ' '.join(build_list))
             system.stream(['apt-get'] + build_list + ['-y'], out)
             system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev', 'openssl'], out)
+        img_purge = env.conf('RESCUE_IMG_PURGE', '').split()
+        if img_purge:  # イメージを作る間だけ外す(下で戻す。rescueのブラウザはRESCUE_LISTのsurf)
+            system.stream(['apt-get', 'purge', '-y'] + img_purge, out)
         output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
         save_host(env, log, option, ['rescue'], out)
         lap(rescue + '.img', out)
         purge = env.conf('RESCUE_DEV_PURGE', '').split()
         if purge:  # SSDのrootでは、またusilicをビルドできるように戻す
             system.stream(['apt-get', 'install', '-y'] + purge, out)
+        if img_purge:
+            system.stream(['apt-get', 'install', '-y'] + img_purge, out)
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False

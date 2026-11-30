@@ -28,7 +28,9 @@ readonly IMG_EXCLUDE="home/*/git/usilic home/*/.cache"
 # firmware（どちらも RAM の土台の側で、展開の前に nvidia を読み込む時に使い終わっている）。入れると Debian 13 の 4GB-rescue が
 # 4GB の RAMDISK を 231224KB 超え、起動の時の展開で場所が尽きて止まった
 # U-nouveau.conf: rescue は nouveau で描く（rescue-USB を別のマシンで使っても同じ）
-readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/*/gsp_* etc/modprobe.d/U-nouveau.conf"
+# 2026-11-30、直接のユーザー判断で gcc（rescue では dkms 等を組み立てない）と nvidia・amdgpu・radeon の firmware も外す。ZFS が
+# 入って Debian 13 の 4GB-rescue の / の空きが 58M（RAMDISK_MARGIN_KB どおり）しか無かった
+readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/amdgpu/* usr/lib/firmware/radeon/* usr/lib/gcc/* usr/libexec/gcc/* etc/modprobe.d/U-nouveau.conf"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -48,7 +50,10 @@ readonly SHM_LIST="home tmp var"
 # --- 4GB-rescue版パッケージリスト（任意）
 # -u は tools/setup-debian.sh（xorg・xfce4・fcitx5-mozc・日本語フォント・firefox-esr・mpv・usilicのビルド等）と
 # これを入れた状態を 4GB-rescue.img として保存する（setup-debian.sh が入れるものは書かない。RAMDISKの空きを残すため最小限に）
-RESCUE_LIST="gparted gdisk"
+RESCUE_LIST="gparted gdisk surf"
+# ?GB-rescue.img を作る間だけ外すもの（SSDのrootには後で戻す）。2026-11-30、直接のユーザー判断: rescue のブラウザは firefox-esr
+# （約300MB）でなく RESCUE_LIST の surf
+RESCUE_IMG_PURGE="firefox-esr"
 # 推奨パッケージ（Recommends）を入れずに入れるもの。emacs は推奨で mailutils・exim4 も入り、GTK版と一緒だと
 # 4GBのRAMDISKに収まらなかった。emacs-nox を --no-install-recommends で入れると約190MB（Debian 13で収まった）
 RESCUE_LIST_NOREC="emacs-nox"
@@ -443,6 +448,7 @@ if [ "$ON_UBUNTU" ]; then
     RESCUE_KERNEL_DEV=""
     NVIDIA_NOUVEAU_FW="linux-firmware-nvidia-graphics" # nouveau 用の GSP（約106MB。純正は nvidia-firmware-580 の方を使う）
     RESCUE_LIST=`echo " $RESCUE_LIST " | sed -e 's/ firefox-esr / firefox /'`
+    RESCUE_IMG_PURGE=`echo " $RESCUE_IMG_PURGE " | sed -e 's/ firefox-esr / firefox /'`
     if [ "$RESCUE_LIST_X" ]; then
         RESCUE_LIST_X="$RESCUE_LIST fakeroot libncurses-dev"
     fi
@@ -502,7 +508,7 @@ if [ "$ON_UBUNTU" ]; then
 else
     ZFS_LIST="zfs-dkms zfsutils-linux linux-headers-amd64 gcc make libc6-dev"
 fi
-readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST
+readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST RESCUE_IMG_PURGE
 
 _on_line() { # 現在のネット接続状態（readonly の $ON_LINE は起動時の値のまま）
     ip a | grep 'inet ' | grep global
@@ -3819,12 +3825,20 @@ EOF
             apt-get $BUILD_LIST -y
             apt-get install -y fakeroot libncurses-dev openssl
         fi
+        if [ "$RESCUE_IMG_PURGE" ]; then # イメージを作る間だけ外す（下で戻す）
+            echo "apt-get purge -y $RESCUE_IMG_PURGE"
+            apt-get purge -y $RESCUE_IMG_PURGE
+        fi
         _output_u ${RESCUE_GB}GB-rescue.u $LINENO # 何が入っているかの記録
         _save_host $1 rescue
         _lap "${RESCUE_GB}GB-rescue.img"
         if [ "$RESCUE_DEV_PURGE" ]; then # SSDのrootでは、またusilicをビルドできるように戻す
             echo "apt-get install -y $RESCUE_DEV_PURGE"
             apt-get install -y $RESCUE_DEV_PURGE
+        fi
+        if [ "$RESCUE_IMG_PURGE" ]; then
+            echo "apt-get install -y $RESCUE_IMG_PURGE"
+            apt-get install -y $RESCUE_IMG_PURGE
         fi
         if [ ! -s $MNT_DEBIAN/opt/${RESCUE_GB}GB-rescue.img ]; then # _save_host は rescue をDEBIAN区画に置く（STRAGEではない）
             echo "$1: ${RESCUE_GB}GB-rescue.img: not created. : $LINENO" >> /tmp/log.$TMP_LABEL

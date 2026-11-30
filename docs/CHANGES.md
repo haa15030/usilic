@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1463. **src/U_proto.sh・src/python: ?GB-rescue のブラウザを firefox から surf にし、gcc と nvidia・amdgpu・radeon の firmware を入れない(2026-11-30)**
+    - 直接のユーザー報告: Debian 13 の 4GB-rescue は起動して ZFS(storage)も使えたが、/ が 3.6G 中 3.6G 使用、空きは 58M(99%)。RAMDISK_MARGIN_KB(50000)どおりの空きしか無く、rescue として使えない。ZFS(zfs-dkms 等)が増えた分。
+    - 直接のユーザー判断(「usilicは入ってるんでブラウザはほしい。surfではどう？ それ以外は削除で」):
+        - 新しい設定 RESCUE_IMG_PURGE="firefox-esr"(Ubuntu は firefox)。-u は img を作る前に purge し(autoremove はしない)、作った後で SSD の root へ入れ直す。RESCUE_LIST に surf を足した。
+        - RESCUE_EXCLUDE に usr/lib/gcc/*・usr/libexec/gcc/*(rescue では dkms 等を組み立てない)と usr/lib/firmware/{nvidia,amdgpu,radeon}/* を足した(nvidia は前の gsp_* だけから全部へ)。
+    - libgccjit0(約37MB)は emacs-nox が使うので残した。dpkg の一覧の linux-headers・linux-image(+8gb・deb13)は中身(/usr/src・/lib/modules)が既に img に入っていない。
+    - まだ確かめていない: 実機での -u、firmware 無しの nouveau・amdgpu で画面が出るか、usilic の ^H(xdg-open)が surf を開くか。確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1462. **src/U_proto.sh・src/python: -uが終わっても再起動するかを尋ねず、プロンプトへ戻る(2026-11-30)**
     - 直接のユーザー依頼: 「rebootするかどうかは尋ねずにプロンプトへ戻るだけでいい。色々確認するのにnを選ばなくてはならんのと、timeで時間を計測は頻度ありそうなので不便」。
     - 最初の -u(GRUB_DEFAULT=saved に書き換えた時)だけ出ていた「Reboot now (RAM-*-base)? (Y/n)」をやめ、`To boot RAM-*-base, type 'reboot'.` と出すだけにした。grub-set-default で次の起動が RAM-*-base になるのは今まで通り。

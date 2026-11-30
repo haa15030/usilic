@@ -37,7 +37,10 @@ def tmpfs_size(env, used=None):
 # (どちらもRAMの土台の側で、展開の前にnvidiaを読み込む時に使い終わっている)。入れるとDebian 13の4GB-rescueが4GBの
 # RAMDISKを231224KB超え、起動の時の展開で場所が尽きて止まった
 # U-nouveau.conf: rescueはnouveauで描く(rescue-USBを別のマシンで使っても同じ)
-RESCUE_EXCLUDE = ('usr/src/*', 'usr/lib/firmware/nvidia/*/gsp_*', 'etc/modprobe.d/U-nouveau.conf')
+# 2026-11-30、直接のユーザー判断でgcc(rescueではdkms等を組み立てない)とnvidia・amdgpu・radeonのfirmwareも外す。ZFSが
+# 入ってDebian 13の4GB-rescueの/の空きが58M(RAMDISK_MARGIN_KBどおり)しか無かった
+RESCUE_EXCLUDE = ('usr/src/*', 'usr/lib/firmware/nvidia/*', 'usr/lib/firmware/amdgpu/*', 'usr/lib/firmware/radeon/*',
+                  'usr/lib/gcc/*', 'usr/libexec/gcc/*', 'etc/modprobe.d/U-nouveau.conf')
 
 
 def ramdisk_cap_kb(env, gb):
