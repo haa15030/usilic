@@ -327,8 +327,11 @@ Configuration::Configuration() {
   // ChildProcessOptionsに新しい汎用の環境変数機構を追加する代わりに、
   // `env`経由でこの1個の変数だけをgroffの子プロセスへ渡す、既存の
   // 仕組みだけで完結する最小の変更。
+  // 2026-11-30、直接のユーザー報告(Debian 13で「troff:<standard input>:2066: warning: cannot select font 'JPM'」が
+  // 画面に大量に出る): HELP.1は濁点・半濁点の付いた仮名を\f[JPM]で出す(markup_to_roff.cppのisMiscountedKana())が、
+  // JPMの無いgroffでは字ごとに警告が出る(字はRのまま組まれる)。-Wfontでその種類の警告だけ止める。
   roleCommands_[ConfiguredRole::Groff] = {
-      {"env", "GROFF_NO_SGR=1", "groff", "-mandoc", "-Kutf8", "-Tutf8"}, std::nullopt};
+      {"env", "GROFF_NO_SGR=1", "groff", "-mandoc", "-Kutf8", "-Tutf8", "-Wfont"}, std::nullopt};
   roleCommands_[ConfiguredRole::Man] = {{"man"}, std::nullopt};
   roleCommands_[ConfiguredRole::Locate] = {{"locate"}, std::nullopt};
   // K-39(^Jl、「LOCATE: Execute `locate'」)、docs/ideas/IDEAS.mdの

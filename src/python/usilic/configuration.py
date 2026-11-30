@@ -39,7 +39,8 @@ _BUILTIN_ARCHIVES = [
 # 役目ごとのコマンド(ConfiguredRole、C++のConfiguration()の既定と同じ)
 DEFAULT_ROLES = {
     'Ls': ['ls', '-alF'], 'Du': ['du', '-ak'], 'Cp': ['cp', '-vR'], 'Mv': ['mv', '-v'], 'Rm': ['rm', '-vr'],
-    'Groff': ['env', 'GROFF_NO_SGR=1', 'groff', '-mandoc', '-Kutf8', '-Tutf8'], 'Man': ['man'],
+    # -Wfont: JPMの無いgroffで「cannot select font 'JPM'」が字ごとに出る(2026-11-30、Debian 13、C++と同じ)
+    'Groff': ['env', 'GROFF_NO_SGR=1', 'groff', '-mandoc', '-Kutf8', '-Tutf8', '-Wfont'], 'Man': ['man'],
     'Locate': ['locate'],
     'UpdateDb': ['/usr/libexec/locate.updatedb'] if sys.platform == 'darwin' else ['updatedb'],
 }

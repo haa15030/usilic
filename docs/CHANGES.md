@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1464. **src/cpp・src/python: HELP.1 を組む groff に -Wfont(JPM の無い groff で「cannot select font 'JPM'」が大量に出た)(2026-11-30)**
+    - 直接のユーザー報告: Debian 13 で「troff:<standard input>:2066: warning: cannot select font 'JPM'」が画面に大量に出る。「root/に.usilicがないので出るエラーだっけ？ 最初に作っとけば？」。
+    - 原因: 項目1358 と同じ警告。HELP.1 は濁点・半濁点の付いた仮名 58 字を \f[JPM] で出す(markup_to_roff.cpp の isMiscountedKana()、groff 1.24.1 の devutf8/R が幅を 1 桁に数えるため)。JPM の無い groff では、字ごとに警告が出る。U.sh・Python 版のページャー(-v)は項目1358 で標準エラー出力を捨てていたが、usilic 自身が HELP を組む時の groff は端末へ出していた。~/.usilic が無い(最初の起動)と HELP を開くので目立つが、~/.usilic を先に作っても HELP を groff で組めば同じく出る。
+    - 変更: ConfiguredRole::Groff の既定(C++ の configuration.cpp、Python 版の configuration.py の DEFAULT_ROLES)に `-Wfont` を足し、font の種類の警告だけ止める。字は R のまま組まれる(その字だけ幅がずれるのは今まで通り)。
+    - 確かめたのは `make usilic`、tests.test_ush(35)、macOS の groff で `\f[JPM]が\f[R]` を -Wfont 付きで組むと警告が 0 件になることのみ。Debian の実機では未確認。
+
 1463. **src/U_proto.sh・src/python: ?GB-rescue のブラウザを firefox から surf にし、gcc と nvidia・amdgpu・radeon の firmware を入れない(2026-11-30)**
     - 直接のユーザー報告: Debian 13 の 4GB-rescue は起動して ZFS(storage)も使えたが、/ が 3.6G 中 3.6G 使用、空きは 58M(99%)。RAMDISK_MARGIN_KB(50000)どおりの空きしか無く、rescue として使えない。ZFS(zfs-dkms 等)が増えた分。
     - 直接のユーザー判断(「usilicは入ってるんでブラウザはほしい。surfではどう？ それ以外は削除で」):
