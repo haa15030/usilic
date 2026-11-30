@@ -490,6 +490,10 @@ def update_base(env, log, option, ask, out):
             out('apt-get %s -y; apt-get install -y fakeroot libncurses-dev openssl' % ' '.join(build_list))
             system.stream(['apt-get'] + build_list + ['-y'], out)
             system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev', 'openssl'], out)
+        img_only = env.conf('RESCUE_IMG_ONLY', '').split()
+        if img_only:  # イメージを作る間だけ入れる(下で外す。RESCUE_NVIDIAのnvidia-driver)
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends']
+                          + img_only, out)
         img_purge = env.conf('RESCUE_IMG_PURGE', '').split()
         if img_purge:  # イメージを作る間だけ外す(下で戻す)
             system.stream(['apt-get', 'purge', '-y'] + img_purge, out)
@@ -501,6 +505,9 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get', 'install', '-y'] + purge, out)
         if img_purge:
             system.stream(['apt-get', 'install', '-y'] + img_purge, out)
+        if img_only:
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + img_only, out)
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'autoremove', '--purge', '-y'], out)
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False

@@ -508,6 +508,17 @@ if [ ! "$ON_UBUNTU" ]; then
     NVIDIA_LIST="nvidia-open-kernel-dkms gcc make libc6-dev"
     NVIDIA_DESKTOP="nvidia-driver"
 fi
+# Debian の ${RESCUE_GB}GB-rescue も nvidia で描くか（2026-12-01、直接のユーザー依頼「4GB-rescueがnouveauの代わりにnvidiaドライバ版で
+# 起動出来るかどうかだけ検証したい」。試し）。y なら、${RESCUE_GB}GB のカーネルにも nvidia のモジュールを残し、土台に nouveau を
+# 止める設定と firmware の nvidia/（GSP）も残す。img を作る間だけ NVIDIA_DESKTOP（描画の側、約360MB）を入れ（RESCUE_IMG_ONLY、
+# 後で SSD の root から外す。NONE-KERNEL には nvidia を組み立てないので、残すと nouveau も止まる）、代わりに firefox-esr（約300MB）
+# を外す（RESCUE_IMG_PURGE。firefox を入れたままの 4GB-rescue の / の空きは 294M で、入らない）。nouveau に戻すなら ""
+RESCUE_NVIDIA=y
+RESCUE_IMG_ONLY=""
+if [ ! "$ON_UBUNTU" ] && [ "$RESCUE_NVIDIA" ] && [ "$NVIDIA_LIST" ]; then
+    RESCUE_IMG_ONLY="$NVIDIA_DESKTOP"
+    RESCUE_IMG_PURGE="$RESCUE_IMG_PURGE firefox-esr"
+fi
 # --- ZFS（2026-11-28、直接のユーザー依頼: 外付けSSDの STORAGE を ZFS にして FreeBSD と共有する）---
 # STRAGE が ZFS の時か ZFS の区画（blkid の zfs_member）がある時だけ、-u が BASE に入れる。作ったカーネル（+?gb）向けには
 # zfs-dkms が組み立てる（_zfs_module。Ubuntu の配布のカーネルには付いてくるが、作ったカーネルには無い）。
@@ -518,7 +529,7 @@ if [ "$ON_UBUNTU" ]; then
 else
     ZFS_LIST="zfs-dkms zfsutils-linux linux-headers-amd64 gcc make libc6-dev"
 fi
-readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST RESCUE_IMG_PURGE
+readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST RESCUE_IMG_PURGE RESCUE_NVIDIA RESCUE_IMG_ONLY
 
 _on_line() { # 現在のネット接続状態（readonly の $ON_LINE は起動時の値のまま）
     ip a | grep 'inet ' | grep global
@@ -1325,6 +1336,9 @@ _update_base() {
     if [ "$_new_gb" = "$RESCUE_GB" ] && [ "$_new_gb" != "$EXTRA_GB" ]; then # rescue だけの土台
         for _x in $RESCUE_BASE_EXCLUDE
         do
+            if [ "$RESCUE_NVIDIA" ] && [ "$_x" = usr/lib/firmware/nvidia ]; then # GSP（nvidia-open が使う）
+                continue
+            fi
             echo "rm -rf /tmp/loop0.$TMP_LABEL/$_x"
             rm -rf /tmp/loop0.$TMP_LABEL/$_x
         done
@@ -3535,7 +3549,7 @@ _nvidia_module() { # $1（作ったカーネル）向けに dkms で純正ドラ
     # rescue には描画の側（nvidia-driver、約360MB）が入らず、nvidia では X が modesetting（glamor を Mesa で加速できない）に
     # なって、ログインもプログラムの起動も遅く、音も途切れた。nouveau なら Mesa で描ける。dkms がカーネルを入れた時に
     # 組み立てた分と、土台の nouveau を止める設定・GSP の firmware も外す（4GB の RAMDISK は空きが少ない）
-    if [ ! "$ON_UBUNTU" ] && [ "$1" != "${1%+${RESCUE_GB}gb}" ]; then
+    if [ ! "$ON_UBUNTU" ] && [ "$1" != "${1%+${RESCUE_GB}gb}" ] && [ ! "$RESCUE_NVIDIA" ]; then
         if [ "`ls /lib/modules/$1/updates/dkms/nvidia* 2>/dev/null`" ]; then # nvidia だけ（ZFS は残す、2026-11-28）
             echo "rm -f /lib/modules/$1/updates/dkms/nvidia*; depmod $1 (${RESCUE_GB}GB: nouveau)"
             rm -f /lib/modules/$1/updates/dkms/nvidia*
@@ -3875,6 +3889,10 @@ EOF
             apt-get $BUILD_LIST -y
             apt-get install -y fakeroot libncurses-dev openssl
         fi
+        if [ "$RESCUE_IMG_ONLY" ]; then # イメージを作る間だけ入れる（下で外す）
+            echo "apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY"
+            env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY < /dev/null
+        fi
         if [ "$RESCUE_IMG_PURGE" ]; then # イメージを作る間だけ外す（下で戻す）
             echo "apt-get purge -y $RESCUE_IMG_PURGE"
             apt-get purge -y $RESCUE_IMG_PURGE
@@ -3889,6 +3907,11 @@ EOF
         if [ "$RESCUE_IMG_PURGE" ]; then
             echo "apt-get install -y $RESCUE_IMG_PURGE"
             apt-get install -y $RESCUE_IMG_PURGE
+        fi
+        if [ "$RESCUE_IMG_ONLY" ]; then
+            echo "apt-get purge -y $RESCUE_IMG_ONLY; apt-get autoremove --purge -y"
+            env DEBIAN_FRONTEND=noninteractive apt-get purge -y $RESCUE_IMG_ONLY < /dev/null
+            env DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y < /dev/null
         fi
         if [ ! -s $MNT_DEBIAN/opt/${RESCUE_GB}GB-rescue.img ]; then # _save_host は rescue をDEBIAN区画に置く（STRAGEではない）
             echo "$1: ${RESCUE_GB}GB-rescue.img: not created. : $LINENO" >> /tmp/log.$TMP_LABEL

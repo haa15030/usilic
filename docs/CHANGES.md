@@ -33408,6 +33408,16 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1469. **src/U_proto.sh・src/python: Debian の 4GB-rescue を nvidia の純正ドライバで描く試し(RESCUE_NVIDIA)(2026-12-01)**
+    - 直接のユーザー報告: Z390UD で RAM の土台の .lz4(項目1468)でも起動した。
+    - 直接のユーザー依頼: 「最後に4GB-rescueがnouveauの代わりにnvidiaドライバ版で起動出来るかどうかだけ検証したい」→ firefox を入れたままの空き(294M)には描画の側(nvidia-driver、約360MB)と GSP の firmware が入らないと答え、firefox を外して試す案に「試してみて」。
+    - 変更: 新しい設定 RESCUE_NVIDIA(試しの間は y、nouveau に戻すなら "")。Debian で y なら:
+        - `_nvidia_module`(Python 版 `nvidia_module`)が ${RESCUE_GB}GB のカーネルでも nvidia のモジュールを外さず、土台に nouveau を止める設定(U-nouveau.conf)と GSP を残す(2026-11-27 の nouveau の分岐を飛ばす)。
+        - `_update_base` の RESCUE_BASE_EXCLUDE(項目1466)から usr/lib/firmware/nvidia を外さない。
+        - 新しい設定 RESCUE_IMG_ONLY=NVIDIA_DESKTOP(nvidia-driver)。-u は img を作る前に `--no-install-recommends` で入れ、作った後で SSD の root から purge・autoremove(NONE-KERNEL には nvidia を組み立てないので、残すと nouveau も止まる)。RESCUE_IMG_PURGE に firefox-esr を足す(img を作る間だけ外す)。
+    - 試すには /opt/RAM-*+4gb-base.*(土台、.bz2 等も)と /opt/4GB-rescue.img を消してから -u。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1468. **src/U_proto.sh・src/python: RAM の土台を bz2・zst・lz4 でも /opt に置く(GRUB の e で initrd の .gz を書き換えて選ぶ)(2026-11-30)**
     - 直接のユーザー報告: 項目1467 の 4GB-rescue(firefox)は / の空き 294M で十分、usilic の ^H で firefox が開く、JPM の警告も出ない。
     - 直接のユーザー依頼: 「遅い古いマシンでは.xzの展開は所要時間的にヘビーだがブートエリアは広そうなので.bz2でも起動可能なはず。Z390UDでも試す価値はあるのでSSDのサイズが許すなら4GB-base.xz、.bz2等複数作っておいてブートローダーでeで選択できるようにしてほしい」。

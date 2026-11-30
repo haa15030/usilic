@@ -346,7 +346,7 @@ def nvidia_module(env, log, module, out):
     # 描画の側(nvidia-driver、約360MB)が入らず、nvidiaではXがmodesetting(glamorをMesaで加速できない)になって、ログインも
     # プログラムの起動も遅く、音も途切れた。dkmsがカーネルを入れた時に組み立てた分と、土台のnouveauを止める設定・GSPの
     # firmwareも外す
-    if not env.on_ubuntu and module.endswith('+%dgb' % env.rescue_gb):
+    if not env.on_ubuntu and module.endswith('+%dgb' % env.rescue_gb) and not env.conf('RESCUE_NVIDIA', ''):
         dkms_dir = '/lib/modules/%s/updates/dkms' % module
         if any(n.startswith('nvidia') for n in system.listdir(dkms_dir)):  # nvidiaだけ(ZFSは残す、2026-11-28)
             out('rm -f %s/nvidia*; depmod %s (%dGB: nouveau)' % (dkms_dir, module, env.rescue_gb))
@@ -456,6 +456,8 @@ def update_base_image(env, log, gb, out, lap):
     # rescueだけの土台(EXTRA_GBと同じ大きさの土台はデスクトップの純正nvidiaも使うので外さない、2026-11-30)
     if gb == env.rescue_gb and str(gb) != env.conf('EXTRA_GB', ''):
         for x in env.conf('RESCUE_BASE_EXCLUDE', '').split():
+            if env.conf('RESCUE_NVIDIA', '') and x == 'usr/lib/firmware/nvidia':  # GSP(nvidia-openが使う、2026-12-01)
+                continue
             out('rm -rf %s/%s' % (loop0, x))
             system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
     system.write_text(loop0 + '/etc/hostname', '%dGB-base\n' % gb)
