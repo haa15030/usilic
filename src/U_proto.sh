@@ -31,6 +31,10 @@ readonly IMG_EXCLUDE="home/*/git/usilic home/*/.cache"
 # 2026-11-30、直接のユーザー判断で gcc（rescue では dkms 等を組み立てない）と nvidia・amdgpu・radeon の firmware も外す。ZFS が
 # 入って Debian 13 の 4GB-rescue の / の空きが 58M（RAMDISK_MARGIN_KB どおり）しか無かった
 readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/amdgpu/* usr/lib/firmware/radeon/* usr/lib/gcc/* usr/libexec/gcc/* etc/modprobe.d/U-nouveau.conf"
+# RESCUE_GB の土台（RAM-*+${RESCUE_GB}gb-base.gz）から外すもの（2026-11-30、直接のユーザー判断）。RAM の / は土台に ?GB-rescue.img を
+# 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
+# 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
+readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -1266,7 +1270,7 @@ EOF
 }
 
 _update_base() {
-    local _new_kb _new_gb=$1
+    local _new_kb _new_gb=$1 _x
     local _new_base _new_module _new_kernel _hdr
 
     cd /opt
@@ -1311,6 +1315,13 @@ _update_base() {
     cd /tmp/loop1.$TMP_LABEL
     echo "tar cf - * | tar xfp - -C /tmp/loop0.$TMP_LABEL"
     tar cf - * | tar xfp - -C /tmp/loop0.$TMP_LABEL
+    if [ "$_new_gb" = "$RESCUE_GB" ] && [ "$_new_gb" != "$EXTRA_GB" ]; then # rescue だけの土台
+        for _x in $RESCUE_BASE_EXCLUDE
+        do
+            echo "rm -rf /tmp/loop0.$TMP_LABEL/$_x"
+            rm -rf /tmp/loop0.$TMP_LABEL/$_x
+        done
+    fi
     echo "${_new_gb}GB-base > /tmp/loop0.$TMP_LABEL/etc/hostname"
     echo "${_new_gb}GB-base" > /tmp/loop0.$TMP_LABEL/etc/hostname
     sed -i /tmp/loop0.$TMP_LABEL/etc/hosts -e "s/$DEBIAN/${_new_gb}GB-base/"

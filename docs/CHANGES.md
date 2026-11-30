@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1466. **src/U_proto.sh・src/python: rescue だけの RAM の土台からも gcc と nvidia・amdgpu・radeon の firmware を外す(2026-11-30)**
+    - 直接のユーザー報告: 項目1463 の後の Debian 13 の 4GB-rescue も、/ の空きは 105M(前は 58M)。`/usr/lib/firmware/nvidia` が残り、`du` は /usr/lib/firmware 328M・/usr/lib/gcc 18M・/usr/libexec/gcc 66M。
+    - 原因: RAM の / は RAM-*-base.gz(TEMPLATE-*-base.gz、BASE の状態のルート)に ?GB-rescue.img を上から展開したもの。項目1463 の RESCUE_EXCLUDE は img から外すだけで、土台にある firmware(NVIDIA_NOUVEAU_FW 等)と gcc(ZFS_LIST)は残る。
+    - 変更: 新しい設定 RESCUE_BASE_EXCLUDE(usr/lib/gcc・usr/libexec/gcc・usr/lib/firmware/{nvidia,amdgpu,radeon})。`_update_base`(Python 版は `update_base_image`)が RESCUE_GB の土台を作る時、EXTRA_GB と違う大きさ(Debian の 4GB)なら、写した後で消す。Ubuntu の 8GB の土台はデスクトップの純正 nvidia も使うので外さない。
+    - 土台はカーネルより古い時だけ作り直すので、今の Debian では /opt/RAM-*+4gb-base.gz を消してから -u。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1465. **src/U_proto.sh・src/python: ?GB-rescue の Xfce の既定のブラウザを surf にし、surf はソフトで描く(2026-11-30)**
     - 直接のユーザー報告(項目1463 の 4GB-rescue): usilic の ^H で「デフォルトのウェブブラウザーの実行に失敗しました。入力/出力エラーです。」。端末からの `surf https://www.yahoo.co.jp` は「nouveau: kernel rejected pushbuf: そのようなデバイスはありません」「web process terminated: crashed」「Segmentation fault」。`LIBGL_ALWAYS_SOFTWARE=1 surf …` なら開いた。
     - 原因: Xfce の既定のブラウザ(helpers.rc が無いので firefox)は img を作る間に外してある。nvidia の firmware を img から外したので、nouveau では GPU で描けず、WebKit が落ちる(firefox は自分でソフトの描画に切り替えていた)。

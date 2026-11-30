@@ -452,6 +452,11 @@ def update_base_image(env, log, gb, out, lap):
     system.run(['mkfs.ext4', '-q', img0])
     fs(env, log, 'mount', '-o', 'loop', img0, loop0)
     system.shell('tar cf - * | tar xfp - -C ' + loop0, cwd=loop1)
+    # rescueだけの土台(EXTRA_GBと同じ大きさの土台はデスクトップの純正nvidiaも使うので外さない、2026-11-30)
+    if gb == env.rescue_gb and str(gb) != env.conf('EXTRA_GB', ''):
+        for x in env.conf('RESCUE_BASE_EXCLUDE', '').split():
+            out('rm -rf %s/%s' % (loop0, x))
+            system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
     system.write_text(loop0 + '/etc/hostname', '%dGB-base\n' % gb)
     hosts = system.read_text(loop0 + '/etc/hosts') or ''
     system.write_text(loop0 + '/etc/hosts', hosts.replace(env.debian, '%dGB-base' % gb, 1))
