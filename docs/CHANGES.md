@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1474. **src/U_proto.sh・src/python: -u は img を作る間だけ入れた物(RESCUE_IMG_ONLY)のうち新しく入った物だけを外す(autoremove をやめる)(2026-12-01)**
+    - 直接のユーザー報告(項目1473 の -u の出力): nvidia-driver を外す所で「libkmod: ERROR: conf_files_filter_out: Cannot stat directory entry: /etc/modprobe.d/nvidia-blacklists-nouveau.conf」(nvidia.conf も)が並び、続く autoremove で「Purging configuration files for plymouth」「Removing polkitd (126-2) ...」「Removing sound-theme-freedesktop」。
+    - 初めの見立て(誤り): 項目1469 の `apt-get autoremove --purge` が、前から入っていて誰も依存していない polkitd・plymouth 等まで SSD の root から外した。
+    - 直接のユーザー報告(=typescript-14.txt、/var/log/apt/history.log): 最後の autoremove が外したのは nvidia-driver で入った物(nvidia-egl-icd・libnvidia-eglcore・libglx-nvidia0・nvidia-driver-bin 等10個)だけ。polkitd・plymouth・sound-theme-freedesktop は history.log では「Install」(-u がデスクトップを入れ直す `apt-get install -y build-essential … xfce4 …`)にしか出ず、`dpkg -l` で 3つとも ii。出力の「Removing polkitd」等は、-u がいつもどおり BASE の状態へ戻す所(apt を通らないので history.log に無い)で、その後で入れ直されていた(害は無い)。libkmod の行も同じ所で、nvidia-driver の alternatives(/etc/modprobe.d のリンクの先)が先に消え、外す途中の initramfs 等がリンク切れを読んだもの。
+    - 変更(そのまま残す。外す物を確かにするため): RESCUE_IMG_ONLY を入れる前後で「ii」のパッケージの一覧(dpkg-query)を取り、img を作った後はその差(新しく入った物)だけを purge する(Python 版 update.py は `_installed_names`)。autoremove はしない。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)と `_installed_names` の一覧の読み方のみ。
+
 1473. **src/U_proto.sh・src/python: ?GB-rescue の /usr/share/doc・help を DEBIAN 区画へのシムリンクにする(RESCUE_DOC_LINK)(2026-12-01)**
     - 直接のユーザー提案: 「/usr/share/docを/mnt/debian/usr/share/docへのシムリンクにしてはどうかな？　マウントすれば読める。」→ rescue の apt(dpkg)がリンクの先(SSD の root)へ書く・マウントしていないと入れられない、を防ぐため dpkg の path-exclude と一緒にする案に「直してみて。」
     - 変更: 新しい設定 RESCUE_DOC_LINK="usr/share/doc usr/share/help"。-u が ?GB-rescue.img を作る時(Python 版 save.py も)、RESCUE_EXCLUDE(項目1472)で空にした所を消して $MNT_DEBIAN の同じ所へのシムリンクにし、img の etc/dpkg/dpkg.cfg.d/U-rescue-doc に `path-exclude=/usr/share/doc/*` 等を書く。土台からも外している時(RESCUE_GB が EXTRA_GB と違う、Debian の 4GB)だけ(土台に中身があると、起動の時の展開でディレクトリをリンクに置き換えられない。Ubuntu の 8GB-rescue は今までどおり空のディレクトリ)。

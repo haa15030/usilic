@@ -3920,8 +3920,12 @@ EOF
             apt-get install -y fakeroot libncurses-dev openssl
         fi
         if [ "$RESCUE_IMG_ONLY" ]; then # イメージを作る間だけ入れる（下で外す）
+            # 下で外すのは、ここで新しく入った物だけ（2026-12-01。前は autoremove で、前から入っていて誰も依存していない物が
+            # あればそれも SSD の root から外れる）
+            dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | sort > /tmp/img_only0.$TMP_LABEL
             echo "apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY"
             env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY < /dev/null
+            dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | sort > /tmp/img_only1.$TMP_LABEL
         fi
         if [ "$RESCUE_IMG_PURGE" ]; then # イメージを作る間だけ外す（下で戻す）
             echo "apt-get purge -y $RESCUE_IMG_PURGE"
@@ -3939,9 +3943,12 @@ EOF
             apt-get install -y $RESCUE_IMG_PURGE
         fi
         if [ "$RESCUE_IMG_ONLY" ]; then
-            echo "apt-get purge -y $RESCUE_IMG_ONLY; apt-get autoremove --purge -y"
-            env DEBIAN_FRONTEND=noninteractive apt-get purge -y $RESCUE_IMG_ONLY < /dev/null
-            env DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y < /dev/null
+            _x=`comm -13 /tmp/img_only0.$TMP_LABEL /tmp/img_only1.$TMP_LABEL | tr '\n' ' '`
+            if [ "$_x" ]; then
+                echo "apt-get purge -y $_x"
+                env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
+            fi
+            rm -f /tmp/img_only0.$TMP_LABEL /tmp/img_only1.$TMP_LABEL
         fi
         if [ ! -s $MNT_DEBIAN/opt/${RESCUE_GB}GB-rescue.img ]; then # _save_host は rescue をDEBIAN区画に置く（STRAGEではない）
             echo "$1: ${RESCUE_GB}GB-rescue.img: not created. : $LINENO" >> /tmp/log.$TMP_LABEL

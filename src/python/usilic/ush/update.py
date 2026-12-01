@@ -18,6 +18,12 @@ from .save import save_host, tmp_debian
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 
 
+def _installed_names(system):
+    """入っているパッケージの名前の集まり(dpkg-queryで「ii」の物)。"""
+    text = system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\\n']) or ''
+    return set(f[1] for f in (line.split() for line in text.splitlines()) if len(f) == 2 and f[0] == 'ii')
+
+
 def data(name):
     with open(os.path.join(DATA, name), encoding='utf-8') as f:
         return f.read()
@@ -491,9 +497,13 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get'] + build_list + ['-y'], out)
             system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev', 'openssl'], out)
         img_only = env.conf('RESCUE_IMG_ONLY', '').split()
+        img_new = []
         if img_only:  # イメージを作る間だけ入れる(下で外す。RESCUE_NVIDIAのnvidia-driver)
+            # 下で外すのは、ここで新しく入った物だけ(2026-12-01、autoremoveだと前からの物まで外れた)
+            before = _installed_names(system)
             system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends']
                           + img_only, out)
+            img_new = sorted(_installed_names(system) - before)
         img_purge = env.conf('RESCUE_IMG_PURGE', '').split()
         if img_purge:  # イメージを作る間だけ外す(下で戻す)
             system.stream(['apt-get', 'purge', '-y'] + img_purge, out)
@@ -505,9 +515,8 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get', 'install', '-y'] + purge, out)
         if img_purge:
             system.stream(['apt-get', 'install', '-y'] + img_purge, out)
-        if img_only:
-            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + img_only, out)
-            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'autoremove', '--purge', '-y'], out)
+        if img_new:
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + img_new, out)
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
