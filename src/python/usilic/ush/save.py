@@ -39,8 +39,9 @@ def tmpfs_size(env, used=None):
 # U-nouveau.conf: rescueはnouveauで描く(rescue-USBを別のマシンで使っても同じ)
 # 2026-11-30、直接のユーザー判断でgcc(rescueではdkms等を組み立てない)とnvidia・amdgpu・radeonのfirmwareも外す。ZFSが
 # 入ってDebian 13の4GB-rescueの/の空きが58M(RAMDISK_MARGIN_KBどおり)しか無かった
+# 2026-12-01、/usr/share/docとhelpも外す(U.shと同じ。manはusilicのMANが使うので残す)
 RESCUE_EXCLUDE = ('usr/src/*', 'usr/lib/firmware/nvidia/*', 'usr/lib/firmware/amdgpu/*', 'usr/lib/firmware/radeon/*',
-                  'usr/lib/gcc/*', 'usr/libexec/gcc/*', 'etc/modprobe.d/U-nouveau.conf')
+                  'usr/lib/gcc/*', 'usr/libexec/gcc/*', 'etc/modprobe.d/U-nouveau.conf', 'usr/share/doc/*', 'usr/share/help/*')
 
 
 def ramdisk_cap_kb(env, gb):

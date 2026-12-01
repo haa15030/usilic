@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1472. **src/U_proto.sh・src/python: ?GB-rescue から /usr/share/doc と help を外し、nvidia の 4GB-rescue にも firefox-esr を入れる(2026-12-01)**
+    - 直接のユーザー依頼: 「マージン50Mに収めるために削れる何か無い？」(項目1471 で firefox-esr を起動してから入れると / の空きが 26M)。
+    - 直接のユーザー報告(4GB-rescue の du): /usr/share/doc 126M・man 30M・help 3.1M・icons 48M・fonts 177M、/usr/lib/firmware 298M(nvidia 123M・intel 57M・mediatek 45M 等)、/usr/share/locale の ja・en 以外 251M。
+    - 直接のユーザー判断: 「help関連はNONE-KERNELで見れるので候補にしたいな。」
+    - 変更: RESCUE_EXCLUDE(Python 版 save.py も)に usr/share/doc/*・usr/share/help/*、RESCUE_BASE_EXCLUDE に usr/share/doc・usr/share/help を足した。/usr/share/man は usilic の MAN が使うので残す。RESCUE_NVIDIA の時に RESCUE_IMG_PURGE へ firefox-esr を足すのをやめた(firefox-esr も img に入る)。足りなければ次の候補は /usr/share/locale の ja・en 以外。
+    - 試すには /opt/RAM-*+4gb-base.*(土台)と /opt/4GB-rescue.img を消してから -u。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1471. **src/U_proto.sh: Debian の 4GB-rescue は nvidia の純正ドライバで描く形に決める(RESCUE_NVIDIA=y)(2026-12-01)**
     - 直接のユーザー報告(項目1469・1470 の試し): 「映像も音も最初からOK」。4GB-rescue の `df -h /` は 3.6G 中 320M の空き、lsmod に nvidia・nvidia_drm・nvidia_modeset があり nouveau は無い(nvidia-smi は --no-install-recommends で入らず「コマンドが見つかりません」)。「試しにfirefox-esrを入れてみたらギリで収まった」(空き 26M)、「キャシュが増えても/homeはガラ空きなので問題無し」。
     - 直接のユーザー判断: 「この構成でUSBメモリに焼いてみる」、「何かを入れる場合は削除の候補にfirefox-esr、で補足よろしく」。

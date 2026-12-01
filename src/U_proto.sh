@@ -30,11 +30,14 @@ readonly IMG_EXCLUDE="home/*/git/usilic home/*/.cache"
 # U-nouveau.conf: rescue は nouveau で描く（rescue-USB を別のマシンで使っても同じ）
 # 2026-11-30、直接のユーザー判断で gcc（rescue では dkms 等を組み立てない）と nvidia・amdgpu・radeon の firmware も外す。ZFS が
 # 入って Debian 13 の 4GB-rescue の / の空きが 58M（RAMDISK_MARGIN_KB どおり）しか無かった
-readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/amdgpu/* usr/lib/firmware/radeon/* usr/lib/gcc/* usr/libexec/gcc/* etc/modprobe.d/U-nouveau.conf"
+# 2026-12-01、直接のユーザー判断で /usr/share/doc（126M）と /usr/share/help（3.1M）も外す（「help関連はNONE-KERNELで見れる」）。
+# nvidia で描く 4GB-rescue（RESCUE_NVIDIA）に firefox-esr を入れると / の空きが 26M で、RAMDISK_MARGIN_KB に足りなかった。
+# /usr/share/man は usilic の MAN が使うので残す。まだ足りなければ /usr/share/locale の ja・en 以外（251M）が次の候補
+readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/amdgpu/* usr/lib/firmware/radeon/* usr/lib/gcc/* usr/libexec/gcc/* etc/modprobe.d/U-nouveau.conf usr/share/doc/* usr/share/help/*"
 # RESCUE_GB の土台（RAM-*+${RESCUE_GB}gb-base.gz）から外すもの（2026-11-30、直接のユーザー判断）。RAM の / は土台に ?GB-rescue.img を
 # 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
 # 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
-readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon"
+readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon usr/share/doc usr/share/help"
 # RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
 # .gz を書き換えて選ぶ）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
 # 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
@@ -513,16 +516,15 @@ fi
 # Debian の ${RESCUE_GB}GB-rescue も nvidia で描くか（2026-12-01、直接のユーザー依頼「4GB-rescueがnouveauの代わりにnvidiaドライバ版で
 # 起動出来るかどうかだけ検証したい」）。y なら、${RESCUE_GB}GB のカーネルにも nvidia のモジュールを残し、土台に nouveau を
 # 止める設定と firmware の nvidia/（GSP）も残す。img を作る間だけ NVIDIA_DESKTOP（描画の側、約360MB）を入れ（RESCUE_IMG_ONLY、
-# 後で SSD の root から外す。NONE-KERNEL には nvidia を組み立てないので、残すと nouveau も止まる）、代わりに firefox-esr（約300MB）
-# を外す（RESCUE_IMG_PURGE。firefox を入れたままの 4GB-rescue の / の空きは 294M で、入らない）。nouveau に戻すなら ""。
+# 後で SSD の root から外す。NONE-KERNEL には nvidia を組み立てないので、残すと nouveau も止まる）。nouveau に戻すなら ""。
 # 2026-12-01、直接のユーザー報告: Z390UD・RTX3050 で映像も音も最初から鳴り、/ の空きは 320M。起動してから firefox-esr を
 # apt で入れても 26M 残って収まった（キャッシュは /home の側）。直接のユーザー判断でこの形（y）にする。
-# rescue に何かを足して入らない時は、まず firefox-esr（起動してから入れる分）を諦める
+# 同日、RESCUE_EXCLUDE に /usr/share/doc・help を足して firefox-esr も img に入れる（初めは img を作る間だけ外していた）。
+# rescue に何かを足して入らない時は、まず firefox-esr を諦める（RESCUE_IMG_PURGE に firefox-esr を足す）
 RESCUE_NVIDIA=y
 RESCUE_IMG_ONLY=""
 if [ ! "$ON_UBUNTU" ] && [ "$RESCUE_NVIDIA" ] && [ "$NVIDIA_LIST" ]; then
     RESCUE_IMG_ONLY="$NVIDIA_DESKTOP"
-    RESCUE_IMG_PURGE="$RESCUE_IMG_PURGE firefox-esr"
 fi
 # --- ZFS（2026-11-28、直接のユーザー依頼: 外付けSSDの STORAGE を ZFS にして FreeBSD と共有する）---
 # STRAGE が ZFS の時か ZFS の区画（blkid の zfs_member）がある時だけ、-u が BASE に入れる。作ったカーネル（+?gb）向けには
