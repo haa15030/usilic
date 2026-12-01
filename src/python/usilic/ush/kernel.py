@@ -489,7 +489,12 @@ def base_more(env, log, base, out, lap):
     from .parts import install_if_missing
     system = env.system
     gz = '/opt/%s.gz' % base
-    for c in env.conf('RAM_BASE_MORE', '').split():
+    more = env.conf('RAM_BASE_MORE', '').split()
+    for c in BASE_MORE_CMD:  # RAM_BASE_MOREに無い形は消す(2026-12-01)
+        if c not in more and system.exists('/opt/%s.%s' % (base, c)):
+            out('rm -f /opt/%s.%s (not in RAM_BASE_MORE)' % (base, c))
+            system.run(['rm', '-f', '/opt/%s.%s' % (base, c)])
+    for c in more:
         path = '/opt/%s.%s' % (base, c)
         if system.exists(path) and (system.mtime(path) or 0) >= (system.mtime(gz) or 0):
             continue

@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1470. **src/U_proto.sh・src/python: RAM の土台の別の形は lz4 だけにし、RAM_BASE_MORE に無い形は消す(2026-12-01)**
+    - 直接のユーザー報告(項目1469 の試しの -u): 「-u: 4GB-rescue: img 4899660KB > free 3701028KB (/mnt/debian/opt).」「4GB-rescue.img: not created.」。/opt に RAM-6.12.118+4gb-base と +8gb-base の .bz2(506MB・573MB)・.zst(410MB・462MB)・.lz4(615MB・713MB)があり、/ の空きは 2.9G。
+    - 直接のユーザー判断(lz4 だけにする提案に「直して」): Z390UD で lz4 でも起動した。
+    - 変更: RAM_BASE_MORE="lz4"。`_base_more`(Python 版 `base_more`)は、bz2・zst・lz4 のうち RAM_BASE_MORE に無い形が /opt にあれば消す(手で消さなくても、次の -u で約2GB 空く)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)、消すかどうかの判定(dash・bash で bz2・zst は消し lz4 は残す)のみ。
+
 1469. **src/U_proto.sh・src/python: Debian の 4GB-rescue を nvidia の純正ドライバで描く試し(RESCUE_NVIDIA)(2026-12-01)**
     - 直接のユーザー報告: Z390UD で RAM の土台の .lz4(項目1468)でも起動した。
     - 直接のユーザー依頼: 「最後に4GB-rescueがnouveauの代わりにnvidiaドライバ版で起動出来るかどうかだけ検証したい」→ firefox を入れたままの空き(294M)には描画の側(nvidia-driver、約360MB)と GSP の firmware が入らないと答え、firefox を外して試す案に「試してみて」。

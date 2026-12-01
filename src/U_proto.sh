@@ -38,8 +38,10 @@ readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidi
 # RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
 # .gz を書き換えて選ぶ）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
 # 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
-# /opt の空きが .gz の2倍より少なければ作らない。作らないなら ""
-readonly RAM_BASE_MORE="bz2 zst lz4"
+# /opt の空きが .gz の2倍より少なければ作らない。作らないなら ""。2026-12-01、直接のユーザー判断で lz4 だけ（Z390UD で lz4 でも
+# 起動した。bz2・zst も置くと Debian の 4GB と 8GB で約2GB 使い、4GB-rescue.img を置く場所が無くなった）。
+# ここに無い形（bz2・zst・lz4）は -u が消す
+readonly RAM_BASE_MORE="lz4"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -1370,6 +1372,13 @@ _update_base() {
 _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）
     local _c _cmd _need_kb _free_kb
 
+    for _c in bz2 zst lz4
+    do
+        if [ ! "`echo \" $RAM_BASE_MORE \" | fgrep \" $_c \"`" ] && [ -f /opt/$1.$_c ]; then
+            echo "rm -f /opt/$1.$_c (not in RAM_BASE_MORE)"
+            rm -f /opt/$1.$_c
+        fi
+    done
     for _c in $RAM_BASE_MORE
     do
         if [ -s /opt/$1.$_c ] && [ ! /opt/$1.gz -nt /opt/$1.$_c ]; then
