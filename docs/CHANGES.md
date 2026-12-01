@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1471. **src/U_proto.sh: Debian の 4GB-rescue は nvidia の純正ドライバで描く形に決める(RESCUE_NVIDIA=y)(2026-12-01)**
+    - 直接のユーザー報告(項目1469・1470 の試し): 「映像も音も最初からOK」。4GB-rescue の `df -h /` は 3.6G 中 320M の空き、lsmod に nvidia・nvidia_drm・nvidia_modeset があり nouveau は無い(nvidia-smi は --no-install-recommends で入らず「コマンドが見つかりません」)。「試しにfirefox-esrを入れてみたらギリで収まった」(空き 26M)、「キャシュが増えても/homeはガラ空きなので問題無し」。
+    - 直接のユーザー判断: 「この構成でUSBメモリに焼いてみる」、「何かを入れる場合は削除の候補にfirefox-esr、で補足よろしく」。
+    - 変更: RESCUE_NVIDIA の説明から「試し」を外し、上の結果と「rescue に何かを足して入らない時は、まず firefox-esr(起動してから入れる分)を諦める」を書き足した(値は y のまま、動きは変えない)。
+    - 確かめたのは `bash -n`・`dash -n` のみ。
+
 1470. **src/U_proto.sh・src/python: RAM の土台の別の形は lz4 だけにし、RAM_BASE_MORE に無い形は消す(2026-12-01)**
     - 直接のユーザー報告(項目1469 の試しの -u): 「-u: 4GB-rescue: img 4899660KB > free 3701028KB (/mnt/debian/opt).」「4GB-rescue.img: not created.」。/opt に RAM-6.12.118+4gb-base と +8gb-base の .bz2(506MB・573MB)・.zst(410MB・462MB)・.lz4(615MB・713MB)があり、/ の空きは 2.9G。
     - 直接のユーザー判断(lz4 だけにする提案に「直して」): Z390UD で lz4 でも起動した。

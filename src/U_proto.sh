@@ -511,10 +511,13 @@ if [ ! "$ON_UBUNTU" ]; then
     NVIDIA_DESKTOP="nvidia-driver"
 fi
 # Debian の ${RESCUE_GB}GB-rescue も nvidia で描くか（2026-12-01、直接のユーザー依頼「4GB-rescueがnouveauの代わりにnvidiaドライバ版で
-# 起動出来るかどうかだけ検証したい」。試し）。y なら、${RESCUE_GB}GB のカーネルにも nvidia のモジュールを残し、土台に nouveau を
+# 起動出来るかどうかだけ検証したい」）。y なら、${RESCUE_GB}GB のカーネルにも nvidia のモジュールを残し、土台に nouveau を
 # 止める設定と firmware の nvidia/（GSP）も残す。img を作る間だけ NVIDIA_DESKTOP（描画の側、約360MB）を入れ（RESCUE_IMG_ONLY、
 # 後で SSD の root から外す。NONE-KERNEL には nvidia を組み立てないので、残すと nouveau も止まる）、代わりに firefox-esr（約300MB）
-# を外す（RESCUE_IMG_PURGE。firefox を入れたままの 4GB-rescue の / の空きは 294M で、入らない）。nouveau に戻すなら ""
+# を外す（RESCUE_IMG_PURGE。firefox を入れたままの 4GB-rescue の / の空きは 294M で、入らない）。nouveau に戻すなら ""。
+# 2026-12-01、直接のユーザー報告: Z390UD・RTX3050 で映像も音も最初から鳴り、/ の空きは 320M。起動してから firefox-esr を
+# apt で入れても 26M 残って収まった（キャッシュは /home の側）。直接のユーザー判断でこの形（y）にする。
+# rescue に何かを足して入らない時は、まず firefox-esr（起動してから入れる分）を諦める
 RESCUE_NVIDIA=y
 RESCUE_IMG_ONLY=""
 if [ ! "$ON_UBUNTU" ] && [ "$RESCUE_NVIDIA" ] && [ "$NVIDIA_LIST" ]; then
