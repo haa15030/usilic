@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1478. **src/python: -m の dd の進み具合(status=progress)を、終わるまで出ないのでなく、その場で出す(2026-12-01)**
+    - 直接のユーザー報告(4GB-rescue で `time . U -m sde`): 「進捗は表示されなかった」。dd の行は終わってから「15028191232 bytes (15 GB, 14 GiB) copied, 1192 s, 12.6 MB/s」と最後の結果だけが出た。全体は real 29m9s(dd は 1631 s、9.2 MB/s。前回は 15 分ほどだったとのこと)。
+    - 原因: Python 版の usb.py は dd を `system.stream`(出力を 1 行ずつ読んで出す)で動かしていたが、status=progress は \r で同じ行を書き換えるので、改行の来る終わりまで何も出なかった。U.sh は dd を直に動かすので出る。
+    - 変更: dd(status=progress)を `system.interactive`(端末をそのまま渡す)で動かす。
+    - 1192 s(書き込みが終わったと dd が見た所)から 1631 s までの約 440 s は、conv=fsync でページキャッシュを USB へ書き出すのを待っていた時間。速さは USB メモリの書き込みで決まるので、前回の 15 分との違い(メモリの大きさ・USB メモリ・起動していた root)は分かっていない。
+    - 確かめたのは tests.test_ush(35)のみ。
+
 1477. **src/U_proto.sh・src/python: -u が SSD の root からデスクトップを外したまま終わる・配布のカーネルで nvidia が GPU を取る、を直す(2026-12-01)**
     - 直接のユーザー報告: NONE-KERNEL(SSD の Debian)のモニターが「低解像度ブラック画面でカーソル点滅」。`uname -r` は 6.12.118+deb13-amd64、lsmod に nvidia・nvidia_drm があり nouveau は無い、「Unit lightdm.service could not be found.」。`dkms status` では nvidia-current-open と zfs が +4gb・+8gb・+deb13-amd64 のすべてで installed。=typescript15.txt: history.log の最後は 18:17 の `apt-get install -y --no-install-recommends nvidia-open-kernel-dkms gcc make libc6-dev`(_nvidia_base)と 18:21 の `apt-get autoremove -y`、`dpkg -l` で lightdm・xfce4・libgpg-error0 が無い。前の typescript の「userdel lightdm returned error code 8」「Removing libgpg-error0」もこの時のもの。
     - 原因:

@@ -98,8 +98,9 @@ def make_usb(env, log, option, args, ask, out):
     system.run(['dd', 'if=/dev/zero', 'of=' + root_part, 'bs=4M', 'count=1', 'conv=fsync'])
     out('dd if=%s of=%s bs=4M skip=1 seek=1 conv=fsync status=progress' % (root, root_part))
     error = ''
-    if system.stream(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'skip=1', 'seek=1', 'conv=fsync',
-                      'status=progress'], out) != 0:
+    # status=progressは\rで同じ行を書き換えるので、1行ずつ読むstreamでは終わるまで出ない。端末へそのまま(2026-12-01)
+    if system.interactive(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'skip=1', 'seek=1', 'conv=fsync',
+                           'status=progress']) != 0:
         error = 'dd failed.'
     else:
         out('dd if=%s of=%s bs=4M count=1 conv=fsync; tune2fs -U random %s' % (root, root_part, root_part))
