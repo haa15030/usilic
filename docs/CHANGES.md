@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1476. **src/python: -v は ZFS の STRAGE を「mount -o rw UUID=」でマウントしない(U.sh と同じに)(2026-12-01)**
+    - 直接のユーザー報告(4GB-rescue): `. U -v` で「mount -o rw UUID=3449149263271304178 /mnt/zfs: failed. mount: /mnt/zfs: 未知のファイルシステムタイプ 'zfs_member' です.」。zfs・spl のモジュール、zpool、zfs-dkms・zfsutils-linux はあり、`zpool list` では storage(guid 3449149263271304178)が読み込まれていて、`zpool import -N -f 3449149263271304178` は「a pool with that name already exists」。U.opt は「STRAGE=/mnt/zfs UUID=3449149263271304178」。
+    - 原因: `. U` が既定で動かす Python 版の `verbose`(options.py)は、UUID があれば STRAGE を `mount -o rw UUID=…` でマウントしていた。U.sh の verbose(項目1451)は /mnt/zfs の時は除き、`_fs` がプールを読み込んでから fstab のデータセットの行でマウントする。Python 版の fs.py も同じことをするが、UUID= を付けたのでそこに来ても mount がプールの区画(zfs_member)を指した。
+    - 変更: options.py の `verbose` も STRAGE が /mnt/zfs なら UUID= を付けない。
+    - 確かめたのは tests.test_ush(35)のみ。rescue へは次の -u で入る(それまでは `sudo mount /mnt/zfs` か `. U -v -sh` で U.sh 版)。
+
 1475. **src/U_proto.sh・src/python: GRUB の RAM-*-base の項目は .lz4 があればそれを既定にし、.gz(xz)を読む「(xz)」の項目も足す(2026-12-01)**
     - 直接のユーザー報告: 4GB-rescue をそのまま選ぶと「RAMDISK: xz image found」。「.lz4をデフォじゃなかったっけ？」→ 項目1468・1470 では e で選ぶだけで既定にしていなかった、と答え、.lz4 があれば既定・起動しない時のために .gz(xz)の項目も残す案に「その形で直して。」
     - 変更: `_ram_entry`(Python 版 `ram_entry`)が書く「RAM-<カーネル>-base」の initrd の行を `if [ -f /opt/RAM-…-base.lz4 ]; then initrd …lz4; else initrd …gz; fi`(GRUB が起動の時に確かめる。USB 等に .lz4 が無ければ .gz)にし、.gz を読む「RAM-<カーネル>-base (xz)」の項目も足す(新しい関数 `_ram_entry_text`)。前に作った項目(「(xz)」が無い)は -u の時に書き換える。「(xz)」は `_entry_titles` で「RAM-*+?gb-base」を探す所(-n・-u の rescue の項目名)には当たらない。

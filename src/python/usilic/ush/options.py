@@ -22,7 +22,7 @@ def verbose(env, log, ask, out, page):
     if strage and strage != env.mnt_debian:
         system.makedirs(strage)
         if not is_mounted(system, strage):
-            if env.uuid:
+            if env.uuid and strage != '/mnt/zfs':  # ZFSはfsがプールを読み込んでfstabのデータセットで(U.shと同じ、2026-12-01)
                 fs(env, log, 'mount', '-o', 'rw', 'UUID=' + env.uuid, strage)
             else:
                 fs(env, log, 'mount', strage)
