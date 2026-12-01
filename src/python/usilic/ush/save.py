@@ -296,6 +296,17 @@ def save_host(env, log, option, args, out):
     tar_errors = system.read_text(errors) or ''
     skeleton = tmp_debian(env, out, plus)
     system.shell('tar cf - * | tar xfp - -C %s' % loop0, cwd=skeleton)
+    links = env.conf('RESCUE_DOC_LINK', '').split()
+    if new_host == rescue and links and str(env.rescue_gb) != env.conf('EXTRA_GB', ''):
+        # 外した中身の代わりにDEBIAN区画へのシムリンク、rescueのdpkgはそこへ書かない(2026-12-01、U.shと同じ)
+        cfg = ['# U.sh -u: %s -> %s (RESCUE_DOC_LINK)' % (' '.join(links), env.mnt_debian)]
+        for x in links:
+            out('ln -s %s/%s %s/%s' % (env.mnt_debian, x, loop0, x))
+            system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+            system.symlink('%s/%s' % (env.mnt_debian, x), '%s/%s' % (loop0, x))
+            cfg.append('path-exclude=/%s/*' % x)
+        system.makedirs(loop0 + '/etc/dpkg/dpkg.cfg.d')
+        system.write_text(loop0 + '/etc/dpkg/dpkg.cfg.d/U-rescue-doc', '\n'.join(cfg) + '\n')
     out(system.output(['df', loop0]).rstrip('\n'))
     used_kb = _df_field(system, loop0, 2)  # イメージの中身の実際の使用量
     shm_kb = 0  # そのうちRAMDISKに入らない分(SHM_LISTのディレクトリは、-rでtmpfsの方に入る)

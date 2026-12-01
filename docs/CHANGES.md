@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1473. **src/U_proto.sh・src/python: ?GB-rescue の /usr/share/doc・help を DEBIAN 区画へのシムリンクにする(RESCUE_DOC_LINK)(2026-12-01)**
+    - 直接のユーザー提案: 「/usr/share/docを/mnt/debian/usr/share/docへのシムリンクにしてはどうかな？　マウントすれば読める。」→ rescue の apt(dpkg)がリンクの先(SSD の root)へ書く・マウントしていないと入れられない、を防ぐため dpkg の path-exclude と一緒にする案に「直してみて。」
+    - 変更: 新しい設定 RESCUE_DOC_LINK="usr/share/doc usr/share/help"。-u が ?GB-rescue.img を作る時(Python 版 save.py も)、RESCUE_EXCLUDE(項目1472)で空にした所を消して $MNT_DEBIAN の同じ所へのシムリンクにし、img の etc/dpkg/dpkg.cfg.d/U-rescue-doc に `path-exclude=/usr/share/doc/*` 等を書く。土台からも外している時(RESCUE_GB が EXTRA_GB と違う、Debian の 4GB)だけ(土台に中身があると、起動の時の展開でディレクトリをリンクに置き換えられない。Ubuntu の 8GB-rescue は今までどおり空のディレクトリ)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)と、リンク・設定を作る手順を dash で一時ディレクトリに試したのみ。
+
 1472. **src/U_proto.sh・src/python: ?GB-rescue から /usr/share/doc と help を外し、nvidia の 4GB-rescue にも firefox-esr を入れる(2026-12-01)**
     - 直接のユーザー依頼: 「マージン50Mに収めるために削れる何か無い？」(項目1471 で firefox-esr を起動してから入れると / の空きが 26M)。
     - 直接のユーザー報告(4GB-rescue の du): /usr/share/doc 126M・man 30M・help 3.1M・icons 48M・fonts 177M、/usr/lib/firmware 298M(nvidia 123M・intel 57M・mediatek 45M 等)、/usr/share/locale の ja・en 以外 251M。

@@ -34,6 +34,11 @@ readonly IMG_EXCLUDE="home/*/git/usilic home/*/.cache"
 # nvidia で描く 4GB-rescue（RESCUE_NVIDIA）に firefox-esr を入れると / の空きが 26M で、RAMDISK_MARGIN_KB に足りなかった。
 # /usr/share/man は usilic の MAN が使うので残す。まだ足りなければ /usr/share/locale の ja・en 以外（251M）が次の候補
 readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/amdgpu/* usr/lib/firmware/radeon/* usr/lib/gcc/* usr/libexec/gcc/* etc/modprobe.d/U-nouveau.conf usr/share/doc/* usr/share/help/*"
+# ?GB-rescue.img で、RESCUE_EXCLUDE で外した中身の代わりに DEBIAN 区画（$MNT_DEBIAN）の同じ所へのシムリンクにするもの（2026-12-01、
+# 直接のユーザー提案: 「/mnt/debianをマウントすれば読める」）。rescue の apt（dpkg）がリンクの先（SSD の root）へ書かないように、
+# img の etc/dpkg/dpkg.cfg.d/U-rescue-doc に path-exclude も置く。土台からも外している時（RESCUE_GB が EXTRA_GB と違う、Debian の
+# 4GB）だけ（土台に中身が残っていると、起動の時の展開でディレクトリをリンクに置き換えられない）。使わないなら ""
+readonly RESCUE_DOC_LINK="usr/share/doc usr/share/help"
 # RESCUE_GB の土台（RAM-*+${RESCUE_GB}gb-base.gz）から外すもの（2026-11-30、直接のユーザー判断）。RAM の / は土台に ?GB-rescue.img を
 # 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
 # 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
@@ -2928,6 +2933,17 @@ _save_host() {
     cd /tmp/$DEBIAN.$TMP_LABEL
     tar cf - * | tar xfp - -C /tmp/loop0.$TMP_LABEL
     cd /opt
+    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && [ "$RESCUE_DOC_LINK" ] && [ "$RESCUE_GB" != "$EXTRA_GB" ]; then
+        mkdir -p /tmp/loop0.$TMP_LABEL/etc/dpkg/dpkg.cfg.d
+        echo "# U.sh -u: $RESCUE_DOC_LINK -> $MNT_DEBIAN (RESCUE_DOC_LINK)" > /tmp/loop0.$TMP_LABEL/etc/dpkg/dpkg.cfg.d/U-rescue-doc
+        for _x in $RESCUE_DOC_LINK
+        do
+            echo "ln -s $MNT_DEBIAN/$_x /tmp/loop0.$TMP_LABEL/$_x"
+            rm -rf /tmp/loop0.$TMP_LABEL/$_x
+            ln -s $MNT_DEBIAN/$_x /tmp/loop0.$TMP_LABEL/$_x
+            echo "path-exclude=/$_x/*" >> /tmp/loop0.$TMP_LABEL/etc/dpkg/dpkg.cfg.d/U-rescue-doc
+        done
+    fi
     df /tmp/loop0.$TMP_LABEL
     _used_kb=`df -k /tmp/loop0.$TMP_LABEL | sed -n 2p | awk '{print $3}'` # イメージの中身の実際の使用量
     # そのうちRAMDISK（ram0）に入る分（SHM_LIST のディレクトリは、-r で tmpfs の方に入る）
