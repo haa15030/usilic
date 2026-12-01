@@ -41,7 +41,7 @@ readonly RESCUE_EXCLUDE="usr/src/* usr/lib/firmware/nvidia/* usr/lib/firmware/am
 readonly RESCUE_DOC_LINK="usr/share/doc usr/share/help"
 # RESCUE_GB の土台（RAM-*+${RESCUE_GB}gb-base.gz）から外すもの（2026-11-30、直接のユーザー判断）。RAM の / は土台に ?GB-rescue.img を
 # 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
-# 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
+# 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（RESCUE_GB が 8 だった頃の Ubuntu）はデスクトップの純正 nvidia も使うので外さない
 readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon usr/share/doc usr/share/help"
 # RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
 # .gz を書き換えて選ぶ。2026-12-01 から .lz4 があれば GRUB の項目の既定、_ram_entry）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
@@ -366,7 +366,10 @@ _fstab_uuid() { # /etc/fstab で $1 にマウントする区画のUUID（UUID=�
 if [ "$ON_UBUNTU" ]; then
     readonly BUILD=BUILD_UBUNTU
     readonly BUILD_IMG_GB=7 # kernel-7.3.0 では 6GB では不足
-    readonly RESCUE_GB=8 # Ubuntu の土台は 4GB に収まらない（-u は ${RESCUE_GB}GB-base で ${RESCUE_GB}GB-rescue を起動する。EXTRA_GB は作らない）
+    # Ubuntu の土台は 4GB に収まらない（-u は ${RESCUE_GB}GB-base で ${RESCUE_GB}GB-rescue を起動する）。2026-12-02、直接のユーザー
+    # 依頼: メモリ 8GB の機械でも rescue-USB を使えるように 5GB（前は 8 で EXTRA_GB と同じ、8GB の機械では RAMDISK を取れなかった）。
+    # Debian の 4GB と同じく、rescue だけの土台（RESCUE_BASE_EXCLUDE・RESCUE_DOC_LINK）になり、EXTRA_GB（8GB）の土台も作る
+    readonly RESCUE_GB=5
     # linux-source-* の版。配布のカーネル（7.3.0-11-generic）ならその名前から取れるが、自作のカーネル（7.3.1+8gb）では
     # 名前の版（7.3.1、Makefile の SUBLEVEL）とパッケージの版（linux-source-7.3.0）がずれる（2026-11-25、8GB-rescue の
     # -k 16 で /usr/src/linux-source-7.3.1 が無いと止まった）ので、linux-source が依存するパッケージの名前から取る

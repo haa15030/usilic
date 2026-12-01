@@ -33408,6 +33408,17 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1479. **src/U_proto.sh・src/python: Ubuntu の rescue を 8GB から 5GB に(メモリ 8GB の機械でも使える rescue-USB)(2026-12-02)**
+    - 直接のユーザー依頼: 「ubuntu-rescueの8G搭載マシン対応も進めたい」「スクリプトを更新し、-aを設定したので5GB-rescueを作りたい」。
+    - 前は Ubuntu の RESCUE_GB が 8 で EXTRA_GB(8)と同じだったので、8GB の RAMDISK を取れないメモリ 8GB の機械では rescue が起動できなかった。
+    - 変更: Ubuntu の RESCUE_GB を 5 に(Python 版 env.py の rescue_gb も)。RESCUE_GB と EXTRA_GB が違うので、Debian の 4GB と同じく次のようになる:
+        - -u が +5gb と +8gb の両方のカーネル・RAM の土台を作る。
+        - 5GB の土台は rescue だけの土台(RESCUE_BASE_EXCLUDE で gcc・amdgpu・radeon の firmware・doc・help を外す。RESCUE_NVIDIA=y なので firmware の nvidia/ は残す)。
+        - 5GB-rescue.img の /usr/share/doc・help は DEBIAN 区画へのリンク(RESCUE_DOC_LINK)。
+        - Ubuntu の rescue のカーネルは前と同じく nvidia(dkms)のまま。
+    - 5GB に収まるかは分からない(-u の確かめで分かる)。前の 8GB-rescue の / の使用量が目安。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1478. **src/python: -m の dd の進み具合(status=progress)を、終わるまで出ないのでなく、その場で出す(2026-12-01)**
     - 直接のユーザー報告(4GB-rescue で `time . U -m sde`): 「進捗は表示されなかった」。dd の行は終わってから「15028191232 bytes (15 GB, 14 GiB) copied, 1192 s, 12.6 MB/s」と最後の結果だけが出た。全体は real 29m9s(dd は 1631 s、9.2 MB/s。前回は 15 分ほどだったとのこと)。
     - 原因: Python 版の usb.py は dd を `system.stream`(出力を 1 行ずつ読んで出す)で動かしていたが、status=progress は \r で同じ行を書き換えるので、改行の来る終わりまで何も出なかった。U.sh は dd を直に動かすので出る。

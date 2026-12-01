@@ -118,7 +118,7 @@ class Env:
         self.work_area = conf('WORK_AREA', 'tmpfs')
         self.shm_list = conf('SHM_LIST', 'home tmp var').split()
         self.numerator = 11
-        self.rescue_gb = 8 if self.on_ubuntu else 4
+        self.rescue_gb = 5 if self.on_ubuntu else 4  # Ubuntuは8GBの機械でも使えるように5(2026-12-02、前は8)
         m = re.search(r'\+([0-9]+)gb', self.uname)
         from_uname = int(m.group(1)) if m else 0
         if self.on_ramdisk:
