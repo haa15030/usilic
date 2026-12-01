@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1475. **src/U_proto.sh・src/python: GRUB の RAM-*-base の項目は .lz4 があればそれを既定にし、.gz(xz)を読む「(xz)」の項目も足す(2026-12-01)**
+    - 直接のユーザー報告: 4GB-rescue をそのまま選ぶと「RAMDISK: xz image found」。「.lz4をデフォじゃなかったっけ？」→ 項目1468・1470 では e で選ぶだけで既定にしていなかった、と答え、.lz4 があれば既定・起動しない時のために .gz(xz)の項目も残す案に「その形で直して。」
+    - 変更: `_ram_entry`(Python 版 `ram_entry`)が書く「RAM-<カーネル>-base」の initrd の行を `if [ -f /opt/RAM-…-base.lz4 ]; then initrd …lz4; else initrd …gz; fi`(GRUB が起動の時に確かめる。USB 等に .lz4 が無ければ .gz)にし、.gz を読む「RAM-<カーネル>-base (xz)」の項目も足す(新しい関数 `_ram_entry_text`)。前に作った項目(「(xz)」が無い)は -u の時に書き換える。「(xz)」は `_entry_titles` で「RAM-*+?gb-base」を探す所(-n・-u の rescue の項目名)には当たらない。
+    - .lz4 は xz より大きい(Debian の 4GB で 615MB、8GB で 713MB)。GRUB で読めない時(UEFI の「Out of memory」、BIOS の addr_max)は「(xz)」を選ぶ。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)と、古い形の項目の書き換え・新しく作る項目を dash(`_ram_entry`)と Python(`ram_entry`)で偽の 40_custom に試したのみ。
+
 1474. **src/U_proto.sh・src/python: -u は img を作る間だけ入れた物(RESCUE_IMG_ONLY)のうち新しく入った物だけを外す(autoremove をやめる)(2026-12-01)**
     - 直接のユーザー報告(項目1473 の -u の出力): nvidia-driver を外す所で「libkmod: ERROR: conf_files_filter_out: Cannot stat directory entry: /etc/modprobe.d/nvidia-blacklists-nouveau.conf」(nvidia.conf も)が並び、続く autoremove で「Purging configuration files for plymouth」「Removing polkitd (126-2) ...」「Removing sound-theme-freedesktop」。
     - 初めの見立て(誤り): 項目1469 の `apt-get autoremove --purge` が、前から入っていて誰も依存していない polkitd・plymouth 等まで SSD の root から外した。

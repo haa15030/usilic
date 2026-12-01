@@ -44,7 +44,7 @@ readonly RESCUE_DOC_LINK="usr/share/doc usr/share/help"
 # 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（Ubuntu の 8GB）はデスクトップの純正 nvidia も使うので外さない
 readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon usr/share/doc usr/share/help"
 # RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
-# .gz を書き換えて選ぶ）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
+# .gz を書き換えて選ぶ。2026-12-01 から .lz4 があれば GRUB の項目の既定、_ram_entry）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
 # 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
 # /opt の空きが .gz の2倍より少なければ作らない。作らないなら ""。2026-12-01、直接のユーザー判断で lz4 だけ（Z390UD で lz4 でも
 # 起動した。bz2・zst も置くと Debian の 4GB と 8GB で約2GB 使い、4GB-rescue.img を置く場所が無くなった）。
@@ -1269,7 +1269,10 @@ _correct_uuid() { # ファイル$1の中の、区画$2のUUIDを区画$3のUUID�
 _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.local が $MNT_DEBIAN の区画として使う）
     # Ubuntu の GRUB（2.14、UEFI）は、読み込むファイルを TPM に記録するために initrd を丸ごともう一度読み込むので、
     # RAM-*-base.gz（600MB 前後）で「out of memory」になった（Debian の GRUB では読めた）。UEFI の時は tpm を外す
-    local _tpm=""
+    # 2026-12-01、直接のユーザー判断: RAM の土台の .lz4（RAM_BASE_MORE）があればそちらを既定にする（xz より展開が速い。Z390UD
+    # で起動した）。.lz4 は xz より大きく、GRUB で読めない時のために .gz（中身は xz）を読む「RAM-$1-base (xz)」も足す
+    # （_entry_titles で「RAM-*+?gb-base」を探す所には当たらない）
+    local _tpm="" _initrd="	if [ -f /opt/RAM-$1-base.lz4 ]; then initrd /opt/RAM-$1-base.lz4; else initrd /opt/RAM-$1-base.gz; fi"
 
     if [ "$ON_UBUNTU" ]; then
         _tpm='	if [ "$grub_platform" = efi ]; then rmmod tpm; fi'
@@ -1280,19 +1283,30 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
             awk -v h="menuentry 'RAM-$1-base' {" -v t="$_tpm" '{print} $0 == h {print t}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
             cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom # mv だと40_customの実行権が消える
         fi
+        if [ ! "`fgrep "'RAM-$1-base (xz)'" /etc/grub.d/40_custom`" ]; then # 前に作った項目も .lz4 を既定に
+            echo "initrd .lz4 -> RAM-$1-base, + RAM-$1-base (xz) (/etc/grub.d/40_custom)"
+            awk -v o="	initrd	/opt/RAM-$1-base.gz" -v n="$_initrd" '$0 == o {print n; next} {print}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
+            cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom
+            _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz" "$_tpm" >> /etc/grub.d/40_custom
+        fi
         return
     fi
-    cat <<EOF >> /etc/grub.d/40_custom
-menuentry 'RAM-$1-base' {
-$_tpm
+    _ram_entry_text "RAM-$1-base" $1 "$_initrd" "$_tpm" >> /etc/grub.d/40_custom
+    _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz" "$_tpm" >> /etc/grub.d/40_custom
+}
+
+_ram_entry_text() { # 起動項目 $1（カーネル $2、initrd の行 $3、tpm の行 $4）
+    cat <<EOF
+menuentry '$1' {
+$4
 	insmod part_gpt
 	insmod part_msdos
 	insmod ext2
 	search --no-floppy --fs-uuid --set=root $DEBIAN_ROOT_UUID
-	echo	'Loading base:vmlinuz-$1 from $DEBIAN_ROOT_UUID ...'
-	linux	/boot/vmlinuz-$1 root=/dev/ram0 ro u_root=$DEBIAN_ROOT_UUID
+	echo	'Loading base:vmlinuz-$2 from $DEBIAN_ROOT_UUID ...'
+	linux	/boot/vmlinuz-$2 root=/dev/ram0 ro u_root=$DEBIAN_ROOT_UUID
 	echo	'Loading initial ramdisk ...'
-	initrd	/opt/RAM-$1-base.gz
+$3
 	savedefault
 }
 EOF

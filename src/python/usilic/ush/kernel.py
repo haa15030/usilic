@@ -398,16 +398,26 @@ def ram_entry(env, module):
     # RAM-*-base.gz(600MB前後)で「out of memory」になった(DebianのGRUBでは読めた)。UEFIの時はtpmを外す
     tpm = '\tif [ "$grub_platform" = efi ]; then rmmod tpm; fi\n' if env.on_ubuntu else ''
     head = "menuentry 'RAM-%s-base' {\n" % module
+    # .lz4(RAM_BASE_MORE)があればそちらを既定に、.gz(xz)を読む「(xz)」の項目も(2026-12-01、U.shと同じ)
+    gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % module
+    lz4 = ('\tif [ -f /opt/RAM-{m}-base.lz4 ]; then initrd /opt/RAM-{m}-base.lz4; '
+           'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=module)
+    uuid = env.debian_root_uuid
+
+    def text(title, initrd):
+        return ("menuentry '{n}' {{\n{t}\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n"
+                "\tsearch --no-floppy --fs-uuid --set=root {u}\n\techo\t'Loading base:vmlinuz-{m} from {u} ...'\n"
+                "\tlinux\t/boot/vmlinuz-{m} root=/dev/ram0 ro u_root={u}\n\techo\t'Loading initial ramdisk ...'\n"
+                "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd)
+    xz = 'RAM-%s-base (xz)' % module
     if "'RAM-%s-base'" % module in custom:
         if tpm and head in custom and not custom.split(head, 1)[1].startswith(tpm):
-            system.write_text('/etc/grub.d/40_custom', custom.replace(head, head + tpm, 1))  # 前に作った項目にも
+            custom = custom.replace(head, head + tpm, 1)  # 前に作った項目にも
+            system.write_text('/etc/grub.d/40_custom', custom)
+        if "'%s'" % xz not in custom:  # 前に作った項目も.lz4を既定に
+            system.write_text('/etc/grub.d/40_custom', custom.replace(gz, lz4) + text(xz, gz))
         return
-    uuid = env.debian_root_uuid
-    system.append_text('/etc/grub.d/40_custom', (
-        "menuentry 'RAM-{m}-base' {{\n{t}\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n"
-        "\tsearch --no-floppy --fs-uuid --set=root {u}\n\techo\t'Loading base:vmlinuz-{m} from {u} ...'\n"
-        "\tlinux\t/boot/vmlinuz-{m} root=/dev/ram0 ro u_root={u}\n\techo\t'Loading initial ramdisk ...'\n"
-        "\tinitrd\t/opt/RAM-{m}-base.gz\n\tsavedefault\n}}\n").format(m=module, u=uuid, t=tpm))
+    system.append_text('/etc/grub.d/40_custom', text('RAM-%s-base' % module, lz4) + text(xz, gz))
 
 
 def update_base_image(env, log, gb, out, lap):
