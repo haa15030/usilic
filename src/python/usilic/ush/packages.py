@@ -92,6 +92,8 @@ def purge_to(env, log, record_name, out):
     packages = added(record, current_lines(system))
     if not packages:
         return False
+    if record_name == 'BASE.u':  # -u: SSDのrootのデスクトップ等が外れた(update_baseが?GB-rescue.imgを作り直して戻す、2026-12-01)
+        env.base_purged = True
     previous, tries, reasons = None, 0, []
     while packages and packages != previous and tries < 10:
         out('dpkg --purge ' + ' '.join(packages))

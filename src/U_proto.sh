@@ -1490,6 +1490,9 @@ _output_u() {
     if [ "$2" = "-p" ]; then
 	_diff="diff -ru /tmp/record.$TMP_LABEL /tmp/current.$TMP_LABEL"
 	if [ "`$_diff`" ]; then
+	    if [ "$1" = "BASE.u" ]; then # -u: SSD の root のデスクトップ等が外れた（update_base が ?GB-rescue.img を作り直して戻す）
+		U_BASE_PURGED=y
+	    fi
 	    # dpkg --purge は依存関係を解かない。残す側（$1 にあるもの）が要しているもの（Depends や、mail-transport-agent の
 	    # ような仮想パッケージ）は「dependency problems」で外さずに残す。外すもの同士の順番の都合で残ったものは、
 	    # もう一度やれば外れるので10回まで（減らなくなったらやめる。依存が python3-pil→libraqm0→libharfbuzz0b→libgraphite2-3 のように深いと3回では残った）。それでも残ったものは、dpkg の理由（〜 depends on 〜）と一緒にログへ
@@ -3481,6 +3484,26 @@ _nvidia_base() { # NVIDIA_LIST（純正ドライバのカーネル側）を BASE
     chmod 444 /opt/BASE.u
 }
 
+_nvidia_none_kernel() { # Debian: 配布のカーネル（NONE-KERNEL）の nvidia のモジュールを外す（2026-12-01）
+    # ZFS のために linux-headers-amd64 を入れたので、dkms が配布のカーネルにも nvidia を組み立てるようになった。SSD には描画の
+    # 側（nvidia-driver）も nouveau を止める設定も無く、nvidia が先に GPU を取って、NONE-KERNEL が低い解像度の黒い画面（X 無し）
+    # になった（直接のユーザー報告）。作ったカーネル（+?gb）のものは残す
+    local _k
+
+    if [ "$ON_UBUNTU" ] || [ ! "$NVIDIA_LIST" ]; then
+        return
+    fi
+    for _k in `ls /lib/modules | grep -v '+[0-9]*gb$'`
+    do
+        if [ "`ls /lib/modules/$_k/updates/dkms/nvidia* 2>/dev/null`" ]; then
+            echo "rm -f /lib/modules/$_k/updates/dkms/nvidia*; depmod $_k; update-initramfs -u -k $_k (NONE-KERNEL: nouveau)"
+            rm -f /lib/modules/$_k/updates/dkms/nvidia*
+            depmod $_k
+            update-initramfs -u -k $_k
+        fi
+    done
+}
+
 _zfs_wanted() { # ZFS を使うか（STRAGE が ZFS、または ZFS の区画がある）
     [ "$STRAGE" = "/mnt/zfs" ] || [ "`blkid -o device -t TYPE=zfs_member 2>/dev/null`" ]
 }
@@ -3493,7 +3516,12 @@ _zfs_base() { # ZFS_LIST を BASE に（2026-11-28）。BASE.u を作った後�
     fi
     for _p in $ZFS_LIST
     do
-        grep -q "^$_p[[:space:]]" /opt/BASE.u 2>/dev/null || _missing="$_missing $_p"
+        case $_p in
+        linux-headers*) # _output_u は linux-headers を記録しないので、BASE.u に無くても足りない物にしない（2026-12-01。前は
+            ;;          # Debian で -u のたびに「BASE.u -p」でデスクトップまで外していた。入っていなければ下の _is_inst が入れる）
+        *)
+            grep -q "^$_p[[:space:]]" /opt/BASE.u 2>/dev/null || _missing="$_missing $_p" ;;
+        esac
     done
     if [ ! "$_missing" ]; then
         for _p in $ZFS_LIST
@@ -3683,9 +3711,11 @@ update_base() { # -u)
         _output_u BASE.u $LINENO #_10)　BASE.u保存
         chmod 444 /opt/BASE.u
     fi
+    U_BASE_PURGED=""
     _nvidia_off
     _nvidia_base
     _zfs_base
+    _nvidia_none_kernel
     # Python 版の usilic（RESCUE）と python3 を、RAM-*-base.gz を作る前に（取れなくても止めない）
     _get_usilic_repo
     _install_usilic_py
@@ -3902,6 +3932,13 @@ EOF
         fi
         _update_base $_new_gb
     done
+    # この -u で「BASE.u -p」をした（_nvidia_base・_zfs_base・TEMPLATE を作る時等）なら、SSD の root からデスクトップ等が
+    # 外れている。下の tools/setup-debian.sh は ${RESCUE_GB}GB-rescue.img が無い時だけなので、作り直して戻す（2026-12-01、
+    # 直接のユーザー報告: img を残したまま -u したら、NONE-KERNEL が lightdm も xfce4 も無いまま残った）
+    if [ "$U_BASE_PURGED" ] && [ -f /opt/${RESCUE_GB}GB-rescue.img ]; then
+        echo "rm -f /opt/${RESCUE_GB}GB-rescue.img (BASE.u -p: rebuild)"
+        rm -f /opt/${RESCUE_GB}GB-rescue.img
+    fi
     # 止まらずに ${RESCUE_GB}GB-rescue と usilic まで作る（rescue-USB を作るのが本分。usilic を含める形を既定にする）
     if [ ! -f /opt/${RESCUE_GB}GB-rescue.img ]; then
         ls -l /opt/RAM-* /opt/linux-image-*
@@ -3969,6 +4006,7 @@ EOF
             return
         fi
     fi
+    _nvidia_none_kernel
     rm -f /opt/current.u
     update-grub
     _lap "done"

@@ -219,6 +219,24 @@ def zfs_wanted(env):
         bool(env.system.output(['blkid', '-o', 'device', '-t', 'TYPE=zfs_member']).strip())
 
 
+def nvidia_none_kernel(env, out):
+    """_nvidia_none_kernel(): Debianの配布のカーネル(NONE-KERNEL)のnvidiaのモジュールを外す(2026-12-01)。ZFSのために
+    linux-headers-amd64を入れたので、dkmsが配布のカーネルにもnvidiaを組み立て、SSDにはnvidia-driverもnouveauを止める
+    設定も無いので、NONE-KERNELが低い解像度の黒い画面になった。作ったカーネル(+?gb)のものは残す。"""
+    system = env.system
+    if env.on_ubuntu or not env.conf('NVIDIA_LIST', ''):
+        return
+    for k in sorted(system.listdir('/lib/modules')):
+        if re.search(r'\+[0-9]+gb$', k):
+            continue
+        dkms_dir = '/lib/modules/%s/updates/dkms' % k
+        if any(n.startswith('nvidia') for n in system.listdir(dkms_dir)):
+            out('rm -f %s/nvidia*; depmod %s; update-initramfs -u -k %s (NONE-KERNEL: nouveau)' % (dkms_dir, k, k))
+            system.shell('rm -f %s/nvidia*' % dkms_dir, cwd='/')
+            system.run(['depmod', k])
+            system.stream(['update-initramfs', '-u', '-k', k], out)
+
+
 def zfs_base(env, log, out):
     """_zfs_base(): ZFS_LISTをBASEに(2026-11-28)。BASE.uを作った後でも足す(BASE.uへ戻してから入れ、その状態をBASE.uに)。"""
     system = env.system
@@ -227,7 +245,9 @@ def zfs_base(env, log, out):
         return
     base = system.read_text('/opt/BASE.u') or ''
     have = set(l.split()[0] for l in base.splitlines() if l.split())
-    if all(p in have for p in packages):
+    # linux-headersはBASE.uに載らない(output_uが除く)ので、足りない物にしない(2026-12-01、前はDebianで-uのたびにBASE.uへ
+    # 戻してデスクトップまで外していた)
+    if all(p in have or p.startswith('linux-headers') for p in packages):
         missing = [p for p in packages if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', p])]
         if missing:  # BASE.uにあるのに外れていたら
             system.stream(['apt-get', 'install', '-y'] + missing, out)
@@ -386,9 +406,11 @@ def update_base(env, log, option, ask, out):
         system.stream(['apt-get', 'install', '-y'] + env.conf('BASE_LIST', '').split(), out)  # 要るパッケージを足す
         output_u(env, log, ['BASE.u'], out)
         system.run(['chmod', '444', '/opt/BASE.u'])
+    env.base_purged = False
     nvidia_off(env, log, out)
     nvidia_base(env, log, out)
     zfs_base(env, log, out)
+    nvidia_none_kernel(env, out)
     # Python版のusilic(RESCUE)とpython3を、RAM-*-base.gzを作る前に(取れなくても止めない)
     get_usilic_repo(env, out)
     install_usilic_py(env, log, out)
@@ -473,6 +495,12 @@ def update_base(env, log, option, ask, out):
             system.stream(['dpkg', '-i', '/opt/' + name], out)
         update_base_image(env, log, gb, out, lap)
     rescue = '%dGB-rescue' % rescue_gb
+    # この-uでBASE.uへ戻した(nvidia_base・zfs_base・テンプレートを作る時等)なら、SSDのrootからデスクトップ等が外れている。
+    # 下のsetup-debian.shはimgが無い時だけなので、作り直して戻す(2026-12-01、imgを残したまま-uしたら、NONE-KERNELが
+    # lightdmもxfce4も無いまま残った)
+    if getattr(env, 'base_purged', False) and system.exists('/opt/%s.img' % rescue):
+        out('rm -f /opt/%s.img (BASE.u -p: rebuild)' % rescue)
+        system.run(['rm', '-f', '/opt/%s.img' % rescue])
     # ?GB-rescue: tools/setup-debian.shとRESCUE_LISTで作った環境(ビルドにだけ要るものは外す)を保存する。DEBIAN区画は
     # この環境のまま残す。止まらずにrescueとusilicまで作る(rescue-USBを作るのが本分)
     if not system.exists('/opt/%s.img' % rescue):
@@ -520,6 +548,7 @@ def update_base(env, log, option, ask, out):
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
+    nvidia_none_kernel(env, out)
     system.run(['rm', '-f', '/opt/current.u'])
     system.stream(['update-grub'], out)
     lap('done', out)

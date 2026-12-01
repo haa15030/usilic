@@ -33408,6 +33408,20 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1477. **src/U_proto.sh・src/python: -u が SSD の root からデスクトップを外したまま終わる・配布のカーネルで nvidia が GPU を取る、を直す(2026-12-01)**
+    - 直接のユーザー報告: NONE-KERNEL(SSD の Debian)のモニターが「低解像度ブラック画面でカーソル点滅」。`uname -r` は 6.12.118+deb13-amd64、lsmod に nvidia・nvidia_drm があり nouveau は無い、「Unit lightdm.service could not be found.」。`dkms status` では nvidia-current-open と zfs が +4gb・+8gb・+deb13-amd64 のすべてで installed。=typescript15.txt: history.log の最後は 18:17 の `apt-get install -y --no-install-recommends nvidia-open-kernel-dkms gcc make libc6-dev`(_nvidia_base)と 18:21 の `apt-get autoremove -y`、`dpkg -l` で lightdm・xfce4・libgpg-error0 が無い。前の typescript の「userdel lightdm returned error code 8」「Removing libgpg-error0」もこの時のもの。
+    - 原因:
+        - 1. `_zfs_base`(2026-11-28 から)は ZFS_LIST の各パッケージが BASE.u にあるかを見るが、Debian の ZFS_LIST の linux-headers-amd64 は `_output_u` が記録から除く(linux-headers)ので、いつも「足りない」になり、-u のたびに「BASE.u -p」(BASE の状態へ戻す、デスクトップも外れる)をしていた。
+        - 2. デスクトップを入れ直す tools/setup-debian.sh は ?GB-rescue.img が無い時だけ。今までは img を消してから -u していたので戻っていたが、img を残して -u(項目1475・1476 を入れるため)したら、SSD の root が BASE の状態(lightdm・xfce4 無し)のまま終わった(項目1474 の「Removing polkitd 等は、いつもどおり BASE の状態へ戻す所で、その後で入れ直されていた」も、この 1 の毎回の BASE.u -p だった)。
+        - 3. ZFS のために linux-headers-amd64 を入れたので、dkms が配布のカーネルにも nvidia を組み立てるようになり(項目1469 の前の「NONE-KERNEL には nvidia を組み立てない」が崩れた)、nvidia-driver も nouveau を止める設定も無い NONE-KERNEL で nvidia が先に GPU を取った。
+        - 18:17 に `_nvidia_base` が NVIDIA_LIST を足りないとした理由は分からないまま。
+    - 変更:
+        - `_zfs_base`(Python 版 `zfs_base`)は linux-headers* を BASE.u で確かめない(入っていなければ `_is_inst … +` が入れる)。
+        - `_output_u` が「BASE.u -p」で何かを外したら U_BASE_PURGED=y(Python 版は `purge_to` が env.base_purged)。-u はそうなった時に ?GB-rescue.img が残っていれば消して作り直す(setup-debian.sh でデスクトップも戻る)。
+        - 新しい `_nvidia_none_kernel`(Python 版 `nvidia_none_kernel`): Debian で NVIDIA_LIST があれば、+?gb でないカーネルの /lib/modules/*/updates/dkms/nvidia* を消して depmod・update-initramfs。-u の `_zfs_base` の後と終わり(update-grub の前)に。
+    - 今の SSD は、BASE.u -p が起きない(1 を直した)ので自動では戻らない。/opt/4GB-rescue.img を消してから -u。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1476. **src/python: -v は ZFS の STRAGE を「mount -o rw UUID=」でマウントしない(U.sh と同じに)(2026-12-01)**
     - 直接のユーザー報告(4GB-rescue): `. U -v` で「mount -o rw UUID=3449149263271304178 /mnt/zfs: failed. mount: /mnt/zfs: 未知のファイルシステムタイプ 'zfs_member' です.」。zfs・spl のモジュール、zpool、zfs-dkms・zfsutils-linux はあり、`zpool list` では storage(guid 3449149263271304178)が読み込まれていて、`zpool import -N -f 3449149263271304178` は「a pool with that name already exists」。U.opt は「STRAGE=/mnt/zfs UUID=3449149263271304178」。
     - 原因: `. U` が既定で動かす Python 版の `verbose`(options.py)は、UUID があれば STRAGE を `mount -o rw UUID=…` でマウントしていた。U.sh の verbose(項目1451)は /mnt/zfs の時は除き、`_fs` がプールを読み込んでから fstab のデータセットの行でマウントする。Python 版の fs.py も同じことをするが、UUID= を付けたのでそこに来ても mount がプールの区画(zfs_member)を指した。
