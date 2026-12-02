@@ -17,6 +17,31 @@ def _size(system, device):
     return int(text) if text.isdigit() else 0
 
 
+def usb_interfaces(env, path, out):
+    """_usb_interfaces(): USBのroot(NONE-KERNEL)のifupdownを、どの機械でもen*の有線LANをDHCPに(2026-12-02、別の機械で
+    eno1にアドレスが無かった)。NetworkManagerに任せている(#allow-hotplug)時はそのまま。"""
+    system = env.system
+    text = system.read_text(path)
+    if env.on_ubuntu or not text or not re.search(r'^(allow-hotplug|auto)\s+[^l\s]', text, re.M):
+        return
+    out('%s: allow-hotplug /en*=en, iface en inet dhcp' % path)
+    lines, skip = [], False
+    for line in text.splitlines():
+        f = line.split()
+        if f and f[0] in ('allow-hotplug', 'auto') and len(f) > 1 and f[1] != 'lo':
+            continue
+        if f and f[0] == 'iface' and len(f) > 1 and f[1] != 'lo':
+            skip = True
+            continue
+        if line[:1] and not line[:1].isspace():
+            skip = False
+        if skip:
+            continue
+        lines.append(line)
+    lines += ['', '# U.sh -m: どの機械でも、名前が en で始まる有線 LAN を DHCP で', 'allow-hotplug /en*=en', 'iface en inet dhcp']
+    system.write_text(path, '\n'.join(lines) + '\n')
+
+
 def unmount_disk(env, log, disk):
     """_unmount_part(): diskの区画でマウントしているものを外す。"""
     for dev, point, _, _ in env.system.mounts():
@@ -139,6 +164,7 @@ def make_usb(env, log, option, args, ask, out):
         return False
     fstab = system.read_text('/mnt/usb/etc/fstab') or ''  # SSDのスワップはUSBには無い
     system.write_text('/mnt/usb/etc/fstab', re.sub(r'^([^#].*\sswap\s)', r'#\1', fstab, flags=re.M))
+    usb_interfaces(env, '/mnt/usb/etc/network/interfaces', out)
     if not correct_uuid(env, log, '/mnt/usb/etc/grub.d/40_custom', root, root_part):
         return False
     system.run(['rm', '-f', '/mnt/usb/opt/U.opt', '/mnt/usb/opt/U.diff'])  # U.diffは以前の版が残したもの

@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1481. **src/U_proto.sh・src/python: rescue の土台に RX580(Polaris)・radeon の firmware を残す・-m が USB の NONE-KERNEL の有線 LAN を en* の DHCP に(2026-12-02)**
+    - 直接のユーザー報告(macOS で使っている RX580・iGPU のマシン、Debian の 4GB-rescue): 低い解像度のまま。「RX580とiGPUはドライバ無しでOKなのはFreeBSDだけだっけ？」→ FreeBSD でも drm-kmod の amdgpu と firmware が要った(項目1275・1276)。Linux の amdgpu も firmware(amdgpu/polaris10_*.bin)が無いと動かず、11/30 から rescue の土台で firmware の amdgpu・radeon を外していたのが原因と見た。Debian の SSD で `du`: amdgpu 86M、radeon 3.6M、amdgpu/polaris* 4.7M。
+    - 変更 1: RESCUE_BASE_EXCLUDE から usr/lib/firmware/radeon を外し(土台に残す)、新しい RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*" で、外すディレクトリの中でも残すものを置けるように(土台を作る時に tar で控えて戻す)。GPU のドライバは土台の側で読み込むので firmware も土台に要る。img の RESCUE_EXCLUDE はそのまま(展開は土台の上に重ねるだけで消さない)。
+    - 直接のユーザー報告 2: 「NONE-KERNELで起動してみたら…ip aでeno1にアドレスが振られてなかった。. U -vでやっと接続。baseで起動するときはrc.localの. U -rで割り振られるはずだけどNONE-KERNELでは？」→ NONE-KERNEL(USB の root)には rc.local が無く、/etc/network/interfaces は SSD を作った機械(Z390UD)の有線 LAN の名前だけ。
+    - 変更 2: -m が USB の /etc/network/interfaces(Debian の ifupdown)の lo 以外の allow-hotplug・auto・iface を `allow-hotplug /en*=en` と `iface en inet dhcp` に置き換える(interfaces(5) の PATTERN MATCHING INTERFACES)。NetworkManager に任せている(#allow-hotplug)時と Ubuntu(netplan)はそのまま。新しい `_usb_interfaces`(Python 版 usb.py の usb_interfaces)。
+    - 1 と 2 は同じファイルを変えたので 1 つのコミットにした。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)と、`_usb_interfaces` を Debian の既定の形の interfaces で動かしたことのみ。土台は次の -u、USB は次の -m で。
+
 1480. **src/U_proto.sh・src/python: Ubuntu の 5GB-rescue.img が DEBIAN区画の /opt の空き不足で作れなかったのを直す・TEMPLATE を xz に(2026-12-02)**
     - 直接のユーザー報告(Ubuntu の SSD で `. U -u`、35分): 「-u: 5GB-rescue: img 5373901KB > free 3389428KB (/mnt/ubuntu/opt).」「5GB-rescue.img: not created.」。/opt には RAM-7.3.1+5gb-base.gz(586MB)・.lz4(882MB)、+8gb の .gz(647MB)・.lz4(971MB)、TEMPLATE-7.3.0-base.gz(724MB)等。あわせて「TEMPLATEがでかすぎる気がする」。
     - 原因:

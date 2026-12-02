@@ -42,7 +42,12 @@ readonly RESCUE_DOC_LINK="usr/share/doc usr/share/help"
 # RESCUE_GB の土台（RAM-*+${RESCUE_GB}gb-base.gz）から外すもの（2026-11-30、直接のユーザー判断）。RAM の / は土台に ?GB-rescue.img を
 # 上から展開したものなので、img から外しても土台（TEMPLATE、BASE の状態のルート）にあれば残る（Debian 13 の 4GB-rescue で firmware
 # 328M・gcc 84M が残り、/ の空きが 105M）。EXTRA_GB と同じ大きさの土台（RESCUE_GB が 8 だった頃の Ubuntu）はデスクトップの純正 nvidia も使うので外さない
-readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/lib/firmware/radeon usr/share/doc usr/share/help"
+# 2026-12-02、radeon（3.6M）は外さない、amdgpu からも polaris*（RX 4xx・5xx、4.7M）は残す（RESCUE_BASE_KEEP）。直接のユーザー報告:
+# RX580 のマシンで 4GB-rescue が低い解像度のままだった（amdgpu は firmware が無いと動かない。GPU のドライバは土台の側で読み込むので、
+# firmware も土台に要る。img の RESCUE_EXCLUDE はそのまま）
+readonly RESCUE_BASE_EXCLUDE="usr/lib/gcc usr/libexec/gcc usr/lib/firmware/nvidia usr/lib/firmware/amdgpu usr/share/doc usr/share/help"
+# RESCUE_BASE_EXCLUDE で外すディレクトリの中でも残すもの（* 可）。全部外すなら ""
+readonly RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*"
 # RAM の土台（RAM-*-base.gz、中身は xz）と同じものを、別の形でも /opt に置く（拡張子が形。GRUB の項目で e を押し、initrd の行の
 # .gz を書き換えて選ぶ。2026-12-01 から .lz4 があれば GRUB の項目の既定、_ram_entry）。2026-11-30、直接のユーザー依頼: 遅い古い機械では xz の展開が重いので、他の形でも起動を試したい。
 # 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
@@ -1316,7 +1321,7 @@ EOF
 }
 
 _update_base() {
-    local _new_kb _new_gb=$1 _x
+    local _new_kb _new_gb=$1 _x _k _keep
     local _new_base _new_module _new_kernel _hdr
 
     cd /opt
@@ -1373,8 +1378,25 @@ _update_base() {
             if [ "$RESCUE_NVIDIA" ] && [ "$_x" = usr/lib/firmware/nvidia ]; then # GSP（nvidia-open が使う）
                 continue
             fi
-            echo "rm -rf /tmp/loop0.$TMP_LABEL/$_x"
-            rm -rf /tmp/loop0.$TMP_LABEL/$_x
+            set -f # RESCUE_BASE_KEEP の * をここでは広げない
+            _keep=""
+            for _k in $RESCUE_BASE_KEEP
+            do
+                case $_k in
+                $_x/*) _keep="$_keep $_k" ;;
+                esac
+            done
+            set +f
+            if [ "$_keep" ]; then
+                echo "rm -rf /tmp/loop0.$TMP_LABEL/$_x (except$_keep)"
+                (cd /tmp/loop0.$TMP_LABEL && tar cf - $_keep 2>/dev/null) > /tmp/keep.$TMP_LABEL.tar
+                rm -rf /tmp/loop0.$TMP_LABEL/$_x
+                tar xpf /tmp/keep.$TMP_LABEL.tar -C /tmp/loop0.$TMP_LABEL
+                rm -f /tmp/keep.$TMP_LABEL.tar
+            else
+                echo "rm -rf /tmp/loop0.$TMP_LABEL/$_x"
+                rm -rf /tmp/loop0.$TMP_LABEL/$_x
+            fi
         done
     fi
     echo "${_new_gb}GB-base > /tmp/loop0.$TMP_LABEL/etc/hostname"
@@ -2065,6 +2087,7 @@ make_usb() { # -m)
     mkdir -p /mnt/usb/boot/efi
     _correct_uuid /mnt/usb/etc/fstab $DEBIAN_ROOT_PART $_DST_ROOT_PART $_DST_EFI_PART || return
     sed -i /mnt/usb/etc/fstab -e '/^[^#].*[[:space:]]swap[[:space:]]/s/^/#/' # SSDのスワップはUSBには無い
+    _usb_interfaces /mnt/usb/etc/network/interfaces
     _correct_uuid /mnt/usb/etc/grub.d/40_custom $DEBIAN_ROOT_PART $_DST_ROOT_PART || return
     rm -f /mnt/usb/opt/U.opt /mnt/usb/opt/U.diff # U.diff は以前の版が残したもの
     printf 'STRAGE=""\nNEXT%s=%sGB-rescue\nSH=%s\n' $RESCUE_GB $RESCUE_GB $SH > /mnt/usb/opt/U.opt
@@ -3535,6 +3558,21 @@ _nvidia_none_kernel() { # Debian: 配布のカーネル（NONE-KERNEL）の nvid
             update-initramfs -u -k $_k
         fi
     done
+}
+
+_usb_interfaces() { # -m: USB の root（NONE-KERNEL）の ifupdown を、どの機械でも en* の有線 LAN を DHCP にする（2026-12-02）
+    # 直接のユーザー報告: rescue-USB の NONE-KERNEL を別の機械で起動したら、eno1 にアドレスが無かった（SSD の interfaces は
+    # Z390UD の有線 LAN の名前だけ。RAM の土台は rc.local の -r が直すが、NONE-KERNEL には無い）。ifupdown の名前の型
+    # （interfaces(5) の PATTERN MATCHING INTERFACES）で。NetworkManager に任せている（#allow-hotplug）時はそのまま
+    if [ "$ON_UBUNTU" ] || [ ! -f $1 ] || ! grep -qE '^(allow-hotplug|auto)[[:space:]]+[^l[:space:]]' $1; then
+        return
+    fi
+    echo "$1: allow-hotplug /en*=en, iface en inet dhcp"
+    awk '($1 == "allow-hotplug" || $1 == "auto") && $2 != "lo" {next} $1 == "iface" && $2 != "lo" {skip = 1; next}
+         /^[^[:space:]]/ {skip = 0} skip {next} {print}' $1 > /tmp/interfaces.$TMP_LABEL
+    printf '%s\n' "" "# U.sh -m: どの機械でも、名前が en で始まる有線 LAN を DHCP で" "allow-hotplug /en*=en" "iface en inet dhcp" >> /tmp/interfaces.$TMP_LABEL
+    cat /tmp/interfaces.$TMP_LABEL > $1
+    rm -f /tmp/interfaces.$TMP_LABEL
 }
 
 _zfs_wanted() { # ZFS を使うか（STRAGE が ZFS、または ZFS の区画がある）

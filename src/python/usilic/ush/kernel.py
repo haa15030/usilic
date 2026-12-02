@@ -473,8 +473,17 @@ def update_base_image(env, log, gb, out, lap, later=None):
         for x in env.conf('RESCUE_BASE_EXCLUDE', '').split():
             if env.conf('RESCUE_NVIDIA', '') and x == 'usr/lib/firmware/nvidia':  # GSP(nvidia-openが使う、2026-12-01)
                 continue
-            out('rm -rf %s/%s' % (loop0, x))
-            system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+            keep = [k for k in env.conf('RESCUE_BASE_KEEP', '').split() if k.startswith(x + '/')]  # 2026-12-02(polaris*)
+            if keep:
+                out('rm -rf %s/%s (except %s)' % (loop0, x, ' '.join(keep)))
+                tar = '%s/keep.tar' % env.tmp
+                system.shell('tar cf - %s 2>/dev/null > %s' % (' '.join(keep), tar), cwd=loop0)
+                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+                system.run(['tar', 'xpf', tar, '-C', loop0])
+                system.run(['rm', '-f', tar])
+            else:
+                out('rm -rf %s/%s' % (loop0, x))
+                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
     system.write_text(loop0 + '/etc/hostname', '%dGB-base\n' % gb)
     hosts = system.read_text(loop0 + '/etc/hosts') or ''
     system.write_text(loop0 + '/etc/hosts', hosts.replace(env.debian, '%dGB-base' % gb, 1))
