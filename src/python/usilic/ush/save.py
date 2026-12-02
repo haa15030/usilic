@@ -254,6 +254,8 @@ def save_host(env, log, option, args, out):
 
     # 保存先(と作る場所)にイメージを置く空きがあるか
     for place in sorted(set([dst, bld])):
+        if place == dst and bld != dst:  # 別の所で作るなら、保存先は作った後に実際の大きさで(mvの前、2026-12-02)
+            continue
         free = _df_field(system, place + '/', 3)
         out('free: %dKB (%s)' % (free, place))
         if img_kb > free:
@@ -320,6 +322,14 @@ def save_host(env, log, option, args, out):
         system.run(['rm', '-f', bld + '/IMG0.img'])
         fs(env, log, 'umount', shm0)
         return fail('%s: %s' % (option, tar_errors.strip()))
+    if img0 == bld + '/IMG0.img' and bld != dst:  # 中身の無い所は場所を取らない(mvも穴のまま写す)
+        real = _du_total(system, 'du -k %s | cut -f1' % img0)
+        free = _df_field(system, dst + '/', 3)
+        out('img: %dKB, free: %dKB (%s)' % (real, free, dst))
+        if real > free:
+            system.run(['rm', '-f', img0])
+            fs(env, log, 'umount', shm0)
+            return fail('%s: %s: img %dKB > free %dKB (%s).' % (option, new_host, real, free, dst))
     out('mv %s %s' % (img0, image))
     if system.run(['mv', img0, image])[0] != 0:
         system.run(['rm', '-f', image, bld + '/IMG0.img'])

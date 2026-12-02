@@ -2940,6 +2940,9 @@ _save_host() {
     # 保存先（と作る場所）にイメージを置く空きがあるか
     for _x in `echo $_dst $_bld | tr ' ' '\n' | sort -u`
     do
+        if [ "$_x" = "$_dst" ] && [ "$_bld" != "$_dst" ]; then # 別の所で作るなら、保存先は作った後に実際の大きさで（下の mv の前）
+            continue # （2026-12-02、Ubuntu の 5GB-rescue: 見積もり 4611201KB > 空き 4373380KB で止まったが、前の実際は約 4.1GB）
+        fi
         _free_kb=`df -k $_x/ | sed -n 2p | awk '{print $4}'`
         echo "free: ${_free_kb}KB ($_x)"
         if [ "$_ram_img_kb" -gt "$_free_kb" ]; then
@@ -3034,6 +3037,18 @@ _save_host() {
         _fs $LINENO umount /tmp/shm0.$TMP_LABEL
         _restore_bak $_bak $_dst/$_new_host.img
         return
+    fi
+    if [ -f $_bld/IMG0.img ] && [ "$_bld" != "$_dst" ]; then # 中身の無い所は場所を取らない（mv も穴のまま写す）
+        _x=`du -k $_bld/IMG0.img | cut -f1`
+        _free_kb=`df -k $_dst/ | sed -n 2p | awk '{print $4}'`
+        echo "img: ${_x}KB, free: ${_free_kb}KB ($_dst)"
+        if [ "$_x" -gt "$_free_kb" ]; then
+            echo "$1: $_new_host: img ${_x}KB > free ${_free_kb}KB ($_dst). : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+            rm -f $_bld/IMG0.img
+            _fs $LINENO umount /tmp/shm0.$TMP_LABEL
+            _restore_bak $_bak $_dst/$_new_host.img
+            return
+        fi
     fi
     if [ -f $_bld/IMG0.img ]; then
         echo "mv $_bld/IMG0.img $_dst/$_new_host.img"

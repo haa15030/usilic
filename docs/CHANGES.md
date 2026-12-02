@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1482. **src/U_proto.sh・src/python: STRAGE で作る ?GB-rescue.img は、保存先(DEBIAN区画)の空きを作った後の実際の大きさで確かめる(2026-12-02)**
+    - 直接のユーザー報告(Ubuntu で 2 度目の `. U -u`、34分): 「-u: 5GB-rescue: img 4611201KB > free 4373380KB (/mnt/ubuntu/opt).」「5GB-rescue.img: not created.」。1 度目(項目1480 の後)は作れて、5GB-rescue.img は見かけ 4609934000 バイト、5GB-rescue で `df -h /` は 3.7G 使用。
+    - 原因: 保存先の空きを、作る前の見積もり(使用量の 1.1 倍+100MB)で確かめていた。img は中身の無い所が場所を取らないファイル(truncate)で、実際に場所を取るのは中身の分(約 4.1GB)だけだった。
+    - 変更: STRAGE(_bld)で作って DEBIAN区画(_dst)へ mv する時は、保存先の空きの確かめを作る前にはせず、mv の前に `du -k`(実際に場所を取る大きさ)と比べる。足りなければ前と同じく止めて控え(.BAK)から戻す。作る所(STRAGE)の確かめは前のまま見積もりで。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1481. **src/U_proto.sh・src/python: rescue の土台に RX580(Polaris)・radeon の firmware を残す・-m が USB の NONE-KERNEL の有線 LAN を en* の DHCP に(2026-12-02)**
     - 直接のユーザー報告(macOS で使っている RX580・iGPU のマシン、Debian の 4GB-rescue): 低い解像度のまま。「RX580とiGPUはドライバ無しでOKなのはFreeBSDだけだっけ？」→ FreeBSD でも drm-kmod の amdgpu と firmware が要った(項目1275・1276)。Linux の amdgpu も firmware(amdgpu/polaris10_*.bin)が無いと動かず、11/30 から rescue の土台で firmware の amdgpu・radeon を外していたのが原因と見た。Debian の SSD で `du`: amdgpu 86M、radeon 3.6M、amdgpu/polaris* 4.7M。
     - 変更 1: RESCUE_BASE_EXCLUDE から usr/lib/firmware/radeon を外し(土台に残す)、新しい RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*" で、外すディレクトリの中でも残すものを置けるように(土台を作る時に tar で控えて戻す)。GPU のドライバは土台の側で読み込むので firmware も土台に要る。img の RESCUE_EXCLUDE はそのまま(展開は土台の上に重ねるだけで消さない)。
