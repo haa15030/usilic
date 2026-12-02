@@ -375,8 +375,10 @@ if [ "$ON_UBUNTU" ]; then
     readonly BUILD_IMG_GB=7 # kernel-7.3.0 では 6GB では不足
     # Ubuntu の土台は 4GB に収まらない（-u は ${RESCUE_GB}GB-base で ${RESCUE_GB}GB-rescue を起動する）。2026-12-02、直接のユーザー
     # 依頼: メモリ 8GB の機械でも rescue-USB を使えるように 5GB（前は 8 で EXTRA_GB と同じ、8GB の機械では RAMDISK を取れなかった）。
-    # Debian の 4GB と同じく、rescue だけの土台（RESCUE_BASE_EXCLUDE・RESCUE_DOC_LINK）になり、EXTRA_GB（8GB）の土台も作る
-    readonly RESCUE_GB=5
+    # Debian の 4GB と同じく、rescue だけの土台（RESCUE_BASE_EXCLUDE・RESCUE_DOC_LINK）になり、EXTRA_GB（8GB）の土台も作る。
+    # 2026-12-03、直接のユーザー判断で 4 に（5GB-rescue の / の使用は 3.7G。rescue の土台のヘッダ（74M）と UBUNTU_TOOLS_PURGE
+    # （約0.15GB）を外して、Debian の 4GB と同じく）
+    readonly RESCUE_GB=4
     # linux-source-* の版。配布のカーネル（7.3.0-11-generic）ならその名前から取れるが、自作のカーネル（7.3.1+8gb）では
     # 名前の版（7.3.1、Makefile の SUBLEVEL）とパッケージの版（linux-source-7.3.0）がずれる（2026-11-25、8GB-rescue の
     # -k 16 で /usr/src/linux-source-7.3.1 が無いと止まった）ので、linux-source が依存するパッケージの名前から取る
@@ -506,6 +508,12 @@ if [ "$ON_UBUNTU" ]; then
     # Debian の倍以上（1.4GB）になった）。クラウド・コンテナ・snap、自動の更新・報告、SAN、開発・解析用、カーネルのメタ
     # （linux-generic: firmware を選んで外すため。U.sh はカーネルを自分で作る）、携帯端末・サーバーの NIC 用の firmware。
     # 「*」も使える。入っていないものは飛ばす
+    # 性能・障害の解析の道具（ubuntu-kernel-accessories が入れる。bpftrace・bpfcc-tools は libclang（約93M）も引き込む）と、
+    # ubuntu-drivers 等（2026-12-03、直接のユーザー判断: Ubuntu の rescue を 4GB に）。BASE を作る時と TEMPLATE を作る前に、
+    # これと、これだけが要っていたもの（autoremove の候補に新しく加わったもの）を外し、BASE.u の記録からも消す（_purge_ubuntu_tools）。
+    # 「*」も使える。入っていないものは飛ばす
+    readonly UBUNTU_TOOLS_PURGE="ubuntu-kernel-accessories bpfcc-tools bpftrace bpftool libbpfcc crash kdump-tools kexec-tools
+        ubuntu-drivers-common apport-symptoms sbsigntool"
     readonly UBUNTU_PURGE_LIST="cloud-init cloud-init-base cloud-guest-utils lxd-installer snapd squashfs-tools
         unattended-upgrades needrestart ubuntu-release-upgrader-core apport apport-core-dump-handler packagekit
         software-properties-common upki multipath-tools open-iscsi bcache-tools thermald
@@ -1365,9 +1373,10 @@ _update_base() {
     _nvidia_module $_new_module
     _zfs_module $_new_module
     # このカーネルのモジュールとヘッダだけを写す（名前で指すので、他のものを /tmp へ逃がさなくてよい）。
-    # ヘッダ（約66MB）は nvidia（dkms）を使う時だけ（Debian の ${RESCUE_GB}GB は nouveau）
+    # ヘッダ（約66MB）は nvidia（dkms）を使う時だけ。rescue だけの土台（RESCUE_GB）には入れない（2026-12-03、Ubuntu も。nvidia の
+    # モジュールはここで組み立てて写すので、rescue の中で dkms を使わない。EXTRA_GB と同じ大きさなら、そちらの土台として入る）
     _hdr=""
-    if [ "$NVIDIA_LIST" ] && ( [ "$ON_UBUNTU" ] || [ "$_new_gb" != "$RESCUE_GB" ] ); then
+    if [ "$NVIDIA_LIST" ] && ( [ "$_new_gb" != "$RESCUE_GB" ] || [ "$_new_gb" = "$EXTRA_GB" ] ); then
         _hdr=/usr/src/linux-headers-$_new_module
     fi
     echo "tar cf - /lib/modules/$_new_module $_hdr 2>/dev/null| tar xf - -C /tmp/loop1.$TMP_LABEL"
@@ -3501,6 +3510,41 @@ _purge_ubuntu() { # Ubuntu: BASE.u を記録する前に、RAMDISK では要ら�
     fi
 }
 
+_purge_ubuntu_tools() { # Ubuntu: UBUNTU_TOOLS_PURGE と、それだけが要っていたものを外し、/opt/BASE.u があればその記録からも消す
+    # （記録に残ると「BASE.u -p」で外れず、-i で戻る）。_purge_ubuntu と違い、autoremove の候補に新しく加わったもの（libclang 等）も外す
+    local _pkgs _auto _x
+
+    if [ ! "$ON_UBUNTU" ] || [ ! "$UBUNTU_TOOLS_PURGE" ]; then
+        return
+    fi
+    set -f
+    _pkgs=`dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' $UBUNTU_TOOLS_PURGE 2>/dev/null | awk '$1 == "ii" {print $2}' | tr '\n' ' '`
+    set +f
+    if [ ! "$_pkgs" ]; then
+        return
+    fi
+    dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" {print $2}' | sort > /tmp/tools0.$TMP_LABEL
+    apt-get -s autoremove 2>/dev/null | awk '$1 == "Remv" {print $2}' | sort > /tmp/tools1.$TMP_LABEL
+    echo "apt-get purge -y $_pkgs"
+    env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_pkgs < /dev/null
+    _auto=`apt-get -s autoremove 2>/dev/null | awk '$1 == "Remv" {print $2}' | sort | comm -13 /tmp/tools1.$TMP_LABEL - | tr '\n' ' '`
+    if [ "$_auto" ]; then
+        echo "apt-get purge -y $_auto (only for UBUNTU_TOOLS_PURGE)"
+        env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_auto < /dev/null
+    fi
+    # 外れたもの全部（apt が一緒に外したメタ等も）を記録から
+    _x=`dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" {print $2}' | sort | comm -23 /tmp/tools0.$TMP_LABEL - | tr '\n' ' '`
+    echo "UBUNTU_TOOLS_PURGE: removed: $_x"
+    if [ "$_x" ] && [ -f /opt/BASE.u ]; then
+        echo "BASE.u: -$_x"
+        awk -v r=" $_x " '{n = $1; sub(/:.*/, "", n); if (index(r, " " n " ") == 0) print}' /opt/BASE.u > /tmp/tools2.$TMP_LABEL
+        chmod 644 /opt/BASE.u
+        cat /tmp/tools2.$TMP_LABEL > /opt/BASE.u
+        chmod 444 /opt/BASE.u
+    fi
+    rm -f /tmp/tools0.$TMP_LABEL /tmp/tools1.$TMP_LABEL /tmp/tools2.$TMP_LABEL
+}
+
 _apt_nvidia_components() { # Debian: NVIDIA の GPU があれば、純正ドライバのある contrib・non-free を apt の取得元に（2026-11-26）。
     # ZFS を使う時も（zfs-dkms・zfsutils-linux は contrib、2026-11-28）
     local _f=/etc/apt/sources.list.d/debian.sources
@@ -3833,6 +3877,7 @@ update_base() { # -u)
     if [ ! -f /opt/BASE.u ]; then
         _output_u DEBIAN.u -p $LINENO
         _purge_ubuntu
+        _purge_ubuntu_tools
         apt-get install -y $BASE_LIST #_９)　必要不可欠なパッケージ追加
         _output_u BASE.u $LINENO #_10)　BASE.u保存
         chmod 444 /opt/BASE.u
@@ -3925,6 +3970,7 @@ EOF
             echo "apt-get purge -y $_x"
             env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
         fi
+        _purge_ubuntu_tools # 前に作った BASE.u にあっても（2026-12-03）
         _output_u BASE.u -p $LINENO
         free
         _fs $LINENO umount /tmp/shm0.$TMP_LABEL

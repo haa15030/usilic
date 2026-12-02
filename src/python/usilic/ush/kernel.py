@@ -459,8 +459,10 @@ def update_base_image(env, log, gb, out, lap, later=None):
     fs(env, log, 'mount', '-o', 'loop', shm0 + '/IMG1.img', loop1)
     nvidia_module(env, log, module, out)
     zfs_module(env, log, module, out)
-    # このカーネルのモジュールとヘッダだけを写す。ヘッダ(約66MB)はnvidia(dkms)を使う時だけ(Debianの?GB(rescue)はnouveau)
-    nvidia = env.conf('NVIDIA_LIST', '') and (env.on_ubuntu or gb != env.rescue_gb)
+    # このカーネルのモジュールとヘッダだけを写す。ヘッダ(約66MB)はnvidia(dkms)を使う時だけ。rescueだけの土台には入れない
+    # (2026-12-03、Ubuntuも。nvidiaのモジュールはここで組み立てて写すので、rescueの中でdkmsを使わない)
+    extra_gb = int(env.conf('EXTRA_GB', '8') or 8)
+    nvidia = env.conf('NVIDIA_LIST', '') and (gb != env.rescue_gb or gb == extra_gb)
     header = '/usr/src/linux-headers-' + module if nvidia else ''
     system.shell('tar cf - /lib/modules/%s %s 2>/dev/null | tar xf - -C %s' % (module, header, loop1))
     img0 = env.opt_dir(strage) + '/IMG0.img'

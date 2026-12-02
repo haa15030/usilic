@@ -190,6 +190,43 @@ def purge_ubuntu(env, out):
         system.run(['apt-mark', 'manual'] + keep)
 
 
+def purge_ubuntu_tools(env, out):
+    """_purge_ubuntu_tools(): Ubuntu: UBUNTU_TOOLS_PURGEと、それだけが要っていたもの(autoremoveの候補に新しく加わったもの、
+    libclang等)を外し、/opt/BASE.uがあればその記録からも消す(2026-12-03、Ubuntuのrescueを4GBに)。"""
+    system = env.system
+    patterns = env.conf('UBUNTU_TOOLS_PURGE', '').split()
+    if not env.on_ubuntu or not patterns:
+        return
+
+    def installed(args=()):
+        return set(l.split()[1] for l in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n']
+                                                        + list(args)).splitlines()
+                   if len(l.split()) == 2 and l.split()[0] == 'ii')
+
+    def autoremove():
+        return set(l.split()[1] for l in system.output(['apt-get', '-s', 'autoremove']).splitlines()
+                   if l.startswith('Remv ') and len(l.split()) > 1)
+    packages = sorted(installed(patterns))
+    if not packages:
+        return
+    before, auto0 = installed(), autoremove()
+    out('apt-get purge -y ' + ' '.join(packages))
+    system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + packages, out)
+    auto = sorted(autoremove() - auto0)
+    if auto:
+        out('apt-get purge -y %s (only for UBUNTU_TOOLS_PURGE)' % ' '.join(auto))
+        system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + auto, out)
+    removed = before - installed()
+    out('UBUNTU_TOOLS_PURGE: removed: ' + ' '.join(sorted(removed)))
+    text = system.read_text('/opt/BASE.u')
+    if removed and text is not None:
+        out('BASE.u: -' + ' '.join(sorted(removed)))
+        keep = [l for l in text.splitlines(True) if not l.split() or l.split()[0].split(':')[0] not in removed]
+        system.run(['chmod', '644', '/opt/BASE.u'])
+        system.write_text('/opt/BASE.u', ''.join(keep))
+        system.run(['chmod', '444', '/opt/BASE.u'])
+
+
 def apt_nvidia_components(env, out):
     """_apt_nvidia_components(): Debian: NVIDIAのGPUがあれば、純正ドライバのあるcontrib・non-freeをaptの取得元に(2026-11-26)。
     ZFSを使う時も(zfs-dkms・zfsutils-linuxはcontrib、2026-11-28)。"""
@@ -344,6 +381,7 @@ def make_template(env, log, option, out, lap):
     if dev:
         out('apt-get purge -y ' + ' '.join(dev))
         system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + dev, out)
+    purge_ubuntu_tools(env, out)  # 前に作ったBASE.uにあっても(2026-12-03)
     purge_to(env, log, 'BASE.u', out)
     out(system.output(['free']).rstrip('\n'))
     loop1, shm0 = env.tmp + '/loop1', env.tmp + '/shm0'
@@ -415,6 +453,7 @@ def update_base(env, log, option, ask, out):
     if not system.exists('/opt/BASE.u'):
         purge_to(env, log, 'DEBIAN.u', out)
         purge_ubuntu(env, out)
+        purge_ubuntu_tools(env, out)
         system.stream(['apt-get', 'install', '-y'] + env.conf('BASE_LIST', '').split(), out)  # 要るパッケージを足す
         output_u(env, log, ['BASE.u'], out)
         system.run(['chmod', '444', '/opt/BASE.u'])

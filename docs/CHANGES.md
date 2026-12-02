@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1485. **Ubuntu の rescue を 4GB に戻す: rescue の土台のヘッダと、解析の道具（UBUNTU_TOOLS_PURGE）を外す（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: Ubuntu の 5GB-rescue の / は 4.6G 中 3.7G を使っていた。du・dpkg-query・Debian の 4GB-rescue.u との差から、外せるものを見た。描画は nvidia_drm なので firmware/nvidia/615（112M）は残す。mesa-vulkan-drivers（136M）も残す。ユーザーは A 案（下の3つを外して 4GB）を選んだ。
+    - `_update_base`: ヘッダ（/usr/src/linux-headers-*、Ubuntu で 74M）は、rescue だけの土台には Ubuntu でも入れない。前は「Ubuntu なら入れる」で、Ubuntu の rescue が EXTRA_GB と同じ 8GB の土台を使っていた頃の名残だった。nvidia のモジュールは土台を作る時に組み立てて写すので、rescue の中で dkms は使わない。
+    - 新しい `UBUNTU_TOOLS_PURGE`: ubuntu-kernel-accessories、bpfcc-tools、bpftrace、bpftool、libbpfcc、crash、kdump-tools、kexec-tools、ubuntu-drivers-common、apport-symptoms、sbsigntool。bpftrace・bpfcc-tools は libclang（約93M）も引き込む。
+    - 新しい `_purge_ubuntu_tools`: これを外す。autoremove の候補に新しく加わったもの（libclang 等）も外す（`_purge_ubuntu` はメタと一緒に外れる残すものを守るため手で入れた扱いにするので、別にした）。外れたもの全部を /opt/BASE.u の記録からも消す（残ると「BASE.u -p」で外れず、-i で戻る）。BASE を作る時（`_purge_ubuntu` の後）と、TEMPLATE を作る前（python3 の開発用を外した後）に呼ぶ。
+    - Ubuntu の `RESCUE_GB` を 5 から 4 に。
+    - Python 版も同じ（update.purge_ubuntu_tools、kernel の header、env.rescue_gb・CONFIG_NAMES）。
+
 1484. **-u: RAM の土台の .lz4 を .gz と並べられなければ .gz を置き換える、TEMPLATE は STRAGE に（2026-12-02、src/U_proto.sh・src/python）**
     - 経緯: Ubuntu の 5GB-rescue を作った -u で、.lz4 が「838292KB free < 1374360KB」で作られなかった（14G の区画に .gz 2つ約1.4GB・5GB-rescue.img 約3.9GB・TEMPLATE 615MB）。ユーザーは .lz4 を既定で試し、UEFI の無い旧マシンで起動できれば正式に使うと判断。.lz4 は1つ約1.1GB の見込みで、TEMPLATE を移しても .gz と並べる空きは無いので、「置き換え」と「TEMPLATE を STRAGE へ」をユーザーが選んだ。
     - `_base_more`: .gz の2倍の空きが無い（または `$2` が replace）なら、最初の形を `$strage_opt` で作り、「空き＋.gz ≧ 新しい大きさ＋RAMDISK_MARGIN_KB」なら .gz を消して /opt へ移す。STRAGE が無い・マウントされていなければ前どおり作らない。置き換えた時はログに「(xz) は使えない」と出す。.gz が無ければ（置き換え済み）他の形は作らない。
