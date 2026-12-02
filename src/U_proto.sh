@@ -3863,11 +3863,50 @@ _no_swap_file() { # /etc/fstab のスワップファイル（Ubuntu のインス
     done
 }
 
+_update_strage() { # -u: STRAGE を決めてマウントし、空きを確かめる（2026-12-03、直接のユーザー依頼）。TEMPLATE（項目1484 から
+    # STRAGE）・カーネルのビルド用イメージ・IMG0.img・${RESCUE_GB}GB-rescue.img を作る場所なので、-u には要る。まだ決めて
+    # いなければ、その場で -a（add_strage）。足りなければ 1
+    local _need_kb _free_kb
+
+    if [ ! "$mnt_strage" ] || [ "$mnt_strage" = "$MNT_DEBIAN" ]; then
+        echo "$1: STRAGE is not set -> -a"
+        add_strage -a
+        if [ ! "$mnt_strage" ] || [ "$mnt_strage" = "$MNT_DEBIAN" ]; then
+            echo "$1: STRAGE needed ('. U -a'). : $LINENO" >> /tmp/log.$TMP_LABEL
+            return 1
+        fi
+    fi
+    _fs $LINENO mount $mnt_strage
+    if ! mountpoint -q $mnt_strage; then # 前に、マウントしていない /mnt/zfs へ書いて / が埋まった
+        echo "$1: $mnt_strage: not mounted. : $LINENO" >> /tmp/log.$TMP_LABEL
+        return 1
+    fi
+    mkdir -p $strage_opt
+    # 一度に一番多く置くのは ${RESCUE_GB}GB-rescue.img を作る間（中身は ${RESCUE_GB}GB 近くまで）。ビルド用イメージ（BUILD_IMG_GB）・
+    # TEMPLATE（約1GB）がまだ無ければ、その分も
+    _need_kb=$((RESCUE_GB*1000*1000))
+    if [ ! -f $strage_opt/$BUILD.img ]; then
+        _need_kb=$((_need_kb + BUILD_IMG_GB*1000*1000))
+    fi
+    if [ ! -f $template_opt/$TEMPLATE_BASE.gz ]; then
+        _need_kb=$((_need_kb + 1000*1000))
+    fi
+    _free_kb=`df -k $strage_opt | sed -n 2p | awk '{print $4}'`
+    echo "STRAGE($strage_opt): ${_free_kb}KB free (need ${_need_kb}KB)"
+    if [ "$_free_kb" -lt "$_need_kb" ]; then
+        echo "$1: STRAGE($strage_opt): ${_free_kb}KB free < ${_need_kb}KB. : $LINENO" >> /tmp/log.$TMP_LABEL
+        return 1
+    fi
+}
+
 update_base() { # -u)
     local _new_gb _new_kernel _rescue_kernel _rescue_entry _k _c
 
     if [ ! "$ON_NONE" ]; then
         echo "$1: Not on a NONE-KERNEL. : $LINENO" >> /tmp/log.$TMP_LABEL
+        return
+    fi
+    if ! _update_strage $1; then
         return
     fi
     export DEBIAN_FRONTEND=noninteractive

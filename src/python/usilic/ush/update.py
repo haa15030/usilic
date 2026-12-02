@@ -439,10 +439,44 @@ def make_template(env, log, option, out, lap):
     return True
 
 
+def update_strage(env, log, option, ask, out):
+    """_update_strage(): -u: STRAGEを決めてマウントし、空きを確かめる(2026-12-03)。TEMPLATE(項目1484からSTRAGE)・カーネルの
+    ビルド用イメージ・IMG0.img・?GB-rescue.imgを作る場所なので、-uには要る。まだ決めていなければ、その場で-a。"""
+    from .options import add_strage
+    from .kernel import free_kb_of
+    system = env.system
+    if not env.strage or env.strage == env.mnt_debian:
+        out('%s: STRAGE is not set -> -a' % option)
+        add_strage(env, log, ask, out)
+        if not env.strage or env.strage == env.mnt_debian:
+            log.add("%s: STRAGE needed ('. U -a')." % option)
+            return False
+    fs(env, log, 'mount', env.strage)
+    if not system.is_mountpoint(env.strage):  # 前に、マウントしていない/mnt/zfsへ書いて/が埋まった
+        log.add('%s: %s: not mounted.' % (option, env.strage))
+        return False
+    opt = env.opt_dir(env.strage)
+    system.makedirs(opt)
+    # 一度に一番多く置くのは?GB-rescue.imgを作る間。ビルド用イメージ・TEMPLATE(約1GB)がまだ無ければ、その分も
+    need_kb = env.rescue_gb * 1000 * 1000
+    if not system.exists('%s/%s.img' % (opt, env.conf('BUILD', env.ubuntu_build))):
+        need_kb += int(env.conf('BUILD_IMG_GB', '7') or 7) * 1000 * 1000
+    if not system.exists('%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))):
+        need_kb += 1000 * 1000
+    free_kb = free_kb_of(system, opt)
+    out('STRAGE(%s): %dKB free (need %dKB)' % (opt, free_kb, need_kb))
+    if free_kb < need_kb:
+        log.add('%s: STRAGE(%s): %dKB free < %dKB.' % (option, opt, free_kb, need_kb))
+        return False
+    return True
+
+
 def update_base(env, log, option, ask, out):
     system = env.system
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
+        return False
+    if not update_strage(env, log, option, ask, out):
         return False
     os.environ['DEBIAN_FRONTEND'] = 'noninteractive'
     lap = Lap(env)

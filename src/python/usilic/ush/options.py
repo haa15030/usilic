@@ -206,6 +206,7 @@ def add_strage(env, log, ask, out):
         fs(env, log, 'umount', env.strage)
     _write_opt(env, others + [part.strage()])
     log.add(part.strage() + ' -> /opt/U.opt')
+    env.strage = strage  # U.shのmnt_strage=$STRAGE(-uがその場で-aをした時も、その後で使う)
     system.makedirs(strage)
     fstab = [l for l in (system.read_text('/etc/fstab') or '').splitlines()
              if l.strip() and not any(m in l for m in ('/mnt/ext4', '/mnt/ntfs', '/mnt/exfat', '/mnt/zfs'))]

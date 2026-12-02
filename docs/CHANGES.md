@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1486. **-u: STRAGE がまだなら、その場で -a をしてマウントし、空きを確かめてから（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: 項目1484 で、-u に要る TEMPLATE を STRAGE に置くようにした。ユーザーから依頼があった（直接）: -u を指定した時に STRAGE の設定がまだなら、その場で -a を済ませ、容量が足りるかを確かめた後で STRAGE をマウントしておくほうがいい。前に、マウントしていない /mnt/zfs へ書いて / が埋まったこともあった。
+    - 新しい `_update_strage`: update_base の始め（NONE-KERNEL かを確かめた後）で呼ぶ。
+        - STRAGE が無い（`mnt_strage` が空か `$MNT_DEBIAN`）なら、`add_strage -a` を呼ぶ。それでも無ければ「STRAGE needed」とログに書いて止める。
+        - `_fs` でマウントし、`mountpoint -q` でも確かめる。
+        - 要る空きは「`RESCUE_GB` GB（img を作る間に一度に置く一番大きなもの）＋ビルド用イメージ（`$BUILD.img`）が無ければ `BUILD_IMG_GB` GB ＋ TEMPLATE が無ければ 1GB」。空きを表示し、足りなければログに書いて止める。
+    - Python 版も同じ（update.update_strage）。-a（options.add_strage）が `env.strage` も書き換えるようにした（その場で -a をした後に使うため）。tests の test_u_rest に、空きの表示と、足りない時に止まる場合を足した。
+
 1485. **Ubuntu の rescue を 4GB に戻す: rescue の土台のヘッダと、解析の道具（UBUNTU_TOOLS_PURGE）を外す（2026-12-03、src/U_proto.sh・src/python）**
     - 経緯: Ubuntu の 5GB-rescue の / は 4.6G 中 3.7G を使っていた。du・dpkg-query・Debian の 4GB-rescue.u との差から、外せるものを見た。描画は nvidia_drm なので firmware/nvidia/615（112M）は残す。mesa-vulkan-drivers（136M）も残す。ユーザーは A 案（下の3つを外して 4GB）を選んだ。
     - `_update_base`: ヘッダ（/usr/src/linux-headers-*、Ubuntu で 74M）は、rescue だけの土台には Ubuntu でも入れない。前は「Ubuntu なら入れる」で、Ubuntu の rescue が EXTRA_GB と同じ 8GB の土台を使っていた頃の名残だった。nvidia のモジュールは土台を作る時に組み立てて写すので、rescue の中で dkms は使わない。

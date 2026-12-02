@@ -416,7 +416,7 @@ class UshTest(unittest.TestCase):
                  '/opt/4GB-rescue.img': 'x', '/etc/default/grub': 'GRUB_DEFAULT=0\n',
                  '/etc/grub.d/40_custom': '#!/bin/sh\nexec tail -n +3 $0\n#\n#\n#\nold\n'}
         system = FakeSystem(parts={'/dev/nvme0n1p2': {'TYPE': 'ext4', 'UUID': 'ROOT'},
-                                   '/dev/sdd1': {'TYPE': 'ext4', 'UUID': 'DDD'}},
+                                   '/dev/sdd1': {'TYPE': 'ext4', 'UUID': 'DDD', 'free_kb': 70000000}},
                             mounted={'/': '/dev/nvme0n1p2'}, files=files, dirs={'/lib/modules/6.12.57+4gb'},
                             packages=['acl'])
         system.files['/etc/fstab'] += 'UUID=DDD /mnt/ext4 ext4 rw,noauto 0 1\n'
@@ -435,6 +435,11 @@ class UshTest(unittest.TestCase):
         self.assertIn('NEXT4=4GB-rescue', system.files['/opt/U.opt'])
         self.assertIn("To boot RAM-6.12.57+4gb-base, type 'reboot'.", out)
         self.assertNotIn(['reboot'], system.calls)
+        self.assertIn('STRAGE(/mnt/ext4/img.debian): 70000000KB free (need 12000000KB)', out)  # -uはSTRAGEをマウントして空きを見る
+        system.parts['/dev/sdd1']['free_kb'] = 1000
+        lines = []
+        ush_main.run(['-u', '--ans=n'], system=system, uname='6.12.57-amd64', out=lines.append, prepare=False)
+        self.assertIn('-u: STRAGE(/mnt/ext4/img.debian): 1000KB free < 12000000KB.', lines)
         lines = []
         ush_main.run(['-u'], system=fake(), uname='6.12.57+8gb', out=lines.append, prepare=False)
         self.assertIn('-u: Not on a NONE-KERNEL.', lines)
