@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1484. **-u: RAM の土台の .lz4 を .gz と並べられなければ .gz を置き換える、TEMPLATE は STRAGE に（2026-12-02、src/U_proto.sh・src/python）**
+    - 経緯: Ubuntu の 5GB-rescue を作った -u で、.lz4 が「838292KB free < 1374360KB」で作られなかった（14G の区画に .gz 2つ約1.4GB・5GB-rescue.img 約3.9GB・TEMPLATE 615MB）。ユーザーは .lz4 を既定で試し、UEFI の無い旧マシンで起動できれば正式に使うと判断。.lz4 は1つ約1.1GB の見込みで、TEMPLATE を移しても .gz と並べる空きは無いので、「置き換え」と「TEMPLATE を STRAGE へ」をユーザーが選んだ。
+    - `_base_more`: .gz の2倍の空きが無い（または `$2` が replace）なら、最初の形を `$strage_opt` で作り、「空き＋.gz ≧ 新しい大きさ＋RAMDISK_MARGIN_KB」なら .gz を消して /opt へ移す。STRAGE が無い・マウントされていなければ前どおり作らない。置き換えた時はログに「(xz) は使えない」と出す。.gz が無ければ（置き換え済み）他の形は作らない。
+    - update_base の最後: 全部の土台を .gz と並べる空き（.gz の2倍の合計）が無ければ、どれも replace で（1つ目を並べて置くと、2つ目は置き換える空きも無くなるため）。
+    - `_update_base`: .gz が無くても RAM_BASE_MORE の形があれば、それで「カーネルより新しい土台」を見る（作り直さない）。`_base_more_or_later`: .gz が無い時は、img を作る前でも .lz4 を消さない。
+    - TEMPLATE-*-base.gz の置き場所を `$template_opt`（STRAGE があれば `$strage_opt`、無ければ /opt。`_set_strage_opt` で決める）に。前に /opt に作ったものは -u が移す。
+    - Python 版も同じ（env.template_dir()、kernel.base_more(replace)・free_kb_of、update の後の合計）。
+
 1483. **src/U_proto.sh・src/python: TEMPLATE から kdump・dkms の作業場所・古いログを外し、作る前に python3 の開発用を外す(2026-12-02)**
     - 直接のユーザー報告(Ubuntu、`rm /opt/*base*` の後の `. U -u`): TEMPLATE-7.3.0-base.gz が 886MB(xz、前の 11/29 のものは 562MB)、RAM-7.3.1+5gb-base.gz・+8gb が 952MB・951MB(前は 586MB・647MB)、/ の空きが 0。TEMPLATE を STRAGE で展開して調べると、使用 2.2G・パッケージ 548(BASE.u は 463 行)。大きいのは var/lib/apt 210M・usr/lib/firmware 237M・var/lib/kdump 135M・var/lib/dkms 103M・home/usilic 104M(ユーザーの bs_news.mp4 103M)・usr/libexec/gcc 74M・var/log 62M 等。BASE.u に無いのは grub・linux-image・linux-headers 等(予定どおり)と python3-*(python3-dev・python3.14-dev・libpython3.14-dev・python3-venv 等)。
     - 原因: 記録(BASE.u 等)は python3 を外さないように ^python3・^libpython3 を載せない(項目1345)ので、rescue・setup-debian.sh が入れた python3-* は「BASE.u -p」で外れず、それが要る gcc・libc6-dev 等も残り、-u を繰り返すたびに溜まっていた(項目1379 の保留)。kdump の控え・dkms の作業場所はパッケージの物でないので外しても残る。

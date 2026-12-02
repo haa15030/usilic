@@ -53,7 +53,9 @@ readonly RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*"
 # 展開の速さはおおむね lz4 > zst > xz > bz2（bz2 は依頼の名前どおり。xz より遅いかもしれない）。大きさは xz より大きい。
 # /opt の空きが .gz の2倍より少なければ作らない。作らないなら ""。2026-12-01、直接のユーザー判断で lz4 だけ（Z390UD で lz4 でも
 # 起動した。bz2・zst も置くと Debian の 4GB と 8GB で約2GB 使い、4GB-rescue.img を置く場所が無くなった）。
-# ここに無い形（bz2・zst・lz4）は -u が消す
+# ここに無い形（bz2・zst・lz4）は -u が消す。
+# 2026-12-02、直接のユーザー判断: .gz と並べて置く空きが無ければ、最初の形（lz4）を STRAGE で作ってから .gz を消し、その形だけを
+# /opt に置く（Ubuntu の 14G の区画では、5GB・8GB の .gz 約1.4GB に .lz4 約2.2GB を足せなかった）。その時「(xz)」の項目は使えない
 readonly RAM_BASE_MORE="lz4"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
@@ -1333,7 +1335,14 @@ _update_base() {
     _new_module=`ls -t /lib/modules | grep +${_new_gb}gb | head -n1`
     _new_base=RAM-$_new_module-base
 
-    if [ -f "/opt/$_new_base.gz" ] && [ ! "`ls -t /opt/$_new_base.gz /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
+    _x=/opt/$_new_base.gz
+    for _k in $RAM_BASE_MORE # .gz を消して .lz4 だけを置いた時も（2026-12-02）
+    do
+        if [ ! -f $_x ] && [ -f /opt/$_new_base.$_k ]; then
+            _x=/opt/$_new_base.$_k
+        fi
+    done
+    if [ -f "$_x" ] && [ ! "`ls -t $_x /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
         _base_more_or_later $_new_base
         _ram_entry $_new_module # カーネルより新しいbaseがあれば作り直さない
         return
@@ -1342,13 +1351,13 @@ _update_base() {
     _fs $LINENO umount /tmp/shm0.$TMP_LABEL
     echo "mount -t tmpfs -o size=${TEMPLATE_KB}K /dev/shm /tmp/shm0.$TMP_LABEL"
     _fs $LINENO mount -t tmpfs -o size=${TEMPLATE_KB}K /dev/shm /tmp/shm0.$TMP_LABEL
-    if xz -l /opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 2026-12-02 から xz（前は gzip）
+    if xz -l $template_opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 2026-12-02 から xz（前は gzip）
         _x=xzcat
     else
         _x=zcat
     fi
-    echo "$_x /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img"
-    $_x /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img
+    echo "$_x $template_opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img"
+    $_x $template_opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img
     echo "umount /tmp/loop1.$TMP_LABEL"
     _fs $LINENO umount /tmp/loop1.$TMP_LABEL
     echo "mount -o loop /tmp/shm0.$TMP_LABEL/IMG1.img /tmp/loop1.$TMP_LABEL"
@@ -1437,7 +1446,7 @@ _base_more_or_later() { # -u（update_base）では ?GB-rescue.img を作った�
         if [ ! -f /opt/${RESCUE_GB}GB-rescue.img ] || [ "$U_BASE_PURGED" ]; then # これから img を作る: 前の分も消して空ける
             for _c in bz2 zst lz4
             do
-                if [ -f /opt/$1.$_c ]; then
+                if [ -f /opt/$1.$_c ] && [ -f /opt/$1.gz ]; then # .gz を消して置いたものは消さない
                     echo "rm -f /opt/$1.$_c (after ${RESCUE_GB}GB-rescue.img)"
                     rm -f /opt/$1.$_c
                 fi
@@ -1448,8 +1457,10 @@ _base_more_or_later() { # -u（update_base）では ?GB-rescue.img を作った�
     fi
 }
 
-_base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）
-    local _c _cmd _need_kb _free_kb
+_base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）。$2 が replace なら
+    # 並べる空きを見ずに、最初の形で .gz を置き換える（-u の後でまとめて作る時、全部を並べる空きが無ければ。1つ目を並べて置くと、
+    # 2つ目は置き換える空きも無くなる）
+    local _c _cmd _need_kb _free_kb _gz_kb _new_kb _replace=$2
 
     for _c in bz2 zst lz4
     do
@@ -1463,6 +1474,9 @@ _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE
         if [ -s /opt/$1.$_c ] && [ ! /opt/$1.gz -nt /opt/$1.$_c ]; then
             continue
         fi
+        if [ ! -f /opt/$1.gz ]; then # 前の形で置き換えた
+            continue
+        fi
         rm -f /opt/$1.$_c
         case $_c in
         bz2) _is_inst bzip2 +; _cmd="bzip2 -9 -c" ;;
@@ -1470,10 +1484,32 @@ _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE
         lz4) _is_inst lz4 +; _cmd="lz4 -9 -l -q -c" ;; # カーネルが読めるのは古い形（-l）
         *) echo "-u: RAM_BASE_MORE: $_c: unknown. : $LINENO" >> /tmp/log.$TMP_LABEL; continue ;;
         esac
-        _need_kb=$((`du -k /opt/$1.gz | cut -f1` * 2))
+        _gz_kb=`du -k /opt/$1.gz | cut -f1`
+        _need_kb=$((_gz_kb * 2))
         _free_kb=`df -k /opt | sed -n 2p | awk '{print $4}'`
-        if [ "$_free_kb" -lt "$_need_kb" ]; then
-            echo "-u: /opt/$1.$_c: not created (${_free_kb}KB free < ${_need_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
+        if [ "$_replace" ] || [ "$_free_kb" -lt "$_need_kb" ]; then
+            _replace=""
+            if [ "$strage_opt" = /opt ] || [ "$strage_opt" = "$MNT_DEBIAN/opt" ] || ! mountpoint -q $mnt_strage; then
+                echo "-u: /opt/$1.$_c: not created (${_free_kb}KB free < ${_need_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
+                continue
+            fi
+            echo "xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c (replace .gz)"
+            if ! xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c || [ ! -s $strage_opt/$1.$_c ]; then
+                echo "-u: /opt/$1.$_c: failed. : $LINENO" >> /tmp/log.$TMP_LABEL
+                rm -f $strage_opt/$1.$_c
+                continue
+            fi
+            _new_kb=`du -k $strage_opt/$1.$_c | cut -f1`
+            if [ $((_free_kb + _gz_kb)) -lt $((_new_kb + RAMDISK_MARGIN_KB)) ]; then
+                echo "-u: /opt/$1.$_c: not created (${_free_kb}KB free + .gz ${_gz_kb}KB < ${_new_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
+                rm -f $strage_opt/$1.$_c
+                continue
+            fi
+            echo "rm -f /opt/$1.gz; mv $strage_opt/$1.$_c /opt"
+            rm -f /opt/$1.gz
+            mv $strage_opt/$1.$_c /opt/$1.$_c
+            echo "-u: /opt/$1.gz -> /opt/$1.$_c (no room for both; 'RAM-*-base (xz)' unusable). : $LINENO" >> /tmp/log.$TMP_LABEL
+            _lap "$1.$_c"
             continue
         fi
         echo "xz -dc /opt/$1.gz | $_cmd > /opt/$1.$_c"
@@ -3784,7 +3820,7 @@ _no_swap_file() { # /etc/fstab のスワップファイル（Ubuntu のインス
 }
 
 update_base() { # -u)
-    local _new_gb _new_kernel _rescue_kernel _rescue_entry
+    local _new_gb _new_kernel _rescue_kernel _rescue_entry _k _c
 
     if [ ! "$ON_NONE" ]; then
         echo "$1: Not on a NONE-KERNEL. : $LINENO" >> /tmp/log.$TMP_LABEL
@@ -3863,16 +3899,23 @@ EOF
         rm -rf linux-source-$KERNEL_VERSION linux-config-$KERNEL_VERSION
     fi
     cd /opt
-    if [ -f /opt/$TEMPLATE_BASE.gz ] && ! xz -l /opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 前に gzip で作ったもの（2026-12-02）
+    # TEMPLATE は STRAGE（$template_opt）に置く（2026-12-02、直接のユーザー判断。土台を作る時に読むだけ。Ubuntu の 14G の区画で
+    # 615MB 空ける）。前に /opt に作ったものは移す
+    if [ "$template_opt" != /opt ] && [ -f /opt/$TEMPLATE_BASE.gz ]; then
+        echo "mv /opt/$TEMPLATE_BASE.gz $template_opt"
+        mkdir -p $template_opt
+        mv /opt/$TEMPLATE_BASE.gz $template_opt/$TEMPLATE_BASE.gz
+    fi
+    if [ -f $template_opt/$TEMPLATE_BASE.gz ] && ! xz -l $template_opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 前に gzip で作ったもの（2026-12-02）
         _is_inst xz-utils +
-        echo "zcat /opt/$TEMPLATE_BASE.gz | xz -T0 -c > /opt/$TEMPLATE_BASE.xz.tmp (gzip -> xz)"
-        if zcat /opt/$TEMPLATE_BASE.gz | xz -T0 -c > /opt/$TEMPLATE_BASE.xz.tmp; then
-            mv /opt/$TEMPLATE_BASE.xz.tmp /opt/$TEMPLATE_BASE.gz
+        echo "zcat $template_opt/$TEMPLATE_BASE.gz | xz -T0 -c > $template_opt/$TEMPLATE_BASE.xz.tmp (gzip -> xz)"
+        if zcat $template_opt/$TEMPLATE_BASE.gz | xz -T0 -c > $template_opt/$TEMPLATE_BASE.xz.tmp; then
+            mv $template_opt/$TEMPLATE_BASE.xz.tmp $template_opt/$TEMPLATE_BASE.gz
         else
-            rm -f /opt/$TEMPLATE_BASE.xz.tmp
+            rm -f $template_opt/$TEMPLATE_BASE.xz.tmp
         fi
     fi
-    if [ ! -f /opt/$TEMPLATE_BASE.gz ]; then # RAMDISKの土台（BASEの状態のルート、カーネルのモジュールは除く）
+    if [ ! -f $template_opt/$TEMPLATE_BASE.gz ]; then # RAMDISKの土台（BASEの状態のルート、カーネルのモジュールは除く）
         # python3 の開発用（*-dev）を外す（2026-12-02、直接のユーザー判断）。記録（BASE.u 等）は python3 を外さないように ^python3・
         # ^libpython3 を載せないので（項目1345）、rescue 等が入れた python3-dev 等は「BASE.u -p」で外れず、それが要る gcc・libc6-dev
         # 等も残った（Ubuntu の TEMPLATE が 2.2G）。usilic の Python 版は python3 の本体だけで動く。外した後の「BASE.u -p」で、
@@ -3986,8 +4029,8 @@ EOF
         _fs $LINENO umount /tmp/loop1.$TMP_LABEL
         # xz で（2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzip では Ubuntu で 724MB。名前は .gz のまま）
         _is_inst xz-utils +
-        echo "xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz"
-        xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz
+        echo "xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > $template_opt/$TEMPLATE_BASE.gz"
+        xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > $template_opt/$TEMPLATE_BASE.gz
         _lap "$TEMPLATE_BASE.gz"
         _fs $LINENO umount /tmp/shm0.$TMP_LABEL
         df
@@ -4118,10 +4161,27 @@ EOF
             return
         fi
     fi
+    # 全部を .gz と並べる空きが無ければ、どれも置き換える（2026-12-02）
+    _k=0
+    for _x in $U_BASE_MORE_LATER
+    do
+        if [ "$_x" != "-" ] && [ -f /opt/$_x.gz ]; then
+            for _c in $RAM_BASE_MORE
+            do
+                if [ ! -s /opt/$_x.$_c ] || [ /opt/$_x.gz -nt /opt/$_x.$_c ]; then
+                    _k=$((_k + `du -k /opt/$_x.gz | cut -f1` * 2))
+                fi
+            done
+        fi
+    done
+    _c=""
+    if [ "`df -k /opt | sed -n 2p | awk '{print $4}'`" -lt "$_k" ]; then
+        _c=replace
+    fi
     for _x in $U_BASE_MORE_LATER
     do
         if [ "$_x" != "-" ]; then
-            _base_more $_x
+            _base_more $_x $_c
         fi
     done
     U_BASE_MORE_LATER=""
@@ -4187,8 +4247,10 @@ _set_strage_opt() { # STRAGE のイメージ等（?GB-名前.img・$BUILD.img・
     # STRAGE の区画ならディストリビューションごとに img.$DEBIAN、STRAGE が無ければ（DEBIAN区画）今までどおり /opt
     if [ "$mnt_strage" ] && [ "$mnt_strage" != "$MNT_DEBIAN" ]; then
         strage_opt=$mnt_strage/img.$DEBIAN
+        template_opt=$strage_opt # TEMPLATE-*-base.gz の置き場所（2026-12-02）
     else
         strage_opt=$mnt_strage/opt
+        template_opt=/opt
     fi
 }
 
@@ -4205,6 +4267,7 @@ UUID=""
 temp_name=""
 mnt_strage=""
 strage_opt=/opt
+template_opt=/opt
 main() {
     local STRAGE _PART _error
     local _eth_device _ETH_DEVICE_LIST

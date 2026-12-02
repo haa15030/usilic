@@ -147,6 +147,13 @@ class Env:
             return strage + '/img.' + self.debian
         return (strage or '') + '/opt'
 
+    def template_dir(self):
+        """U.shの$template_opt: TEMPLATE-*-base.gzの置き場所。STRAGEの区画ならそこ(2026-12-02、土台を作る時に読むだけ。
+        Ubuntuの14Gの区画で615MB空ける)、STRAGEが無ければ/opt。"""
+        if self.strage and self.strage != self.mnt_debian:
+            return self.opt_dir(self.strage)
+        return '/opt'
+
     def fstab_uuid(self, mount_point):
         """_fstab_uuid(): /etc/fstabで$1にマウントする区画のUUID(UUID=〜と/dev/disk/by-uuid/〜のどちらでも)。"""
         for line in self.fstab.splitlines():

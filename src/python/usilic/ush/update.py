@@ -389,7 +389,7 @@ def make_template(env, log, option, out, lap):
         system.run(['ln', '-sf', '../rc-local.service',
                     loop1 + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
     fs(env, log, 'umount', loop1)
-    template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
+    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
     # xzで(2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzipではUbuntuで724MB。名前は.gzのまま)
     from .parts import install_if_missing
     install_if_missing(env, 'xz-utils', out)
@@ -466,7 +466,12 @@ def update_base(env, log, option, ask, out):
         version = env.conf('KERNEL_VERSION', '')
         system.run(['rm', '-rf', '/usr/src/build', '/usr/src/CONFIG_NONE', '/usr/src/linux-source-' + version,
                     '/usr/src/linux-config-' + version])
-    template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
+    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
+    old = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
+    if template != old and system.exists(old):  # TEMPLATEはSTRAGEへ(2026-12-02)。前に/optに作ったものは移す
+        out('mv %s %s' % (old, env.template_dir()))
+        system.makedirs(env.template_dir())
+        system.run(['mv', old, template])
     if system.exists(template) and system.run(['xz', '-l', template])[0] != 0:  # 前にgzipで作ったもの(2026-12-02)
         from .parts import install_if_missing
         install_if_missing(env, 'xz-utils', out)
@@ -572,9 +577,20 @@ def update_base(env, log, option, ask, out):
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
-    from .kernel import base_more
+    from .kernel import base_more, BASE_MORE_CMD, free_kb_of
+    # 全部を.gzと並べる空きが無ければ、どれも置き換える(2026-12-02)
+    need_kb = 0
     for base in later:
-        base_more(env, log, base, out, lap)
+        gz = '/opt/%s.gz' % base
+        if not system.exists(gz):
+            continue
+        for c in env.conf('RAM_BASE_MORE', '').split():
+            path = '/opt/%s.%s' % (base, c)
+            if c in BASE_MORE_CMD and (not system.exists(path) or (system.mtime(path) or 0) < (system.mtime(gz) or 0)):
+                need_kb += int((system.output(['du', '-k', gz]).split() or ['0'])[0]) * 2
+    replace = free_kb_of(system, '/opt') < need_kb
+    for base in later:
+        base_more(env, log, base, out, lap, replace)
     nvidia_none_kernel(env, out)
     system.run(['rm', '-f', '/opt/current.u'])
     system.stream(['update-grub'], out)

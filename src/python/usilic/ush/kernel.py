@@ -434,8 +434,11 @@ def update_base_image(env, log, gb, out, lap, later=None):
     kernel = newest(kernels)
     module = max(modules, key=lambda n: system.mtime('/lib/modules/' + n) or 0) if modules else ''
     base = 'RAM-%s-base' % module
-    if system.exists('/opt/%s.gz' % base) and not newest(['/opt/%s.gz' % base] + ([kernel] if kernel else [])
-                                                         ).startswith('/opt/linux'):
+    have = '/opt/%s.gz' % base
+    for c in env.conf('RAM_BASE_MORE', '').split():  # .gzを消して.lz4だけを置いた時も(2026-12-02)
+        if not system.exists(have) and system.exists('/opt/%s.%s' % (base, c)):
+            have = '/opt/%s.%s' % (base, c)
+    if system.exists(have) and not newest([have] + ([kernel] if kernel else [])).startswith('/opt/linux'):
         if later is None:
             base_more(env, log, base, out, lap)
         else:
@@ -448,7 +451,7 @@ def update_base_image(env, log, gb, out, lap, later=None):
     fs(env, log, 'umount', shm0)
     out('mount -t tmpfs -o size=%dK /dev/shm %s' % (template_kb, shm0))
     fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=%dK' % template_kb, '/dev/shm', shm0)
-    template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
+    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
     cat = 'xzcat' if system.run(['xz', '-l', template])[0] == 0 else 'zcat'  # 2026-12-02からxz(前はgzip)
     out('%s %s > %s/IMG1.img' % (cat, template, shm0))
     system.shell('%s %s > %s/IMG1.img' % (cat, template, shm0))
@@ -513,18 +516,29 @@ def _later(env, base, out, later):
     if not system.exists('/opt/%dGB-rescue.img' % env.rescue_gb) or getattr(env, 'base_purged', False):
         for c in BASE_MORE_CMD:
             path = '/opt/%s.%s' % (base, c)
-            if system.exists(path):
+            if system.exists(path) and system.exists('/opt/%s.gz' % base):  # .gzを消して置いたものは消さない
                 out('rm -f %s (after %dGB-rescue.img)' % (path, env.rescue_gb))
                 system.run(['rm', '-f', path])
+
+
+def _du_kb(system, path):
+    return int((system.output(['du', '-k', path]).split() or ['0'])[0])
+
+
+def free_kb_of(system, path):
+    """df -kの空き(KB)。"""
+    lines = system.output(['df', '-k', path]).splitlines()
+    return int(lines[1].split()[3]) if len(lines) > 1 and len(lines[1].split()) > 3 else 0
 
 
 # RAM_BASE_MOREの形と、展開するコマンド(lz4はカーネルが読める古い形の-l)
 BASE_MORE_CMD = {'bz2': ('bzip2', 'bzip2 -9 -c'), 'zst': ('zstd', 'zstd -T0 -19 -q -c'), 'lz4': ('lz4', 'lz4 -9 -l -q -c')}
 
 
-def base_more(env, log, base, out, lap):
+def base_more(env, log, base, out, lap, replace=False):
     """_base_more(): /opt/base.gz(RAMの土台、xz)と同じ中身を、RAM_BASE_MOREの形でも(無いか.gzより古ければ)。GRUBの項目でe
-    を押し、initrdの行の.gzを書き換えて選ぶ(2026-11-30、遅い古い機械ではxzの展開が重い)。/optの空きが.gzの2倍より少なければ作らない。"""
+    を押し、initrdの行の.gzを書き換えて選ぶ(2026-11-30、遅い古い機械ではxzの展開が重い)。/optの空きが.gzの2倍より少なければ、最初の形をSTRAGEで作ってから.gzを消し、その形だけを/optに置く(2026-12-02、
+    Ubuntuの14Gの区画で、.gzと.lz4を並べられなかった)。replaceなら並べる空きを見ずに置き換える(-uの後でまとめて作る時)。"""
     from .parts import install_if_missing
     system = env.system
     gz = '/opt/%s.gz' % base
@@ -537,17 +551,38 @@ def base_more(env, log, base, out, lap):
         path = '/opt/%s.%s' % (base, c)
         if system.exists(path) and (system.mtime(path) or 0) >= (system.mtime(gz) or 0):
             continue
+        if not system.exists(gz):  # 前の形で置き換えた
+            continue
         system.run(['rm', '-f', path])
         if c not in BASE_MORE_CMD:
             log.add('-u: RAM_BASE_MORE: %s: unknown.' % c)
             continue
         package, cmd = BASE_MORE_CMD[c]
         install_if_missing(env, package, out)
-        need_kb = int((system.output(['du', '-k', gz]).split() or ['0'])[0]) * 2
-        lines = system.output(['df', '-k', '/opt']).splitlines()
-        free_kb = int(lines[1].split()[3]) if len(lines) > 1 and len(lines[1].split()) > 3 else 0
-        if free_kb < need_kb:
-            log.add('-u: %s: not created (%dKB free < %dKB).' % (path, free_kb, need_kb))
+        gz_kb = _du_kb(system, gz)
+        need_kb = gz_kb * 2
+        free_kb = free_kb_of(system, '/opt')
+        if replace or free_kb < need_kb:
+            replace = False
+            if not env.strage or env.strage == env.mnt_debian or system.run(['mountpoint', '-q', env.strage])[0] != 0:
+                log.add('-u: %s: not created (%dKB free < %dKB).' % (path, free_kb, need_kb))
+                continue
+            tmp = '%s/%s.%s' % (env.opt_dir(env.strage), base, c)
+            out('xz -dc %s | %s > %s (replace .gz)' % (gz, cmd, tmp))
+            if system.shell('xz -dc %s | %s > %s' % (gz, cmd, tmp))[0] != 0 or not system.exists(tmp):
+                log.add('-u: %s: failed.' % path)
+                system.run(['rm', '-f', tmp])
+                continue
+            new_kb = _du_kb(system, tmp)
+            if free_kb + gz_kb < new_kb + 50000:  # RAMDISK_MARGIN_KB
+                log.add('-u: %s: not created (%dKB free + .gz %dKB < %dKB).' % (path, free_kb, gz_kb, new_kb))
+                system.run(['rm', '-f', tmp])
+                continue
+            out('rm -f %s; mv %s /opt' % (gz, tmp))
+            system.run(['rm', '-f', gz])
+            system.run(['mv', tmp, path])
+            log.add("-u: %s -> %s (no room for both; 'RAM-*-base (xz)' unusable)." % (gz, path))
+            lap(base + '.' + c, out)
             continue
         out('xz -dc %s | %s > %s' % (gz, cmd, path))
         if system.shell('xz -dc %s | %s > %s' % (gz, cmd, path))[0] != 0 or not system.exists(path):
