@@ -207,6 +207,8 @@ def save_host(env, log, option, args, out):
         # 使用量(カーネルのモジュールとIMG_EXCLUDEを除く)のNUMERATOR/10倍+100MB
         used = _du_total(system, 'du -skxc [e-h]* root srv usr var 2>/dev/null | tail -n1 | cut -f1')
         used -= _du_total(system, 'du -skxc usr/lib/modules %s 2>/dev/null | tail -n1 | cut -f1' % excludes)
+        if new_host == '%dGB-rescue' % env.ramdisk_gb:  # rescueはRESCUE_EXCLUDEも入れない(2026-12-02)
+            used -= _du_total(system, 'du -skxc %s 2>/dev/null | tail -n1 | cut -f1' % ' '.join(RESCUE_EXCLUDE))
         img_kb = used * env.numerator // 10 + 100000
         out('used: %dKB -> img: %dKB' % (used, img_kb))
     else:

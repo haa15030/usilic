@@ -33408,6 +33408,19 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1480. **src/U_proto.sh・src/python: Ubuntu の 5GB-rescue.img が DEBIAN区画の /opt の空き不足で作れなかったのを直す・TEMPLATE を xz に(2026-12-02)**
+    - 直接のユーザー報告(Ubuntu の SSD で `. U -u`、35分): 「-u: 5GB-rescue: img 5373901KB > free 3389428KB (/mnt/ubuntu/opt).」「5GB-rescue.img: not created.」。/opt には RAM-7.3.1+5gb-base.gz(586MB)・.lz4(882MB)、+8gb の .gz(647MB)・.lz4(971MB)、TEMPLATE-7.3.0-base.gz(724MB)等。あわせて「TEMPLATEがでかすぎる気がする」。
+    - 原因:
+        - 1. img の大きさの見積もり(SSD の root の使用量の 1.1 倍+100MB)が、rescue では img に入れない RESCUE_EXCLUDE(/usr/src・firmware・gcc・doc 等)まで数えていた。
+        - 2. -u は RAM の土台を作るたびにすぐ .lz4(RAM_BASE_MORE)も作るので、5GB と 8GB の .lz4(約1.85GB)が先に /opt の空きを使っていた(前の 8GB だけの時より土台が 1 つ多い)。
+        - 3. TEMPLATE は gzip で作っていた(RAM の土台は項目の頃から xz)。
+    - 変更:
+        - 1. rescue の見積もりから RESCUE_EXCLUDE の分も引く。
+        - 2. -u では RAM_BASE_MORE の形を ?GB-rescue.img の後で作る(`_base_more_or_later`、Python 版は update_base_image の later)。これから img を作る時は、前の .lz4 等も先に消して空ける。img の後で空きが .gz の 2 倍に足りなければ作らない(前からの `_base_more` の確かめ)。
+        - 3. TEMPLATE を xz で作る(名前は .gz のまま、読む時は `xz -l` で xz か gzip かを見る)。前に gzip で作ったものは -u が xz に作り直す。
+    - 今の Ubuntu の SSD はそのまま `. U -u` でよい(.lz4 は自動で消え、TEMPLATE も xz になる)。5GB の RAMDISK に入るかは、img を作った後の確かめで分かる。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1479. **src/U_proto.sh・src/python: Ubuntu の rescue を 8GB から 5GB に(メモリ 8GB の機械でも使える rescue-USB)(2026-12-02)**
     - 直接のユーザー依頼: 「ubuntu-rescueの8G搭載マシン対応も進めたい」「スクリプトを更新し、-aを設定したので5GB-rescueを作りたい」。
     - 前は Ubuntu の RESCUE_GB が 8 で EXTRA_GB(8)と同じだったので、8GB の RAMDISK を取れないメモリ 8GB の機械では rescue が起動できなかった。

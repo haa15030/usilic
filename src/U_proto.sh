@@ -1325,7 +1325,7 @@ _update_base() {
     _new_base=RAM-$_new_module-base
 
     if [ -f "/opt/$_new_base.gz" ] && [ ! "`ls -t /opt/$_new_base.gz /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
-        _base_more $_new_base
+        _base_more_or_later $_new_base
         _ram_entry $_new_module # カーネルより新しいbaseがあれば作り直さない
         return
     fi
@@ -1333,8 +1333,13 @@ _update_base() {
     _fs $LINENO umount /tmp/shm0.$TMP_LABEL
     echo "mount -t tmpfs -o size=${TEMPLATE_KB}K /dev/shm /tmp/shm0.$TMP_LABEL"
     _fs $LINENO mount -t tmpfs -o size=${TEMPLATE_KB}K /dev/shm /tmp/shm0.$TMP_LABEL
-    echo "zcat /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img"
-    zcat /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img
+    if xz -l /opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 2026-12-02 から xz（前は gzip）
+        _x=xzcat
+    else
+        _x=zcat
+    fi
+    echo "$_x /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img"
+    $_x /opt/$TEMPLATE_BASE.gz > /tmp/shm0.$TMP_LABEL/IMG1.img
     echo "umount /tmp/loop1.$TMP_LABEL"
     _fs $LINENO umount /tmp/loop1.$TMP_LABEL
     echo "mount -o loop /tmp/shm0.$TMP_LABEL/IMG1.img /tmp/loop1.$TMP_LABEL"
@@ -1390,10 +1395,31 @@ _update_base() {
     _lap "$_new_base.gz"
     echo "rm -f $strage_opt/IMG0.img"
     rm -f $strage_opt/IMG0.img
-    _base_more $_new_base
+    _base_more_or_later $_new_base
     df /
     ls -l /opt/RAM-*
     _ram_entry $_new_module
+}
+
+_base_more_or_later() { # -u（update_base）では ?GB-rescue.img を作った後で（U_BASE_MORE_LATER に溜める）
+    # 2026-12-02、Ubuntu の 5GB-rescue: 先に作った .lz4（5GB・8GB で約1.85GB）で DEBIAN区画の /opt の空きが足りず、img を作れなかった。
+    # img を先にし、.lz4 は残りの空きで（足りなければ作らない）
+    local _c
+
+    if [ "$U_BASE_MORE_LATER" ]; then
+        U_BASE_MORE_LATER="$U_BASE_MORE_LATER $1"
+        if [ ! -f /opt/${RESCUE_GB}GB-rescue.img ] || [ "$U_BASE_PURGED" ]; then # これから img を作る: 前の分も消して空ける
+            for _c in bz2 zst lz4
+            do
+                if [ -f /opt/$1.$_c ]; then
+                    echo "rm -f /opt/$1.$_c (after ${RESCUE_GB}GB-rescue.img)"
+                    rm -f /opt/$1.$_c
+                fi
+            done
+        fi
+    else
+        _base_more $1
+    fi
 }
 
 _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）
@@ -2839,6 +2865,10 @@ _save_host() {
         cd /
         _used_kb=`du -skxc [e-h]* root srv usr var 2>/dev/null | tail -n1 | cut -f1`
         _used_kb=$((_used_kb - `du -skxc usr/lib/modules $IMG_EXCLUDE 2>/dev/null | tail -n1 | cut -f1`))
+        if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ]; then # rescue は RESCUE_EXCLUDE も入れない（2026-12-02、Ubuntu の 5GB-rescue で
+            # /usr/src 等まで数えて、DEBIAN区画の /opt の空きが足りないと止まった）
+            _used_kb=$((_used_kb - `du -skxc $RESCUE_EXCLUDE 2>/dev/null | tail -n1 | cut -f1`))
+        fi
         _ram_img_kb=$((_used_kb*NUMERATOR/10 + 100000))
         echo "used: ${_used_kb}KB -> img: ${_ram_img_kb}KB"
     else
@@ -3715,6 +3745,7 @@ update_base() { # -u)
         chmod 444 /opt/BASE.u
     fi
     U_BASE_PURGED=""
+    U_BASE_MORE_LATER=""
     _nvidia_off
     _nvidia_base
     _zfs_base
@@ -3775,6 +3806,15 @@ EOF
         rm -rf linux-source-$KERNEL_VERSION linux-config-$KERNEL_VERSION
     fi
     cd /opt
+    if [ -f /opt/$TEMPLATE_BASE.gz ] && ! xz -l /opt/$TEMPLATE_BASE.gz > /dev/null 2>&1; then # 前に gzip で作ったもの（2026-12-02）
+        _is_inst xz-utils +
+        echo "zcat /opt/$TEMPLATE_BASE.gz | xz -T0 -c > /opt/$TEMPLATE_BASE.xz.tmp (gzip -> xz)"
+        if zcat /opt/$TEMPLATE_BASE.gz | xz -T0 -c > /opt/$TEMPLATE_BASE.xz.tmp; then
+            mv /opt/$TEMPLATE_BASE.xz.tmp /opt/$TEMPLATE_BASE.gz
+        else
+            rm -f /opt/$TEMPLATE_BASE.xz.tmp
+        fi
+    fi
     if [ ! -f /opt/$TEMPLATE_BASE.gz ]; then # RAMDISKの土台（BASEの状態のルート、カーネルのモジュールは除く）
         _output_u BASE.u -p $LINENO
         free
@@ -3878,8 +3918,10 @@ EOF
             ln -sf ../rc-local.service /tmp/loop1.$TMP_LABEL/etc/systemd/system/multi-user.target.wants/rc-local.service
         fi
         _fs $LINENO umount /tmp/loop1.$TMP_LABEL
-        echo "gzip -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz"
-        gzip -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz
+        # xz で（2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzip では Ubuntu で 724MB。名前は .gz のまま）
+        _is_inst xz-utils +
+        echo "xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz"
+        xz -T0 -c /tmp/shm0.$TMP_LABEL/IMG1.img > /opt/$TEMPLATE_BASE.gz
         _lap "$TEMPLATE_BASE.gz"
         _fs $LINENO umount /tmp/shm0.$TMP_LABEL
         df
@@ -3921,6 +3963,7 @@ EOF
     # /boot/initrd*+${RESCUE_GB}gb*（.deb を入れた時にできる）は消さない（2026-11-30、直接のユーザー依頼。前は「RAMDISK は
     # RAM-*-base.gz を initrd として使うので要らない」と消していたが、GRUB の既定の「Ubuntu」等は一番新しい +${RESCUE_GB}gb を
     # initrd 無しで起動し、外付けSSD（usb-storage・uas はモジュール）が見つからず「Unable to mount root fs on unknown-block(0,0)」）
+    U_BASE_MORE_LATER=-
     _update_base $RESCUE_GB
     for _new_kernel in `ls /opt | grep linux-image | grep -E '[+][0-9]+gb_' | grep -v +${RESCUE_GB}gb`
     do
@@ -4009,6 +4052,13 @@ EOF
             return
         fi
     fi
+    for _x in $U_BASE_MORE_LATER
+    do
+        if [ "$_x" != "-" ]; then
+            _base_more $_x
+        fi
+    done
+    U_BASE_MORE_LATER=""
     _nvidia_none_kernel
     rm -f /opt/current.u
     update-grub

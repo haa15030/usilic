@@ -420,9 +420,10 @@ def ram_entry(env, module):
     system.append_text('/etc/grub.d/40_custom', text('RAM-%s-base' % module, lz4) + text(xz, gz))
 
 
-def update_base_image(env, log, gb, out, lap):
+def update_base_image(env, log, gb, out, lap, later=None):
     """_update_base(): gbのカーネルのRAMの土台(/opt/RAM-モジュール-base.gz)を、テンプレート(TEMPLATE-*-base.gz)に
-    そのカーネルのモジュールとヘッダを足して作り、起動項目を足す。カーネルより新しい土台があれば作り直さない。"""
+    そのカーネルのモジュールとヘッダを足して作り、起動項目を足す。カーネルより新しい土台があれば作り直さない。
+    laterがあれば、RAM_BASE_MOREの形は作らずにlaterへ足す(-uは?GB-rescue.imgの後で作る)。"""
     system = env.system
 
     def newest(names):
@@ -435,7 +436,10 @@ def update_base_image(env, log, gb, out, lap):
     base = 'RAM-%s-base' % module
     if system.exists('/opt/%s.gz' % base) and not newest(['/opt/%s.gz' % base] + ([kernel] if kernel else [])
                                                          ).startswith('/opt/linux'):
-        base_more(env, log, base, out, lap)
+        if later is None:
+            base_more(env, log, base, out, lap)
+        else:
+            _later(env, base, out, later)
         ram_entry(env, module)  # カーネルより新しいbaseがあれば作り直さない
         return
     strage = env.strage or env.mnt_debian
@@ -445,8 +449,9 @@ def update_base_image(env, log, gb, out, lap):
     out('mount -t tmpfs -o size=%dK /dev/shm %s' % (template_kb, shm0))
     fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=%dK' % template_kb, '/dev/shm', shm0)
     template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
-    out('zcat %s > %s/IMG1.img' % (template, shm0))
-    system.shell('zcat %s > %s/IMG1.img' % (template, shm0))
+    cat = 'xzcat' if system.run(['xz', '-l', template])[0] == 0 else 'zcat'  # 2026-12-02からxz(前はgzip)
+    out('%s %s > %s/IMG1.img' % (cat, template, shm0))
+    system.shell('%s %s > %s/IMG1.img' % (cat, template, shm0))
     fs(env, log, 'umount', loop1)
     fs(env, log, 'mount', '-o', 'loop', shm0 + '/IMG1.img', loop1)
     nvidia_module(env, log, module, out)
@@ -484,9 +489,24 @@ def update_base_image(env, log, gb, out, lap):
     system.shell('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
     lap(base + '.gz', out)
     system.run(['rm', '-f', img0])
-    base_more(env, log, base, out, lap)
+    if later is None:
+        base_more(env, log, base, out, lap)
+    else:
+        _later(env, base, out, later)
     out(system.output(['df', '/']).rstrip('\n'))
     ram_entry(env, module)
+
+
+def _later(env, base, out, later):
+    """-u: RAM_BASE_MOREの形は?GB-rescue.imgの後で。これからimgを作るなら前の分も消して空ける(2026-12-02)。"""
+    later.append(base)
+    system = env.system
+    if not system.exists('/opt/%dGB-rescue.img' % env.rescue_gb) or getattr(env, 'base_purged', False):
+        for c in BASE_MORE_CMD:
+            path = '/opt/%s.%s' % (base, c)
+            if system.exists(path):
+                out('rm -f %s (after %dGB-rescue.img)' % (path, env.rescue_gb))
+                system.run(['rm', '-f', path])
 
 
 # RAM_BASE_MOREの形と、展開するコマンド(lz4はカーネルが読める古い形の-l)

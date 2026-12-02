@@ -381,8 +381,11 @@ def make_template(env, log, option, out, lap):
                     loop1 + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
     fs(env, log, 'umount', loop1)
     template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
-    out('gzip -c %s/IMG1.img > %s' % (shm0, template))
-    system.shell('gzip -c %s/IMG1.img > %s' % (shm0, template))
+    # xzで(2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzipではUbuntuで724MB。名前は.gzのまま)
+    from .parts import install_if_missing
+    install_if_missing(env, 'xz-utils', out)
+    out('xz -T0 -c %s/IMG1.img > %s' % (shm0, template))
+    system.shell('xz -T0 -c %s/IMG1.img > %s' % (shm0, template))
     lap(os.path.basename(template), out)
     fs(env, log, 'umount', shm0)
     out(system.output(['df']).rstrip('\n'))
@@ -454,7 +457,16 @@ def update_base(env, log, option, ask, out):
         version = env.conf('KERNEL_VERSION', '')
         system.run(['rm', '-rf', '/usr/src/build', '/usr/src/CONFIG_NONE', '/usr/src/linux-source-' + version,
                     '/usr/src/linux-config-' + version])
-    if not system.exists('/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')):
+    template = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
+    if system.exists(template) and system.run(['xz', '-l', template])[0] != 0:  # 前にgzipで作ったもの(2026-12-02)
+        from .parts import install_if_missing
+        install_if_missing(env, 'xz-utils', out)
+        out('zcat %s | xz -T0 -c > %s.xz.tmp (gzip -> xz)' % (template, template))
+        if system.shell('zcat %s | xz -T0 -c > %s.xz.tmp' % (template, template))[0] == 0:
+            system.run(['mv', template + '.xz.tmp', template])
+        else:
+            system.run(['rm', '-f', template + '.xz.tmp'])
+    if not system.exists(template):
         if not make_template(env, log, option, out, lap):
             return False
     # RAMDISK(RESCUE_GB)用のカーネル
@@ -481,7 +493,10 @@ def update_base(env, log, option, ask, out):
     # /boot/initrd*+?gb*(.debを入れた時にできる)は消さない(2026-11-30、直接のユーザー依頼。前は「RAMの土台をinitrdとして
     # 使うので要らない」と消していたが、GRUBの既定の「Ubuntu」等は一番新しい+?gbをinitrd無しで起動し、外付けSSD
     # (usb-storage・uasはモジュール)が見つからず「Unable to mount root fs on unknown-block(0,0)」)
-    update_base_image(env, log, rescue_gb, out, lap)
+    # RAM_BASE_MOREの形(.lz4)は?GB-rescue.imgを作った後で(2026-12-02、Ubuntuの5GB-rescueで、先に作った.lz4で/optの
+    # 空きが足りずimgを作れなかった)
+    later = []
+    update_base_image(env, log, rescue_gb, out, lap, later)
     for name in sorted(system.listdir('/opt')):
         m = re.match(r'^linux-image.*\+([0-9]+)gb_', name)
         if not m or int(m.group(1)) == rescue_gb:
@@ -493,7 +508,7 @@ def update_base(env, log, option, ask, out):
         if not _installed(env, name):
             out('dpkg -i ' + '/opt/' + name)
             system.stream(['dpkg', '-i', '/opt/' + name], out)
-        update_base_image(env, log, gb, out, lap)
+        update_base_image(env, log, gb, out, lap, later)
     rescue = '%dGB-rescue' % rescue_gb
     # この-uでBASE.uへ戻した(nvidia_base・zfs_base・テンプレートを作る時等)なら、SSDのrootからデスクトップ等が外れている。
     # 下のsetup-debian.shはimgが無い時だけなので、作り直して戻す(2026-12-01、imgを残したまま-uしたら、NONE-KERNELが
@@ -548,6 +563,9 @@ def update_base(env, log, option, ask, out):
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
+    from .kernel import base_more
+    for base in later:
+        base_more(env, log, base, out, lap)
     nvidia_none_kernel(env, out)
     system.run(['rm', '-f', '/opt/current.u'])
     system.stream(['update-grub'], out)
