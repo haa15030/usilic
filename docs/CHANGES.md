@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1483. **src/U_proto.sh・src/python: TEMPLATE から kdump・dkms の作業場所・古いログを外し、作る前に python3 の開発用を外す(2026-12-02)**
+    - 直接のユーザー報告(Ubuntu、`rm /opt/*base*` の後の `. U -u`): TEMPLATE-7.3.0-base.gz が 886MB(xz、前の 11/29 のものは 562MB)、RAM-7.3.1+5gb-base.gz・+8gb が 952MB・951MB(前は 586MB・647MB)、/ の空きが 0。TEMPLATE を STRAGE で展開して調べると、使用 2.2G・パッケージ 548(BASE.u は 463 行)。大きいのは var/lib/apt 210M・usr/lib/firmware 237M・var/lib/kdump 135M・var/lib/dkms 103M・home/usilic 104M(ユーザーの bs_news.mp4 103M)・usr/libexec/gcc 74M・var/log 62M 等。BASE.u に無いのは grub・linux-image・linux-headers 等(予定どおり)と python3-*(python3-dev・python3.14-dev・libpython3.14-dev・python3-venv 等)。
+    - 原因: 記録(BASE.u 等)は python3 を外さないように ^python3・^libpython3 を載せない(項目1345)ので、rescue・setup-debian.sh が入れた python3-* は「BASE.u -p」で外れず、それが要る gcc・libc6-dev 等も残り、-u を繰り返すたびに溜まっていた(項目1379 の保留)。kdump の控え・dkms の作業場所はパッケージの物でないので外しても残る。
+    - 変更(直接のユーザー判断「A＋Bでは？」):
+        - A: 新しい TEMPLATE_EXCLUDE(var/lib/kdump/*・var/lib/dkms/*/*/build・var/log/*.gz・var/log/*.[0-9])を TEMPLATE の tar の --exclude に(-u と、同じ tar の他の所)。
+        - B: TEMPLATE を作る前の「BASE.u -p」の前に、python3 の開発用(`^(lib)?python3(\.[0-9]+)?-dev$`)を apt-get purge。usilic の Python 版は python3 の本体だけで動く。その後の「BASE.u -p」で、それが要っていたものも外れる。
+    - home/usilic の bs_news.mp4 はユーザーのファイルなのでそのまま(TEMPLATE に入るので、要らなければ SSD から消すか移す)。
+    - 確かめたのは `bash -n`・`dash -n`・tests.test_ush(35)のみ。
+
 1482. **src/U_proto.sh・src/python: STRAGE で作る ?GB-rescue.img は、保存先(DEBIAN区画)の空きを作った後の実際の大きさで確かめる(2026-12-02)**
     - 直接のユーザー報告(Ubuntu で 2 度目の `. U -u`、34分): 「-u: 5GB-rescue: img 4611201KB > free 4373380KB (/mnt/ubuntu/opt).」「5GB-rescue.img: not created.」。1 度目(項目1480 の後)は作れて、5GB-rescue.img は見かけ 4609934000 バイト、5GB-rescue で `df -h /` は 3.7G 使用。
     - 原因: 保存先の空きを、作る前の見積もり(使用量の 1.1 倍+100MB)で確かめていた。img は中身の無い所が場所を取らないファイル(truncate)で、実際に場所を取るのは中身の分(約 4.1GB)だけだった。

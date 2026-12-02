@@ -337,6 +337,13 @@ def nvidia_base(env, log, out):
 def make_template(env, log, option, out, lap):
     """RAMDISKの土台のテンプレート(/opt/TEMPLATE-*-base.gz、BASEの状態のルート、カーネルのモジュールは除く)。"""
     system = env.system
+    # python3の開発用(*-dev)を外す(2026-12-02、記録はpython3を外さないように^python3を載せないので、rescue等が入れた
+    # python3-dev等がBASE.uへ戻しても外れず、gcc・libc6-dev等も残った)。外した後のpurge_toで、それが要っていたものも外れる
+    dev = [l.split()[1] for l in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n']).splitlines()
+           if len(l.split()) == 2 and l.split()[0] == 'ii' and re.match(r'^(lib)?python3(\.[0-9]+)?-dev$', l.split()[1])]
+    if dev:
+        out('apt-get purge -y ' + ' '.join(dev))
+        system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + dev, out)
     purge_to(env, log, 'BASE.u', out)
     out(system.output(['free']).rstrip('\n'))
     loop1, shm0 = env.tmp + '/loop1', env.tmp + '/shm0'
@@ -352,7 +359,9 @@ def make_template(env, log, option, out, lap):
     # カーネルのモジュールとヘッダはtarで外す(/tmpへmvすると、tmpfsなので途中で止まった時にSSDから消える)
     # ホームのgit(-uがcloneしたusilic)・.local(前のrescueで作ったusilic)・.cacheはRAMの土台に要らない(167MBあった)
     # usr/src/nvidia-*・zfs-*: dkmsが組み立てる元(約30MB)。組み立てはSSDでするので、RAMDISKには要らない
-    command = ("tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' [e-h]* root srv usr var "
+    # TEMPLATE_EXCLUDE: var/lib/kdump・dkmsのbuild・古いログ(2026-12-02)
+    command = ("tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' "
+               + ' '.join("'%s'" % x for x in env.conf('TEMPLATE_EXCLUDE', '').split()) + " [e-h]* root srv usr var "
                "| tar xfp - -C " + loop1)
     out(command)
     errors = env.tmp + '/tar.err'

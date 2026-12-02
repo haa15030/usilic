@@ -437,6 +437,10 @@ readonly RESCUE_KB=$((RESCUE_GB*1000*1000))
 readonly TEMPLATE_KB=$((TEMPLATE_MB*1000))
 readonly LINUX_SOURCE=linux-source-$KERNEL_VERSION
 readonly TEMPLATE_BASE=TEMPLATE-$KERNEL_VERSION-base
+# TEMPLATE（RAM の土台の元）に入れないもの（tar の --exclude、2026-12-02、直接のユーザー判断。Ubuntu の TEMPLATE が 2.2G）。
+# var/lib/kdump: カーネルごとのクラッシュダンプ用の控え（135M、kdump-tools を外しても残る）。var/lib/dkms の build: nvidia・zfs を
+# 組み立てた作業場所（モジュールはできている）。ローテートした古いログ
+readonly TEMPLATE_EXCLUDE="--exclude=var/lib/kdump/* --exclude=var/lib/dkms/*/*/build --exclude=var/log/*.gz --exclude=var/log/*.[0-9]"
 readonly RAM_DIR_LIST="boot dev media opt proc run sys usr/lib/modules tmp mnt/$DEBIAN" # $MNT_DEBIAN はNG
 # arch-install-scripts（arch-chroot）・gdisk（sgdisk）・dosfstools（mkfs.vfat）・grub-*-bin（BIOSとUEFIの両方のGRUB）は -m で使う
 # git: -u が usilic のリポジトリを取るのに使う（BASE に無いと、記録へ戻すたびに外れて入れ直していた）。RAMDISK でも使える
@@ -3869,6 +3873,15 @@ EOF
         fi
     fi
     if [ ! -f /opt/$TEMPLATE_BASE.gz ]; then # RAMDISKの土台（BASEの状態のルート、カーネルのモジュールは除く）
+        # python3 の開発用（*-dev）を外す（2026-12-02、直接のユーザー判断）。記録（BASE.u 等）は python3 を外さないように ^python3・
+        # ^libpython3 を載せないので（項目1345）、rescue 等が入れた python3-dev 等は「BASE.u -p」で外れず、それが要る gcc・libc6-dev
+        # 等も残った（Ubuntu の TEMPLATE が 2.2G）。usilic の Python 版は python3 の本体だけで動く。外した後の「BASE.u -p」で、
+        # それが要っていたものも外れる
+        _x=`dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" && $2 ~ /^(lib)?python3(\.[0-9]+)?-dev$/ {print $2}' | tr '\n' ' '`
+        if [ "$_x" ]; then
+            echo "apt-get purge -y $_x"
+            env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
+        fi
         _output_u BASE.u -p $LINENO
         free
         _fs $LINENO umount /tmp/shm0.$TMP_LABEL
@@ -3885,8 +3898,8 @@ EOF
         # カーネルのモジュールとヘッダは tar で外す（/tmp へ mv すると、tmpfs なので途中で止まった時に SSD から消える）
         # ホームの git（-u が clone した usilic）・.local（前の rescue で作った usilic）・.cache は RAM の土台に要らない（167MB あった）
         # usr/src/nvidia-*・zfs-*: dkms が組み立てる元（約30MB）。組み立ては SSD でするので、RAMDISK には要らない
-        echo "tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' [e-h]* root srv usr var | tar xfp - -C /tmp/loop1.$TMP_LABEL"
-        tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' [e-h]* root srv usr var | tar xfp - -C /tmp/loop1.$TMP_LABEL 2>/tmp/error.$TMP_LABEL
+        echo "tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' $TEMPLATE_EXCLUDE [e-h]* root srv usr var | tar xfp - -C /tmp/loop1.$TMP_LABEL"
+        tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' $TEMPLATE_EXCLUDE [e-h]* root srv usr var | tar xfp - -C /tmp/loop1.$TMP_LABEL 2>/tmp/error.$TMP_LABEL
         if [ -s /tmp/error.$TMP_LABEL ]; then
             echo "$1: `cat /tmp/error.$TMP_LABEL` : $LINENO" | tee -a /tmp/log.$TMP_LABEL
             cd /opt
