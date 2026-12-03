@@ -155,6 +155,7 @@ class Application:
         self.history = None  # ディレクトリで起動した時だけ(usilic.py)
         # FGREP/EGREP(grepInPlaceActive_、PromptKind::Fgrep/Egrep)
         self.grep = GrepMode()
+        self.occur_search_saved = None  # occurの一覧の中の^S・^J^Sの間、退避した一覧の一致(C++のgrepListSearchSaved_)
         self.grep_active = False
         self.grep_prompt = None   # (syntax, LineEditor)を打っている間
         self.keep_directory_for = None  # このfileから^Gで(ls)へ戻る時は、fileのディレクトリへ移らない(USILIC_OPEN、U.shの-v)
@@ -412,8 +413,10 @@ class Application:
             return self.prompt_mode_line(p.label, position, localized(p.message), editor, p.kind == pr.EXIT, under)
         if self.grep_prompt is not None:
             syntax, editor = self.grep_prompt
-            if syntax == FIXED:  # インクリメンタル: 「FGREP 1/11 打った字」(一致が無ければ位置は空、C++と同じ)
-                position = self.grep.position_text() if self.grep.occurrences else ''
+            if syntax == FIXED:  # インクリメンタル: 「FGREP 1/11 打った字」
+                # 一致が無くなったら位置の所に「見つかりません」をすぐ出す(^Mを待たない、C++の項目1320)
+                position = self.grep.position_text() if self.grep.occurrences else \
+                    localized('No String') if editor.text else ''
                 return self.prompt_mode_line('FGREP', position, '', editor)
             return self.prompt_mode_line('EGREP', self.notice or '', '', editor)
         if self.grep_active and self.current_mode != KEY:  # KEYは一覧のモードラインのまま、位置を一致の番号に
@@ -635,7 +638,8 @@ class Application:
         if mode == LOCATE:
             return 'LOCATE: ' + self.locate_mode.query
         if mode == OCCUR:
-            return ('FGREP' if self.occur_syntax == FIXED else 'EGREP') + ': ' + self.grep.pattern
+            pattern = (self.occur_search_saved or self.grep).pattern
+            return ('FGREP' if self.occur_syntax == FIXED else 'EGREP') + ': ' + pattern
         if mode == SHELL:
             return 'SHELL'
         if mode == HELP:  # 平文のHELPもファイルとしては見せない(C++の項目1239)
@@ -662,6 +666,8 @@ class Application:
             return self.man_mode.current_page, self.man_mode.byte_count
         if self.current_mode == ARCHIVE:
             return self.archives[-1].display_name, self.archives[-1].byte_count
+        if self.current_mode == OCCUR:  # occurの一覧の中の検索: 戻り値の欄は「FGREP: (occurの文字列)」(C++の項目1319)
+            return self.previous_mode_name(OCCUR), self.occur_byte_count
         return self.directory_mode.current_directory, self.directory_mode.byte_count
 
     @staticmethod
@@ -2524,6 +2530,17 @@ class Application:
 
     def feed_canonical(self, byte, special):
         """既定のキー列の1キー(読み替えた後、マクロの再生・KEYの^Mから)。"""
+        result = self.feed_canonical_inner(byte, special)
+        if self.grep_prompt is None and not self.grep_active:
+            self.restore_occur_search()  # 一覧の中の検索が終わった(プロンプトの^G・一致の無い^M等)
+        return result
+
+    def restore_occur_search(self):
+        """occurの一覧の中の検索を終えたら、一覧の一致を戻す(C++のrestoreGrepListSearch())。"""
+        if self.occur_search_saved is not None:
+            self.grep, self.occur_search_saved = self.occur_search_saved, None
+
+    def feed_canonical_inner(self, byte, special):
         # ^]は、どの画面・プロンプトでも^J^C(カレントディレクトリへ)と同じ(C++の項目1113)。^X等の続きの1打は除く。
         if special is None and byte == 0x1D and not self.pending_keys and self.goto_digits is None \
                 and self.register_state is None and not self.limited_leader_j:
@@ -2552,7 +2569,11 @@ class Application:
             if byte == CTRL_G:  # そこに留まる(^Gも今いる一致のまま、C++版と同じ)
                 self.grep_active = False
                 return True
+            href = self.epub_link_at_grep_match() if byte == CR else None
             self.grep_active = False  # 他のキー(^Mも)は、一致の間を移るのをやめてから(KEYの^Mはその行のキー)
+            self.restore_occur_search()  # occurの一覧の^Mは一覧の一致で元の画面へ
+            if href is not None:  # 横書きの本文: 今の一致の所のリンクへ(C++の項目1252)
+                return self.follow_epub_link(href)
             self.redraw()  # やめたことをすぐ描く(C++のdeactivateGrepInPlace()、後の処理が長いfileの読み込みでも)
         if self.goto_digits is not None:
             if special is None and ord('0') <= byte <= ord('9'):
@@ -3349,6 +3370,11 @@ class Application:
         if self.current_mode == FILE and self.file_mode.has_active_stream():
             self.file_mode.load_all()  # ページャーは残りを全部読んでから(docs/CHANGES.md項目1009)
         self.grep_active = False
+        self.restore_occur_search()
+        if self.current_mode == OCCUR and not self.occur_global:
+            # occurの一覧の中でも探す(C++の項目1319)。一覧の一致・戻り先は^Mで元の画面へ戻るのに使うので、退避して
+            # 別の検索器で探す(終わったら戻す)
+            self.occur_search_saved, self.grep = self.grep, GrepMode()
         self.grep.matches, self.grep.occurrences, self.grep.current, self.grep.pattern = [], [], -1, ''
         self.grep.persistent = False
         self.jump_highlight = None  # KEYのhの強調も(clearGrepJumpHighlight())
@@ -5518,8 +5544,27 @@ class Application:
         self.vertical_to_file()
         return True
 
+    def epub_link_at_grep_match(self):
+        """検索中の^M(横書きのEPUBの本文): 今の一致に重なるリンク、無ければ同じ行で一致の後の最初のリンク(C++の
+        selectEpubHorizontalLinkAtGrepMatch())。無ければNone(普段の^Mと同じく、カーソルの行の最初のリンク)。"""
+        if not self.in_epub_body() or self.grep.view is not self.file_view:
+            return None
+        if not 0 <= self.grep.current < len(self.grep.occurrences):
+            return None
+        index, (start, end) = self.grep.occurrences[self.grep.current]
+        if not 0 <= index < len(self.file_view.lines):
+            return None
+        links = self.file_view.lines[index].links
+        for s, e, href in links:
+            if s < end and start < e:
+                return href
+        for s, e, href in links:
+            if s >= start:
+                return href
+        return None
+
     def click_epub_horizontal_link(self, index, column):
-        """横書きのEPUBの本文: 下線(リンク)の字のクリックはそのリンクへ。"""
+        """横書きのEPUBの本文: 下線(リンク)の字のクリックはそのリンクへ(検索中なら検索を終えてから、C++の項目1252)。"""
         line = self.file_view.lines[index]
         from .copy_mode import index_at_column
         pos = index_at_column(line.text, column)
@@ -5527,6 +5572,7 @@ class Application:
             return False
         for start, end, href in line.links:
             if start <= pos < end:
+                self.grep_active = False
                 self.file_view.cursor_index = index
                 return self.follow_epub_link(href)
         return False
