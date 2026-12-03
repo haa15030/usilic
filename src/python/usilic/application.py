@@ -45,6 +45,7 @@ from .part_mode import PartMode, occur_lines
 from .messages_ja import japanese, localized
 from .mouse import MouseEvent, Paste, Speeds, dropped_paths, level_for_release_distance, step_level_by_key
 from .shell import Shell, PROMPT_DISPLAY_NAME
+from . import shell as shell_module
 
 PROGRAM_LABEL = 'usilic-1.5b'
 USILIC_TOC_TITLES = ['MAN', 'DIR', 'FILE', 'TOOL', 'WORK', 'USILIC', 'ARC', 'EPUB', 'PART']  # ^[uの目次(usilicTocTitles())
@@ -52,6 +53,7 @@ DIRECTORY, FILE, SHELL = 'Directory', 'File', 'Shell'
 ARCHIVE, LIST, MAN, DU, LOCATE, KEY, HELP, TOC = 'Archive', 'List', 'Man', 'Du', 'Locate', 'Key', 'Help', 'Toc'
 PART_TOC, PART, OCCUR, INFO = 'PartToc', 'Part', 'Occur', 'Info'
 USILIC_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'usilic.py')
+shell_module.PAGER_COMMAND = shlex.quote(sys.executable) + ' ' + shlex.quote(USILIC_SCRIPT)
 # ^J^Eの一覧の頭に、履歴に無ければ足す入口(C++のkUsilicWebDefaultUrl・kEpubListSiteUrls)。
 USILIC_WEB_DEFAULT_URL = 'http://localhost/usilic-web/'
 EPUB_LIST_SITE_URLS = ('https://yomou.syosetu.com/', 'https://ncode.syosetu.com/', 'https://noc.syosetu.com/',
@@ -122,6 +124,7 @@ class Application:
         self.shell_offer = None      # 置いたコマンドの続き(C++のshellOffer_)
         self.help_in_parent_pending = False  # 最初の起動: 実行ループの最初でHELPを開く
         self.limited_leader_j = False  # 機能限定SHELLの^Jの後
+        self.limited_leader_o = False  # 機能限定SHELLの^Oの後(^O^C・^O^Y)
         self.limited_escapes = 0     # 機能限定SHELLの^[^[^M(すぐ終わる)
         self.pager_numbers_cache = None  # pager_key_numbers()
         self.pager_help_return = None  # ページャーのfileからHELPを開いた時の戻り先(remember_pager_file_for_help())
@@ -296,7 +299,7 @@ class Application:
         """打っている行に見せるコマンドとカーソルの桁。プロンプトの後ろの欄に入らなければ、C++と同じく折り返さずに
         横にずらす(Shell::updateCommandLineField()の欄)。プロンプトが来る前は折り返す。"""
         if not self.shell.prompt_ready:
-            return self.command_line.text, None
+            return ('' if self.shell.input_concealed() else self.command_line.text), None
         width = max(1, self.display.columns - utf8.text_width(expand_tabs(self.shell.prompt)))
         return self.command_line.visible_slice(width)
 
@@ -2263,6 +2266,17 @@ class Application:
         if escapes:
             return refuse()
         printable = byte >= 0x20
+        # ^O^C(COPY)はインストールの間も(エラーを写せるよう)、^O^Yは貼り付け(C++の項目1234・1240)
+        if self.limited_leader_o:
+            self.limited_leader_o = False
+            if byte == 0x03:
+                return self.start_copy()
+            if byte == 0x19:
+                return self.paste_into_shell(self.clipboard_text)
+            return refuse()
+        if byte == 0x0F:
+            self.limited_leader_o = True
+            return True
         if self.shell_offer is not None:  # インストールの案内が続いている間
             self.limited_leader_j = False
             if printable or byte in (0x08, CR):
@@ -2275,10 +2289,21 @@ class Application:
         if byte == CTRL_J:
             self.limited_leader_j = True
             return True
-        if printable or byte in (0x01, 0x02, 0x03, 0x04, 0x05, 0x06, CTRL_G, 0x08, 0x0B, CR, 0x0E, 0x10, 0x15, 0x17,
-                                 0x19, 0x1F):
+        # ^I(補完)も((ls)へは行けないので害が無い、C++の項目1234)
+        if printable or byte in (0x01, 0x02, 0x03, 0x04, 0x05, 0x06, CTRL_G, 0x08, 0x09, 0x0B, CR, 0x0E, 0x10, 0x15,
+                                 0x17, 0x19, 0x1F):
             return self.feed_shell_byte(byte)
         return refuse()
+
+    def paste_into_shell(self, text):
+        """SHELLのコマンド行のカーソルの所へ入れる(実行はしない。改行は空白に、末尾の改行は除く、C++のpasteIntoShell())。"""
+        if self.current_mode != SHELL:
+            return False
+        line = (text or '').rstrip('\r\n').replace('\r', ' ').replace('\n', ' ')
+        if line:
+            self.command_line.insert(line)
+            self.refresh_shell_view()
+        return True
 
     def offer_shell_command(self, command, follow_up=None, retries=2):
         """SHELLへ切り替え、`command`を入力欄に置く(プロンプトが出たら実行する)。続きがあれば、プロンプトが戻るたびに
@@ -2402,6 +2427,31 @@ class Application:
             self.feed_key(b, None)
         return True
 
+    def poll_shell_handoff(self):
+        """SHELLで打った`usilic パス`・`… | usilic`・manを、このusilicで開く(C++のpollShellHandoff())。パスはディレクトリ
+        なら(ls)、他は開いて^Gで(ls)へ。標準入力は(stdin)のページャーで、^GでSHELLへ。ページャーとして起動した親
+        (最初の起動の機能限定SHELL等)は、パスを子のusilicで開く(C++の項目1263)。"""
+        if self.current_mode != SHELL or not self.shell.alive():
+            return False
+        from . import handoff
+        found = handoff.poll(self.shell.pid)
+        if found is None:
+            return False
+        kind, value = found
+        if kind == 'stream':
+            self.remember_previous_file()
+            self.file_mode.load_stream(value, '(stdin)', self.wrap_width(), self.file_view.height)
+            self.file_mode.label = '(stdin)'
+            self.file_mode.record_history = False
+            self.enter_mode(FILE)
+            return True
+        if self.pager_launch:
+            return self.launch_external_usilic([value], directory=os.path.dirname(value) or None)
+        self.current_mode = DIRECTORY  # ^Gの戻り先は(ls)(SHELLへは戻らない、C++と同じ)
+        if os.path.isdir(value):
+            return self.enter_directory_listing(value)
+        return self.open_file_entry(value)
+
     def poll_children(self):
         """親がいなくなれば終わる。受け渡しのFIFOの行を処理する。新しいウィンドウの子が終われば知らせを消す。"""
         if self.parent_pid > 1 and children.parent_gone(self.parent_pid):
@@ -2411,6 +2461,9 @@ class Application:
             self.help_in_parent_pending = False
             self.start_help()
             self.redraw()
+        if self.poll_shell_handoff():
+            self.redraw()
+            return True
         if self.pending_missing_notice:
             names, self.pending_missing_notice = self.pending_missing_notice, ''
             self.show_transient_notice('Not found: ' + names)
@@ -3521,8 +3574,9 @@ class Application:
         if byte == CR:
             command = editor.text
             editor.set_text('')
+            secret = self.shell.input_concealed()
             self.shell.submit_line(command)
-            if command.strip() and self.history is not None:
+            if command.strip() and self.history is not None and not secret:  # パスワードは履歴に残さない
                 self.history.push_recent(hist.SHELL_COMMAND, command)
         elif byte == 0x03:   # ^C
             editor.set_text('')
@@ -3587,8 +3641,8 @@ class Application:
             return self.show_list(items, 'FILE', self.reopen_part, True, pr.FILE)
         if number == 65:
             return self.start_copy()
-        if number == 66:
-            return False  # ^O^Yはプロンプトの中だけ(feed_prompt_byte())
+        if number == 66:  # ^O^Y: プロンプトの中はfeed_prompt_byte()、SHELLはコマンド行へ(C++の項目1240)
+            return self.paste_into_shell(self.clipboard_text) if mode == SHELL else False
         if number == 67:
             return self.start_edit()
         if number == 70:  # ^[l

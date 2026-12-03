@@ -33408,6 +33408,26 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1496. **Python版: C++版の-cの移植の追い付き(D群: SHELL)(2026-12-03、src/python)**
+    - 経緯: 項目1493〜1495の続き。ユーザーの依頼(直接)は、C++版の-cの機能を全部Python版へ移すこと。
+    - 洗い出しで漏れていたもの: SHELLで打った`usilic パス`・`… | usilic`・manの$PAGERを、そのSHELLを動かしている親のusilicへ渡す仕組み(C++のtryHandoffToParentShell()・pollShellHandoff()、2026-09)が、Python版にはまだ無かった。項目1263はその上の話なので、受け渡しそのものをここで移した(新しいusilic/handoff.py)。
+        - 待ち合わせの場所はC++と同じ/tmp/.usilic-shell/s.<uid>.<bashのpid>。パスは1行に1つ書いたファイル、標準入力はUnixドメインのソケットで渡す。形が同じなので、Python版のSHELLで打ったC++版の`usilic`も、C++版のSHELLで打った`usilic-py`も親へ渡る。
+        - 受け取った親は、ディレクトリなら(ls)、他はファイルとして開く(^Gで(ls)へ)。標準入力は(stdin)のページャーで、^GでSHELLへ戻る。
+        - SHELLの$PAGER・$MANPAGERは、このusilicに`--usilic-pager <bashのpid>`を付けたもの。
+        - 親が2秒拾わなければ、子は自分で開く(C++と同じ)。
+    - D群で移したもの(C++の項目番号):
+        - 1263: ページャーとして起動した親(最初の起動の機能限定SHELL等)は、受け取ったパスを子のusilicで開く。
+        - 1234: 機能限定SHELLで、^O^C(COPY)はインストールの間も使える。^O^Y(貼り付け)と^I(補完)はインストールの後に使える。
+        - 1240: SHELLの^O^Yは、COPYで取ったものをコマンド行のカーソルの所へ入れる(実行はしない、改行は空白に)。-gの⌘v・Ctrl+Shift+vはGUIの話なので対象外。
+        - 1236: パスワードの問い合わせ(「Password:」・「[sudo] password for …:」・「パスワード:」等)を待っている間は、打った字を見せない。送った後も行に残さず、SHELLの履歴にも積まない。C++はptyのECHOが切れているかで見分ける。Python版はbashの間もECHOを切っているのでそれが使えず、待っている行の形で見分ける。
+        - 1237: 改行で終わらない問い合わせへの答えは、前から同じ行に続けて残していた(変更なし)。
+        - 1342(Debian 13のsudoのuse_pty): Python版はECHOで見分けないので当たらない。
+        - 1168は項目1493で移した。
+    - 確かめたこと: 一時的なHOMEで疑似端末を使って試した。
+        - SHELLで`usilic-py sub`(python3 usilic.py)を打つと親が(ls)でsubを開き、^Gで元の(ls)へ戻る。`printf … | usilic-py`は(stdin)の2行、^GでSHELL。C++版の`usilic sub/i.txt`も親がFILEで開く。
+        - `Password: `を出してreadで待つコマンドでは、打った字が見えず、行にも残らない。`Continue? [Y/n]: y`は1行。
+        - 比べるテスト以外のunittestは全部通る。
+
 1495. **Python版: C++版の-cの移植の追い付き(C群: 検索)(2026-12-03、src/python)**
     - 経緯: 項目1493・1494の続き。ユーザーの依頼(直接)は、C++版の-cの機能を全部Python版へ移すこと。
     - C群で移したもの(C++の項目番号):

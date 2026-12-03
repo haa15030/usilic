@@ -10,6 +10,7 @@ readlineのままで、readline自身の再描画のエコーを見分けて取�
 import codecs
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -22,6 +23,10 @@ from .content_view import Line, wrap_text, expand_tabs
 PROMPT_MARK = '<usilic>'
 PROGRAM_NAME = 'usilic'
 PROMPT_DISPLAY_NAME = 'usilic-1.5b'
+# パスワードの問い合わせ(sudoの「Password:」・「[sudo] password for x:」・「パスワード:」等)。C++はptyのECHOが切れて
+# いるかで見分けるが(Shell::inputEchoOff())、Python版はbashの間もECHOを切っているので、待っている行の形で見る
+SECRET_PROMPT = re.compile(r'(?i)(password|passphrase|パスワード)[^\n]*[:：]\s*$')
+PAGER_COMMAND = ''  # SHELLの$PAGER・$MANPAGER(Applicationがこのusilicの起動のコマンドを入れる)
 
 
 class PromptLine(str):
@@ -41,6 +46,7 @@ class Shell:
         self.prompt = ''         # 今のプロンプト(表示用、「usilic-1.5b:~/x$ 」)
         self.prompt_ready = False
         self.prompt_generation = 0   # プロンプトが出た回数(C++のpromptGeneration())
+        self.pager_command = PAGER_COMMAND  # manの$PAGER(このusilic、--usilic-pager <bashのpid>を付けて親へ渡す、C++の項目の2026-09-20)
         self.display_name = PROMPT_DISPLAY_NAME  # プロンプトの名前(最初の起動は「USILIC」、C++のsetPromptName())
         self.current_directory = ''
         self.byte_count = 0
@@ -78,6 +84,9 @@ class Shell:
         mark, prog = PROMPT_MARK, PROGRAM_NAME
         setup = ("unset PROMPT_COMMAND ; export PS1='%s%s:\\w\\$ %s' ; set -o ignoreeof ; "
                  "export COLUMNS=%d ; unset HISTFILE ; echo \"#eos$$#\"\n" % (mark, prog, mark, columns))
+        if self.pager_command:
+            pager = '"%s --usilic-pager $$"' % self.pager_command
+            setup = 'export PAGER=%s MANPAGER=%s ; ' % (pager, pager) + setup
         os.write(fd, setup.encode())
         return self.wait_for_handshake()
 
@@ -184,8 +193,15 @@ class Shell:
         self.prompt_ready = True
         self.prompt_generation += 1
 
+    def input_concealed(self):
+        """動いているコマンドがパスワードを待っている(打った字を見せない、C++の項目1236)。"""
+        return self.pid is not None and not self.prompt_ready and bool(SECRET_PROMPT.search(self.pending))
+
     def submit_line(self, command):
         """Shell::submitLine(): プロンプトとコマンドを行として残し、bashへ送る。"""
+        if self.input_concealed():  # パスワードは行に残さない(問い合わせの行はコマンドの改行で確定する)
+            os.write(self.fd, (command + '\n').encode('utf-8'))
+            return
         self.lines.append(PromptLine((self.prompt if self.prompt_ready else self.pending) + command, command))
         if not self.prompt_ready:
             self.pending = ''

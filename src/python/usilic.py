@@ -134,6 +134,8 @@ def parse_options(argv):
             options['key_child'] = True
         elif a == '-P':
             options['key_of_pager_parent'] = True
+        elif a == '--usilic-pager':  # manの$PAGER(親へ渡せなかった時は自分で開く)
+            i += 1
         elif a == '-N':  # 裏オプション: historyを読み書きしない(HELPのusilic-ls:のリンクの子、C++の項目1288・1289)
             options['no_history'] = True
         elif a == '-z':
@@ -218,6 +220,9 @@ def apply_rc_options(configuration, rc_options):
 
 def main():
     locale.setlocale(locale.LC_ALL, '')
+    from usilic import handoff
+    if handoff.try_handoff_to_parent_shell(sys.argv[1:]):  # SHELLで打ったusilicは、そのSHELLの親が開く
+        return 0
     options, args, code = parse_options(sys.argv[1:])
     if code is not None:
         return code
