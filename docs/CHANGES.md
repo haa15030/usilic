@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1491. **RAM_BASE_MORE を "lz4" に戻し、.gz と並べられない時は .gz を消さずに STRAGE へ逃がす（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: 「Debian 13 で (xz) が見つからない」は誤りで、Ubuntu の方だった（ユーザーの訂正）。Ubuntu は項目1484 で .gz を .lz4 に置き換えていたので、「(xz)」の項目の .gz が無かった。Debian は BIOS でも xz で起動し、Debian の .lz4（583MB・713MB）は GRUB 2.12 の上限（項目1490）に収まる。ユーザーから提案があった（直接）: .lz4 と xz が同時に入らないなら、xz だけ STRAGE へ逃がし、必要に応じて .lz4 と入れ替える。
+    - RAM_BASE_MORE を "lz4" に戻した（項目1489 を取り消す）。
+    - `_base_more` の置き換え: 前は .gz を消していたが、`$strage_opt` へ mv するようにした。ログには、入れ替える手順（`mv /opt/X.lz4 $strage_opt; mv $strage_opt/X.gz /opt`）を出す。GRUB の既定の項目は「.lz4 があれば .lz4、無ければ .gz」なので、入れ替えれば既定の項目も「(xz)」も .gz で起動する。
+    - 入れ替えた後の -u（/opt に .gz、STRAGE に .lz4）: STRAGE の .lz4 が .gz より古くなければ、作り直さずにそれを戻す。
+    - もう /opt に無い土台の、前に逃がした .gz は、逃がす時に消す（カーネルを新しくした後の残り）。
+    - Python 版も同じ（kernel.base_more）。
+
 1490. **-u: RAM の土台が BIOS の GRUB 2.12 以降で読める大きさかを、カーネルの頭から計算して確かめる（2026-12-03、src/U_proto.sh・src/python）**
     - 経緯: BIOS だけの H67M-GE/HT（i7-3770）で、.lz4 の土台（1.03GB）が「the size of initrd is bigger than addr_max」で起動しなかった。Debian 13 と Ubuntu の USB（GRUB 2.12）のどちらでも同じだった。一方、i5-2500K の Debian 12（GRUB 2.06）は、1.87GB の .bz2 で起動していた。ユーザーから依頼があった（直接）: ログに出す。上限が決まっているなら、決め打ちの余裕は要らない。
     - GRUB のソースで確かめた（grub-core/loader/i386/linux.c、Debian の salsa の master と 2.06-13）。

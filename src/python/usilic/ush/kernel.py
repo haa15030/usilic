@@ -569,9 +569,11 @@ def base_more(env, log, base, out, lap, replace=False):
             if not env.strage or env.strage == env.mnt_debian or system.run(['mountpoint', '-q', env.strage])[0] != 0:
                 log.add('-u: %s: not created (%dKB free < %dKB).' % (path, free_kb, need_kb))
                 continue
-            tmp = '%s/%s.%s' % (env.opt_dir(env.strage), base, c)
-            out('xz -dc %s | %s > %s (replace .gz)' % (gz, cmd, tmp))
-            if system.shell('xz -dc %s | %s > %s' % (gz, cmd, tmp))[0] != 0 or not system.exists(tmp):
+            sopt = env.opt_dir(env.strage)
+            tmp = '%s/%s.%s' % (sopt, base, c)
+            kept = system.exists(tmp) and (system.mtime(tmp) or 0) >= (system.mtime(gz) or 0)  # 前に逃がしたもの
+            out(('%s (replace .gz)' % tmp) if kept else ('xz -dc %s | %s > %s (replace .gz)' % (gz, cmd, tmp)))
+            if not kept and (system.shell('xz -dc %s | %s > %s' % (gz, cmd, tmp))[0] != 0 or not system.exists(tmp)):
                 log.add('-u: %s: failed.' % path)
                 system.run(['rm', '-f', tmp])
                 continue
@@ -580,10 +582,20 @@ def base_more(env, log, base, out, lap, replace=False):
                 log.add('-u: %s: not created (%dKB free + .gz %dKB < %dKB).' % (path, free_kb, gz_kb, new_kb))
                 system.run(['rm', '-f', tmp])
                 continue
-            out('rm -f %s; mv %s /opt' % (gz, tmp))
-            system.run(['rm', '-f', gz])
+            # .gzは消さずにSTRAGEへ(2026-12-03、BIOS(GRUB 2.12以降)の機械では大きな.lz4を読めないことがある。入れ替えて「(xz)」で)。
+            # もう/optに無い土台の、前に逃がした.gzは消す
+            names = system.listdir('/opt')
+            for name in system.listdir(sopt):
+                m = re.match(r'^(RAM-.*-base)\.gz$', name)
+                if m and m.group(1) != base and not any(n.startswith(m.group(1) + '.') for n in names):
+                    out('rm -f %s/%s (old)' % (sopt, name))
+                    system.run(['rm', '-f', '%s/%s' % (sopt, name)])
+            out('mv %s %s; mv %s /opt' % (gz, sopt, tmp))
+            if system.run(['mv', gz, '%s/%s.gz' % (sopt, base)])[0] != 0:
+                system.run(['rm', '-f', '%s/%s.gz' % (sopt, base), gz])
             system.run(['mv', tmp, path])
-            log.add("-u: %s -> %s (no room for both; 'RAM-*-base (xz)' unusable)." % (gz, path))
+            log.add("-u: %s -> %s, %s (no room for both). For 'RAM-*-base (xz)': mv %s %s; mv %s/%s.gz /opt"
+                    % (gz, sopt, path, path, sopt, sopt, base))
             lap(base + '.' + c, out)
             continue
         out('xz -dc %s | %s > %s' % (gz, cmd, path))

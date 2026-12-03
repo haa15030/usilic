@@ -55,11 +55,14 @@ readonly RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*"
 # 起動した。bz2・zst も置くと Debian の 4GB と 8GB で約2GB 使い、4GB-rescue.img を置く場所が無くなった）。
 # ここに無い形（bz2・zst・lz4）は -u が消す。
 # 2026-12-02、直接のユーザー判断: .gz と並べて置く空きが無ければ、最初の形（lz4）を STRAGE で作ってから .gz を消し、その形だけを
-# /opt に置く（Ubuntu の 14G の区画では、5GB・8GB の .gz 約1.4GB に .lz4 約2.2GB を足せなかった）。その時「(xz)」の項目は使えない
+# /opt に置く（Ubuntu の 14G の区画では、5GB・8GB の .gz 約1.4GB に .lz4 約2.2GB を足せなかった）。.gz は STRAGE へ逃がす（入れ替えれば「(xz)」で起動する）
 # 2026-12-03、直接のユーザー報告: BIOS だけの H67M-GE/HT（i7-3770）で .lz4（約1.03GB）が「the size of initrd is bigger than
 # addr_max」で起動しなかった（BIOS の GRUB は initrd を 1GB の下に置く）。「旧マシンで起動できれば正式採用」の条件に届かないので、
 # 既定は ""（xz の .gz だけ。-u が .lz4 を消して .gz に戻す）。UEFI の機械だけで使うなら "lz4"
-readonly RAM_BASE_MORE=""
+# 同日、直接のユーザー判断で "lz4" に戻す。上限は GRUB 2.12 以降の BIOS の時だけ（2.06 は桁あふれで読めていた）で、Debian の .lz4
+# （583MB・713MB）は収まり、BIOS でも起動した。超えるか（Ubuntu の 1.03GB）は -u が表示する（_bios_initrd_check）。並べられなくて
+# 置き換えた時は、.gz を消さずに STRAGE へ逃がす（BIOS の機械では .lz4 と入れ替えて「(xz)」で起動する）
+readonly RAM_BASE_MORE="lz4"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -1527,7 +1530,7 @@ _base_more_or_later() { # -u（update_base）では ?GB-rescue.img を作った�
 _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE_MORE の形でも（無いか .gz より古ければ）。$2 が replace なら
     # 並べる空きを見ずに、最初の形で .gz を置き換える（-u の後でまとめて作る時、全部を並べる空きが無ければ。1つ目を並べて置くと、
     # 2つ目は置き換える空きも無くなる）
-    local _c _cmd _need_kb _free_kb _gz_kb _new_kb _replace=$2
+    local _c _cmd _need_kb _free_kb _gz_kb _new_kb _x _replace=$2
 
     for _c in bz2 zst lz4
     do
@@ -1560,8 +1563,14 @@ _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE
                 echo "-u: /opt/$1.$_c: not created (${_free_kb}KB free < ${_need_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
                 continue
             fi
-            echo "xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c (replace .gz)"
-            if ! xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c || [ ! -s $strage_opt/$1.$_c ]; then
+            if [ -s $strage_opt/$1.$_c ] && [ ! /opt/$1.gz -nt $strage_opt/$1.$_c ]; then # 前に逃がしたもの（.gz と入れ替えた）
+                echo "$strage_opt/$1.$_c (replace .gz)"
+            else
+                echo "xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c (replace .gz)"
+            fi
+            if [ -s $strage_opt/$1.$_c ] && [ ! /opt/$1.gz -nt $strage_opt/$1.$_c ]; then
+                :
+            elif ! xz -dc /opt/$1.gz | $_cmd > $strage_opt/$1.$_c || [ ! -s $strage_opt/$1.$_c ]; then
                 echo "-u: /opt/$1.$_c: failed. : $LINENO" >> /tmp/log.$TMP_LABEL
                 rm -f $strage_opt/$1.$_c
                 continue
@@ -1572,10 +1581,21 @@ _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE
                 rm -f $strage_opt/$1.$_c
                 continue
             fi
-            echo "rm -f /opt/$1.gz; mv $strage_opt/$1.$_c /opt"
-            rm -f /opt/$1.gz
+            # .gz は消さずに STRAGE へ（2026-12-03、直接のユーザー依頼: BIOS（GRUB 2.12 以降）の機械では大きな .lz4 を読めない
+            # ことがある。その時は入れ替えて「(xz)」で）。もう /opt に無い土台の、前に逃がした .gz は消す
+            for _x in $strage_opt/RAM-*-base.gz
+            do
+                if [ -f "$_x" ] && [ "`basename $_x .gz`" != "$1" ] && ! ls /opt/`basename $_x .gz`.* > /dev/null 2>&1; then
+                    echo "rm -f $_x (old)"
+                    rm -f $_x
+                fi
+            done
+            echo "mv /opt/$1.gz $strage_opt; mv $strage_opt/$1.$_c /opt"
+            if ! mv /opt/$1.gz $strage_opt/$1.gz; then
+                rm -f $strage_opt/$1.gz /opt/$1.gz
+            fi
             mv $strage_opt/$1.$_c /opt/$1.$_c
-            echo "-u: /opt/$1.gz -> /opt/$1.$_c (no room for both; 'RAM-*-base (xz)' unusable). : $LINENO" >> /tmp/log.$TMP_LABEL
+            echo "-u: /opt/$1.gz -> $strage_opt, /opt/$1.$_c (no room for both). For 'RAM-*-base (xz)': mv /opt/$1.$_c $strage_opt; mv $strage_opt/$1.gz /opt : $LINENO" >> /tmp/log.$TMP_LABEL
             _lap "$1.$_c"
             continue
         fi
