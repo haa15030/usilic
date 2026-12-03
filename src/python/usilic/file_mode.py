@@ -30,6 +30,7 @@ class FileMode:
         self.view = view
         self.current_file = ''
         self.stream = None       # 読み込み中のファイル(読み終えたらNone)
+        self.stream_process = None  # streamを書いているFILTERの子(^O^M、C++のstreamChildPid_)
         self.raw_count = 0       # 読んだ元の行の数
         self.byte_count = 0
         self.width = 80
@@ -73,8 +74,24 @@ class FileMode:
         self.load_all()
         return True
 
+    def stop_stream_process(self):
+        """読み終えていないFILTERの子を止める(C++のcloseStream())。"""
+        child, self.stream_process = self.stream_process, None
+        if child is None:
+            return
+        if self.stream is child.stdout:
+            self.stream = None
+        if child.poll() is None:
+            child.terminate()
+        try:
+            child.stdout.close()
+        except OSError:
+            pass
+        child.wait()
+
     def set_rendered(self, name, lines, byte_count, width, renderer=None):
         """組んだ行をそのまま(EPUBの本文・バイナリの表示等)。"""
+        self.stop_stream_process()
         self.stream, self.current_file, self.width = None, name, width
         self.raw_texts, self.raw_count, self.byte_count = [], 0, byte_count
         self.label = self.tail = self.listing_badge = None
@@ -85,6 +102,7 @@ class FileMode:
         self.view.set_lines(lines)
 
     def load_stream(self, stream, name, width, initial_lines):
+        self.stop_stream_process()
         self.label = self.tail = self.renderer = self.listing_badge = None
         self.transformed = False
         self.whole_loaded = False
@@ -147,6 +165,9 @@ class FileMode:
                 if self.stream is not getattr(os, 'stdin', None):
                     self.stream.close()
                 self.stream = None
+                if self.stream_process is not None:  # 子は出し終えた
+                    self.stream_process.wait()
+                    self.stream_process = None
                 break
             self.byte_count += len(chunk)
             if not chunk.endswith(b'\n'):

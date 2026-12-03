@@ -914,6 +914,8 @@ class Application:
         self.current_mode = self.return_stack.pop() if self.return_stack else DIRECTORY
         if self.current_mode == LIST and leaving in (FILE, DIRECTORY):
             self.list_mode.prompt_style = False  # 開いた物から戻った一覧は普通の一覧の形(C++と同じ)
+        if leaving == FILE and self.current_mode != FILE:  # ^O^MのFILTERの子は閉じる時に止める(C++の項目1161)
+            self.file_mode.stop_stream_process()
         if leaving == FILE and self.current_mode == DIRECTORY and self.file_mode.current_file != self.keep_directory_for:
             self.move_to_file_directory(self.file_mode.current_file)
         if self.current_mode == ARCHIVE and not self.archives:
@@ -1210,9 +1212,37 @@ class Application:
     def open_file(self, path, tail=None, streaming=False, raw=False):
         """fileをFILEで(FILTERの出力、バイナリはfile(1)の結果)。streamingは^O^M(画面の分だけ読む)。"""
         width = self.wrap_width()
-        program = None if raw else self.configuration.filter_for(path)
+        # ^O^M(streaming)もFILTERを通す(C++のloadFileAsPipe())。^[^M(rawだけ)はそのまま
+        program = None if raw and not streaming else self.configuration.filter_for(path)
+        if raw and not streaming:
+            # ^[^MはBUFFERを超えるファイルを読まずに知らせる((ls)のまま、legacyと同じ、C++の項目1162)
+            try:
+                over = os.path.getsize(path) > self.configuration.buffer_limit_bytes()
+            except OSError:
+                over = False
+            if over:
+                self.show_transient_notice('Not enough buffer')
+                return True
         self.remember_previous_file()
-        if program:
+        try:
+            over = bool(program) and os.path.getsize(path) > self.configuration.buffer_limit_bytes()
+        except OSError:
+            over = False
+        if program and (streaming or over):
+            # FILTER(.xz等)の子の出力をパイプのまま流し、画面に出る分だけ読む(展開後は数GBにもなる。子は閉じる時に
+            # 止める、C++の項目1161)。BUFFERを超えた^Mも同じで「バッファが足りません」
+            try:
+                child = subprocess.Popen(program + [path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            except OSError:
+                self.show_transient_notice('Cannot run: ' + program[0])
+                return False
+            self.file_mode.load_stream(child.stdout, path, width, self.file_view.height)
+            self.file_mode.stream_process = child
+            self.file_mode.label = '(' + program[0] + ')'
+            if not streaming:
+                self.show_transient_notice('Not enough buffer')
+            streaming = True
+        elif program:
             try:
                 result = subprocess.run(program + [path], capture_output=True)
             except OSError:

@@ -64,7 +64,7 @@ _PUNCT = set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~')
 
 def _flanking(text, start, end, char):
     def classify(pos):  # 0=空白相当、1=句読点、2=文字
-        if pos < 0 or pos >= len(text) or text[pos] in ' \t':
+        if pos < 0 or pos >= len(text) or text[pos] in ' \t\n':  # \nは段落の中の行の境目
             return 0
         return 1 if text[pos] in _PUNCT else 2
     before, after = classify(start - 1), classify(end)
@@ -217,13 +217,9 @@ def markdown_to_markup(source, tick=None):
     def flush_paragraph():
         if not paragraph:
             return
-        joined = ''
-        for k, line in enumerate(paragraph):
-            hard = line.endswith('  ')
-            joined += line.rstrip(_WS)
-            if k + 1 < len(paragraph):
-                joined += '\n' if hard else ' '
-        out.append(render_inline(joined))
+        # ページャーの行番号がファイルの行番号と一致するよう、ソースの1行を必ず出力の1行にする(段落の行は改行のまま
+        # つなぐ、再流し込みはしない。C++の項目1211)。**太字**等は行をまたいでも続く
+        out.append(render_inline('\n'.join(line.rstrip(_WS) for line in paragraph)))
         paragraph.clear()
     li = 0
     while li < len(lines):
@@ -239,8 +235,9 @@ def markdown_to_markup(source, tick=None):
                 in_fence, fence_marker = True, marker
             elif marker == fence_marker:
                 in_fence = False
+            out.append('')  # フェンスの行自体(```や言語名)は見せず、行番号がずれないよう空行にする
             li += 1
-            continue  # フェンスの行自体(```や言語名)は出さない
+            continue
         if in_fence:
             out.append(_indent_open(4) + raw + _INDENT_CLOSE)
             li += 1

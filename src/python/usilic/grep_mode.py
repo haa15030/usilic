@@ -4,6 +4,7 @@ C++版と同じく、見ている画面の行を`grep -Fne`/`grep -Ene`の標準
 して使う。行の中の改行とNULは空白にする(joinLinesForGrep()、docs/CHANGES.md項目1002)。一致した位置(色を
 付ける所)は、Pythonのreで求める(EREとPythonのreは、よく使う形では同じ)。
 """
+import os
 import re
 import subprocess
 
@@ -18,9 +19,13 @@ def join_lines_for_grep(lines):
 def grep_line_indices(lines, pattern, syntax):
     """一致した行(0始まり)の並び。grepが使えなければNone、パターンの誤りもNone。"""
     argv = ['grep', '-Fne' if syntax == FIXED else '-Ene', pattern]
+    # 本文はいつもUTF-8なので、LANGがja_JP.eucJP等でもgrepはUTF-8で読む(C++のforceUtf8CTypeForListing、項目1199。
+    # そうでないとHELPの章分けができない)
+    environment = dict(os.environ, LC_CTYPE='en_US.UTF-8')
+    environment.pop('LC_ALL', None)
     try:
         result = subprocess.run(argv, input=join_lines_for_grep(lines).encode('utf-8', 'surrogateescape'),
-                                capture_output=True)
+                                capture_output=True, env=environment)
     except OSError:
         return None
     if result.returncode not in (0, 1):
