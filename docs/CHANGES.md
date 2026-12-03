@@ -33408,6 +33408,17 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1490. **-u: RAM の土台が BIOS の GRUB 2.12 以降で読める大きさかを、カーネルの頭から計算して確かめる（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: BIOS だけの H67M-GE/HT（i7-3770）で、.lz4 の土台（1.03GB）が「the size of initrd is bigger than addr_max」で起動しなかった。Debian 13 と Ubuntu の USB（GRUB 2.12）のどちらでも同じだった。一方、i5-2500K の Debian 12（GRUB 2.06）は、1.87GB の .bz2 で起動していた。ユーザーから依頼があった（直接）: ログに出す。上限が決まっているなら、決め打ちの余裕は要らない。
+    - GRUB のソースで確かめた（grub-core/loader/i386/linux.c、Debian の salsa の master と 2.06-13）。
+        - grub_cmd_initrd は、addr_max = min(カーネルの initrd_addr_max, GRUB_LINUX_INITRD_MAX_ADDRESS = 0x37FFFFFF) − 0x10000 とする。
+        - initrd は、上から 4KB に揃えて詰めて置く。カーネルを置いた所 + page_align(init_size) より下にはみ出すと、「the initrd is too big」になる。
+        - 2.12 は、その前に「addr_max < 大きさ」なら「bigger than addr_max」にする。2.06 にはその確かめが無く、引き算が桁あふれして、4GB より下のどこかに置いていた。そのため 2.06 では 1.87GB でも読めた。
+        - カーネルを置く所は、relocatable なら pref_address（多くは 16MiB）、そうでなければ 1MiB。
+    - 新しい `_bios_initrd_max vmlinuz`: bzImage の頭（0x206 version・0x22c initrd_addr_max・0x234 relocatable_kernel・0x258 pref_address・0x260 init_size）から、上の式でちょうどの上限（バイト）を出す。単位は MiB（896MiB は 939,524,096 バイト）。
+    - 新しい `_bios_initrd_check`: -u の終わり（update-grub の前）で、/opt の RAM-*-base.{gz,bz2,zst,lz4} ごとに、/boot/vmlinuz-（同じカーネル）から計算した上限と大きさを表示する。超えていれば、「BIOS (GRUB 2.12-) can't load it」とログに書く。
+    - Python 版も同じ（update.bios_initrd_max・bios_initrd_check）。tests に test_bios_initrd_max を足した。シェル版も手元で、試しに作ったカーネルの頭で、Python 版と同じ値（872,673,280）になることを確かめた。
+
 1489. **RAM_BASE_MORE の既定を "" に戻す（.lz4 は BIOS の旧マシンで起動しなかった）（2026-12-03、src/U_proto.sh）**
     - 経緯: ユーザーから報告があった（直接）。BIOS だけの H67M-GE/HT（i7-3770）で、.lz4 の土台（約1.03GB）が「error: the size of initrd is bigger than addr_max.」で起動しなかった。BIOS（i386-pc）の GRUB は initrd を 1GB（0x3fffffff）より下に置くので、それより大きい initrd は読めない。「UEFI に対応していない旧マシンで起動できれば .lz4 を正式に採用する」という条件（項目1484 の前のユーザー判断）に届かなかった。
     - RAM_BASE_MORE の既定を "lz4" から "" にした。xz の .gz だけになる。-u は RAM_BASE_MORE に無い .lz4 を消し、.gz が無ければ TEMPLATE から作り直す。UEFI の機械だけで使うなら "lz4" にする（項目1484 の置き換えの仕組みはそのまま残す）。

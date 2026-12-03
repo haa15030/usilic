@@ -444,6 +444,21 @@ class UshTest(unittest.TestCase):
         ush_main.run(['-u'], system=fake(), uname='6.12.57+8gb', out=lines.append, prepare=False)
         self.assertIn('-u: Not on a NONE-KERNEL.', lines)
 
+    def test_bios_initrd_max(self):
+        import struct
+        from usilic.ush.update import bios_initrd_max
+        h = bytearray(0x68)
+        h[2:6] = b'HdrS'
+        struct.pack_into('<H', h, 0x06, 0x020f)
+        struct.pack_into('<I', h, 0x2c, 0x7fffffff)
+        h[0x34] = 1
+        struct.pack_into('<Q', h, 0x58, 0x1000000)
+        struct.pack_into('<I', h, 0x60, 50000000)
+        self.assertEqual(bios_initrd_max(bytes(h)), 0x37FEF000 - 0x1000000 - 50003968)
+        h[0x34] = 0
+        self.assertEqual(bios_initrd_max(bytes(h)), 0x37FEF000 - 0x100000 - 50003968)
+        self.assertIsNone(bios_initrd_max(bytes(0x68)))
+
     def test_options_list(self):
         code, out = run(fake(), '--list')
         self.assertEqual(code, 0)

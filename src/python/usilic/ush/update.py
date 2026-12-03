@@ -378,6 +378,40 @@ def nvidia_base(env, log, out):
     system.run(['chmod', '444', '/opt/BASE.u'])
 
 
+def bios_initrd_max(header):
+    """_bios_initrd_max(): bzImageの頭(0x200から)で、BIOSのGRUB 2.12以降が読めるinitrdの大きさ(バイト)。分からなければNone
+    (2026-12-03。2.12はaddr_max = min(initrd_addr_max, 0x37FFFFFF) - 0x10000を超えると「bigger than addr_max」、
+    上から詰めてカーネル(pref_addressか1MiB)+page_align(init_size)より下へはみ出すと「too big」。2.06は桁あふれで読めていた)"""
+    import struct
+    if len(header) < 0x68 or header[2:6] != b'HdrS':
+        return None
+    version = struct.unpack_from('<H', header, 0x06)[0]
+    if version < 0x020a:
+        return None
+    addr_max = min(struct.unpack_from('<I', header, 0x2c)[0], 0x37FFFFFF)
+    target = struct.unpack_from('<Q', header, 0x58)[0] if header[0x34] else 0x100000
+    init = (struct.unpack_from('<I', header, 0x60)[0] + 4095) // 4096 * 4096
+    return (addr_max - 0x10000) // 4096 * 4096 - target - init
+
+
+def bios_initrd_check(env, log, out):
+    """_bios_initrd_check(): -u: /optのRAMの土台が、BIOSのGRUB 2.12以降で読める大きさか(超えていればログに)。"""
+    system = env.system
+    for c in ('gz', 'bz2', 'zst', 'lz4'):
+        for name in system.listdir('/opt'):
+            m = re.match(r'^RAM-(.*)-base\.%s$' % c, name)
+            if not m:
+                continue
+            text = system.output(['od', '-An', '-tu1', '-j512', '-N104', '/boot/vmlinuz-' + m.group(1)])
+            limit = bios_initrd_max(bytes(int(x) for x in text.split()))
+            if limit is None:
+                continue
+            size = int((system.output(['stat', '-c', '%s', '/opt/' + name]).split() or ['0'])[0])
+            out('/opt/%s: %dB (BIOS GRUB 2.12-: <= %dB)' % (name, size, limit))
+            if size > limit:
+                log.add("-u: /opt/%s: %dB > %dB: BIOS (GRUB 2.12-) can't load it." % (name, size, limit))
+
+
 def make_template(env, log, option, out, lap):
     """RAMDISKの土台のテンプレート(/opt/TEMPLATE-*-base.gz、BASEの状態のルート、カーネルのモジュールは除く)。"""
     system = env.system
@@ -664,6 +698,7 @@ def update_base(env, log, option, ask, out):
     replace = free_kb_of(system, '/opt') < need_kb
     for base in later:
         base_more(env, log, base, out, lap, replace)
+    bios_initrd_check(env, log, out)
     nvidia_none_kernel(env, out)
     system.run(['rm', '-f', '/opt/current.u'])
     system.stream(['update-grub'], out)

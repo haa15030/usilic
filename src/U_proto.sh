@@ -1452,6 +1452,57 @@ _update_base() {
     _ram_entry $_new_module
 }
 
+_bios_initrd_max() { # $1（vmlinuz）で起動する時、BIOS の GRUB 2.12 以降が読める initrd の大きさ（バイト）。分からなければ何も出さない
+    # （2026-12-03、直接のユーザー依頼。H67M-GE/HT で .lz4（1.03GB）が「the size of initrd is bigger than addr_max」で起動しなかった。
+    # Debian 12 の GRUB 2.06 は 1.87GB の .bz2 でも起動する）。grub-core/loader/i386/linux.c（Debian の salsa の master と 2.06-13）:
+    # grub_cmd_initrd は addr_max = min(カーネルの initrd_addr_max, GRUB_LINUX_INITRD_MAX_ADDRESS（0x37FFFFFF、約896MiB）) - 0x10000、
+    # initrd を addr = (addr_max - 4KB に揃えた大きさ) & ~0xFFF に置き、addr < addr_min（カーネルを置いた所 + page_align(init_size)）なら
+    # 「the initrd is too big」。2.12 は先に「addr_max < 大きさ」で「bigger than addr_max」。2.06 はその確かめが無く、引き算が
+    # 桁あふれして 4GB より下のどこかに置いていた。カーネルを置く所は、relocatable なら pref_address（多くは 16MiB）、でなければ 1MiB。
+    # bzImage の頭: 0x202 "HdrS"・0x206 version・0x22c initrd_addr_max・0x234 relocatable_kernel・0x258 pref_address・0x260 init_size
+    local _ver _addr_max _target _init
+
+    if [ ! -f "$1" ] || [ "`dd if=$1 bs=1 skip=514 count=4 2>/dev/null`" != "HdrS" ]; then
+        return
+    fi
+    _ver=`od -An -tu2 -j518 -N2 $1 | tr -d ' '`
+    if [ ! "$_ver" ] || [ "$_ver" -lt 522 ]; then # 0x020a より前は init_size が無い
+        return
+    fi
+    _addr_max=`od -An -tu4 -j556 -N4 $1 | tr -d ' '`
+    if [ "$_addr_max" -gt 939524095 ]; then # 0x37FFFFFF
+        _addr_max=939524095
+    fi
+    _target=1048576
+    if [ "`od -An -tu1 -j564 -N1 $1 | tr -d ' '`" != "0" ]; then
+        _target=`od -An -tu8 -j600 -N8 $1 | tr -d ' '`
+    fi
+    _init=`od -An -tu4 -j608 -N4 $1 | tr -d ' '`
+    _init=$(( (_init + 4095) / 4096 * 4096 ))
+    echo $(( ((_addr_max - 65536) / 4096 * 4096) - _target - _init ))
+}
+
+_bios_initrd_check() { # -u: /opt の RAM の土台が、BIOS の GRUB 2.12 以降で読める大きさか（超えていればログに）
+    local _f _m _max _size
+
+    for _f in /opt/RAM-*-base.gz /opt/RAM-*-base.bz2 /opt/RAM-*-base.zst /opt/RAM-*-base.lz4
+    do
+        if [ ! -f "$_f" ]; then
+            continue
+        fi
+        _m=`basename $_f | sed -e 's/^RAM-//' -e 's/-base\.[a-z0-9]*$//'`
+        _max=`_bios_initrd_max /boot/vmlinuz-$_m`
+        if [ ! "$_max" ]; then
+            continue
+        fi
+        _size=`ls -l $_f | awk '{print $5}'`
+        echo "$_f: ${_size}B (BIOS GRUB 2.12-: <= ${_max}B)"
+        if [ "$_size" -gt "$_max" ]; then
+            echo "-u: $_f: ${_size}B > ${_max}B: BIOS (GRUB 2.12-) can't load it. : $LINENO" >> /tmp/log.$TMP_LABEL
+        fi
+    done
+}
+
 _base_more_or_later() { # -u（update_base）では ?GB-rescue.img を作った後で（U_BASE_MORE_LATER に溜める）
     # 2026-12-02、Ubuntu の 5GB-rescue: 先に作った .lz4（5GB・8GB で約1.85GB）で DEBIAN区画の /opt の空きが足りず、img を作れなかった。
     # img を先にし、.lz4 は残りの空きで（足りなければ作らない）
@@ -4298,6 +4349,7 @@ EOF
         fi
     done
     U_BASE_MORE_LATER=""
+    _bios_initrd_check
     _nvidia_none_kernel
     rm -f /opt/current.u
     update-grub
