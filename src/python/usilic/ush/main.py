@@ -173,26 +173,32 @@ def run(argv, system=None, uname=None, out=None, prepare=True):
         code = 1
     except InChroot:
         return 1
-    if option not in ('-v', '-a', '-f'):  # U.shのmainの最後: マウントしたものを外す(-v・-a・-fは見るために残す)
-        finish(env, log)
+    finish(env, log)  # 終える時にアンマウントしない(2026-12-03、全部外すのは「-f -」)
     log.save(env, out)
     if again:  # シェルの側(「. U」の画面)へ戻る
         return run([], system=system, uname=uname, out=out, prepare=prepare)
     return code
 
 
-def finish(env, log):
+def unmount_all(env, log):
+    """「-f -」: 「. U」が終える時に外さなくなったもの(2026-12-03): ビルド用イメージ・STRAGE・(RAMDISKなら)/boot/efi・DEBIAN区画。"""
     from .fs import is_mounted
     system = env.system
+    dirs = ['/opt/build']
+    if env.strage and env.strage != env.mnt_debian:
+        dirs.append(env.strage)
+    if env.on_ramdisk:
+        dirs += ['/boot/efi', env.mnt_debian]
     try:
-        if env.on_ramdisk:
-            fs(env, log, 'umount', env.mnt_debian, wait=0)
-            fs(env, log, 'umount', '/boot/efi', wait=0)
-        fs(env, log, 'umount', '/opt/build', wait=0)
-        if env.strage:
-            fs(env, log, 'umount', env.strage, wait=0)
+        for d in dirs:
+            if is_mounted(system, d):
+                fs(env, log, 'umount', d, wait=0)
     except MountError:
         pass
+
+
+def finish(env, log):
+    system = env.system
     if system.isdir(env.tmp) and not any(m.startswith(env.tmp + '/') for _, m, _, _ in system.mounts()):
         system.run(['rm', '-rf', env.tmp])
 

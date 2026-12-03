@@ -1488,7 +1488,8 @@ _bios_initrd_max() { # $1（vmlinuz）で起動する時、BIOS の GRUB 2.12 �
 _bios_initrd_check() { # -u: /opt の RAM の土台が、BIOS の GRUB 2.12 以降で読める大きさか（超えていればログに）
     local _f _m _max _size
 
-    for _f in /opt/RAM-*-base.gz /opt/RAM-*-base.bz2 /opt/RAM-*-base.zst /opt/RAM-*-base.lz4
+    # STRAGE へ逃がした .gz（項目1491、入れ替えて BIOS で使う）も（2026-12-03、直接のユーザー依頼）
+    for _f in /opt/RAM-*-base.gz /opt/RAM-*-base.bz2 /opt/RAM-*-base.zst /opt/RAM-*-base.lz4 $strage_opt/RAM-*-base.gz
     do
         if [ ! -f "$_f" ]; then
             continue
@@ -1902,6 +1903,20 @@ _list_zfs() { # _list_strage の ZFS（プールごとに1行）。読み込ん�
     done
 }
 
+_list_parts_tools() { # $1 以降の種類の区画を見る・マウントするのに要るものを、一覧を出す前に入れる（2026-12-03、直接のユーザー依頼:
+    # -f・-a の一覧の途中に apt の出力が混ざって見づらかった）
+    local _type
+
+    for _type in "$@"
+    do
+	if [ "$_type" = "ntfs" ]; then
+	    _is_inst ntfs-3g +
+	elif [ "$_type" = "exfat" ]; then
+	    _is_inst exfat-fuse +
+	fi
+    done
+}
+
 _list_parts() { # $2 以降の種類の区画を 1) から一覧に出し、番号を選んでもらう（$1 が「m」なら複数）。選んだ行（「STRAGE=/mnt/種類 UUID=〜」）を出す
     local _i=1 _n _type _sel _ok _multi=$1 _min=0
 
@@ -1909,11 +1924,6 @@ _list_parts() { # $2 以降の種類の区画を 1) から一覧に出し、番�
     cat /dev/null > /tmp/strage.$TMP_LABEL
     for _type in "$@"
     do
-	if [ "$_type" = "ntfs" ]; then
-	    _is_inst ntfs-3g + > $U_TTY
-	elif [ "$_type" = "exfat" ]; then
-	    _is_inst exfat-fuse + > $U_TTY
-	fi
 	_list_strage $_i $_type > $U_TTY
 	. /tmp/strage.$TMP_LABEL
     done
@@ -1992,6 +2002,7 @@ add_strage() { # -a)
 	return
     fi
     grep -v ^STRAGE= /opt/U.opt > /tmp/opt.$TMP_LABEL
+    _list_parts_tools ntfs exfat ext4 zfs
     echo " 0)TYPE DEVICENAME UUID (free) [mounted]"
     # 一覧に無い番号は入れられない（もう一度聞く。空なら終える）
     _STRAGE_INFO=`_list_parts - ntfs exfat ext4 zfs`
@@ -3285,11 +3296,35 @@ file_system() { # -f) マウントできる区画（-a と同じ一覧＋vfat）
 		fi
 	    fi
 	done
+	# '. U' が終える時に外さなくなったもの（2026-12-03）: DEBIAN区画（RAMDISK の時）・/boot/efi・ビルド用イメージ・STRAGE
+	for _dir in $OPT_BUILD $mnt_strage
+	do
+	    if [ "$_dir" != "$MNT_DEBIAN" ] && _is_mounted $_dir; then
+		echo "umount $_dir"
+		_fs $LINENO umount $_dir
+	    fi
+	done
+	if [ "$ON_RAMDISK" ]; then
+	    for _dir in /boot/efi $MNT_DEBIAN
+	    do
+		if _is_mounted $_dir; then
+		    echo "umount $_dir"
+		    _fs $LINENO umount $_dir
+		fi
+	    done
+	fi
+	for _dir in $mnt_strage $MNT_DEBIAN
+	do
+	    if mountpoint -q $_dir 2>/dev/null && [ "`_cwd_in $_dir`" ]; then
+		echo "$1 -: in $_dir: `_cwd_in $_dir | tr '\n' ' '`-> 'cd', then '. U -f -' : $LINENO" >> /tmp/log.$TMP_LABEL
+	    fi
+	done
 	return
     elif [ "$2" ]; then
 	echo "$1 $2: Invalid option ('. U -f' or '. U -f -'). : $LINENO" >> /tmp/log.$TMP_LABEL
 	return
     fi
+    _list_parts_tools ntfs exfat ext4 vfat
     echo " No)TYPE DEVICENAME UUID (free) [mounted]"
     _list_parts m ntfs exfat ext4 vfat > $_sel
     echo
@@ -4825,14 +4860,8 @@ echo _ETH_DEVICE_LIST=$_ETH_DEVICE_LIST
 	echo "$_option: Invalid option. : $LINENO" >> /tmp/log.$TMP_LABEL
     fi
     _fs $LINENO umount /tmp/shm0.$TMP_LABEL
-    if [ "$_option" != "-v" ] && [ "$_option" != "-a" ] && [ "$_option" != "-f" ]; then
-	if [ "$ON_RAMDISK" ]; then
-	    _fs $LINENO umount $MNT_DEBIAN
-	    _fs $LINENO umount /boot/efi
-	fi
-	_fs $LINENO umount $OPT_BUILD
-	_fs $LINENO umount $mnt_strage
-    fi
+    # 終える時に DEBIAN区画・STRAGE 等をアンマウントしない（2026-12-03、直接のユーザー依頼: -u に STRAGE（TEMPLATE）が要るように
+    # なり、-u の後に STRAGE を見るのに毎回マウントし直すのが面倒）。全部外すのは '. U -f -'
     grep -v '^ : ' /tmp/log.$TMP_LABEL > /tmp/tmp.$TMP_LABEL
     sed '/^$/d' < /tmp/tmp.$TMP_LABEL > /tmp/log.$TMP_LABEL
     _save_log /tmp/log.$TMP_LABEL

@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 from .fs import fs, is_mounted
-from .parts import default_tmp, list_parts
+from .parts import default_tmp, list_parts, list_parts_tools
 
 
 def verbose(env, log, ask, out, page):
@@ -82,10 +82,13 @@ def file_system(env, log, args, ask, out):
                 fs(env, log, 'umount', path)
                 if not is_mounted(system, path):
                     system.rmdir(path)
+        from .main import unmount_all
+        unmount_all(env, log)
         return
     if args:
         log.add("-f %s: Invalid option ('. U -f' or '. U -f -')." % args[0])
         return
+    list_parts_tools(env, ['ntfs', 'exfat', 'ext4', 'vfat'], out)  # 一覧の途中にaptの出力が混ざらないように(2026-12-03)
     out(' No)TYPE DEVICENAME UUID (free) [mounted]')
     chosen = list_parts(env, log, ['ntfs', 'exfat', 'ext4', 'vfat'], ask, out, multi=True, tmp=default_tmp())
     out('')
@@ -167,6 +170,7 @@ def add_strage(env, log, ask, out):
         log.add('-a: STRAGE=/mnt/cifs.')
         return
     others = [l for l in (system.read_text('/opt/U.opt') or '').splitlines() if not l.startswith('STRAGE=')]
+    list_parts_tools(env, ['ntfs', 'exfat', 'ext4', 'zfs'], out)
     out(' 0)TYPE DEVICENAME UUID (free) [mounted]')
     chosen = list_parts(env, log, ['ntfs', 'exfat', 'ext4', 'zfs'], ask, out, tmp=default_tmp())
     out('')

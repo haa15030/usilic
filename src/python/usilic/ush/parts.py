@@ -113,16 +113,22 @@ def install_if_missing(env, package, out):
 NONE = '0'  # -aの「0)」(STRAGEを使わない)
 
 
+def list_parts_tools(env, kinds, out):
+    """_list_parts_tools(): kindsの区画を見る・マウントするのに要るものを、一覧を出す前に入れる(2026-12-03、-f・-aの
+    一覧の途中にaptの出力が混ざって見づらかった)。"""
+    for kind in kinds:
+        if kind == 'ntfs':
+            install_if_missing(env, 'ntfs-3g', out)
+        elif kind == 'exfat':
+            install_if_missing(env, 'exfat-fuse', out)
+
+
 def list_parts(env, log, kinds, ask, out, multi=False, tmp='/tmp/mount.ush'):
     """_list_parts(): kindsの区画を1)から一覧に出し、番号を選んでもらう(multiなら幾つでも、-fの時)。選んだ[Part]
     (空なら選ばない・終える)。1つだけ選ぶ時(-a)は0も選べて、[NONE]。範囲に無い番号はもう一度聞く(答えを前から
     渡された時は聞き直せないので終える)。"""
     parts = []
     for kind in kinds:
-        if kind == 'ntfs':
-            install_if_missing(env, 'ntfs-3g', out)
-        elif kind == 'exfat':
-            install_if_missing(env, 'exfat-fuse', out)
         parts += list_strage(env, log, kind, len(parts) + 1, out, tmp)
     out('  )<EXIT>')
     by_number = dict((p.number, p) for p in parts)

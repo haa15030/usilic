@@ -395,21 +395,24 @@ def bios_initrd_max(header):
 
 
 def bios_initrd_check(env, log, out):
-    """_bios_initrd_check(): -u: /optのRAMの土台が、BIOSのGRUB 2.12以降で読める大きさか(超えていればログに)。"""
+    """_bios_initrd_check(): -u: /optのRAMの土台(とSTRAGEへ逃がした.gz)が、BIOSのGRUB 2.12以降で読める大きさか
+    (超えていればログに)。"""
     system = env.system
-    for c in ('gz', 'bz2', 'zst', 'lz4'):
-        for name in system.listdir('/opt'):
-            m = re.match(r'^RAM-(.*)-base\.%s$' % c, name)
-            if not m:
-                continue
-            text = system.output(['od', '-An', '-tu1', '-j512', '-N104', '/boot/vmlinuz-' + m.group(1)])
-            limit = bios_initrd_max(bytes(int(x) for x in text.split()))
-            if limit is None:
-                continue
-            size = int((system.output(['stat', '-c', '%s', '/opt/' + name]).split() or ['0'])[0])
-            out('/opt/%s: %dB (BIOS GRUB 2.12-: <= %dB)' % (name, size, limit))
-            if size > limit:
-                log.add("-u: /opt/%s: %dB > %dB: BIOS (GRUB 2.12-) can't load it." % (name, size, limit))
+    paths = ['/opt/' + n for c in ('gz', 'bz2', 'zst', 'lz4') for n in system.listdir('/opt')
+             if re.match(r'^RAM-.*-base\.%s$' % c, n)]
+    if env.strage and env.strage != env.mnt_debian:  # STRAGEへ逃がした.gz(項目1491)も(2026-12-03)
+        sopt = env.opt_dir(env.strage)
+        paths += ['%s/%s' % (sopt, n) for n in system.listdir(sopt) if re.match(r'^RAM-.*-base\.gz$', n)]
+    for path in paths:
+        m = re.match(r'^RAM-(.*)-base\.[a-z0-9]+$', path.rsplit('/', 1)[1])
+        text = system.output(['od', '-An', '-tu1', '-j512', '-N104', '/boot/vmlinuz-' + m.group(1)])
+        limit = bios_initrd_max(bytes(int(x) for x in text.split()))
+        if limit is None:
+            continue
+        size = int((system.output(['stat', '-c', '%s', path]).split() or ['0'])[0])
+        out('%s: %dB (BIOS GRUB 2.12-: <= %dB)' % (path, size, limit))
+        if size > limit:
+            log.add("-u: %s: %dB > %dB: BIOS (GRUB 2.12-) can't load it." % (path, size, limit))
 
 
 def make_template(env, log, option, out, lap):
