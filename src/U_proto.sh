@@ -56,7 +56,10 @@ readonly RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*"
 # ここに無い形（bz2・zst・lz4）は -u が消す。
 # 2026-12-02、直接のユーザー判断: .gz と並べて置く空きが無ければ、最初の形（lz4）を STRAGE で作ってから .gz を消し、その形だけを
 # /opt に置く（Ubuntu の 14G の区画では、5GB・8GB の .gz 約1.4GB に .lz4 約2.2GB を足せなかった）。その時「(xz)」の項目は使えない
-readonly RAM_BASE_MORE="lz4"
+# 2026-12-03、直接のユーザー報告: BIOS だけの H67M-GE/HT（i7-3770）で .lz4（約1.03GB）が「the size of initrd is bigger than
+# addr_max」で起動しなかった（BIOS の GRUB は initrd を 1GB の下に置く）。「旧マシンで起動できれば正式採用」の条件に届かないので、
+# 既定は ""（xz の .gz だけ。-u が .lz4 を消して .gz に戻す）。UEFI の機械だけで使うなら "lz4"
+readonly RAM_BASE_MORE=""
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定

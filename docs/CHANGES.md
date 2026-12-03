@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1489. **RAM_BASE_MORE の既定を "" に戻す（.lz4 は BIOS の旧マシンで起動しなかった）（2026-12-03、src/U_proto.sh）**
+    - 経緯: ユーザーから報告があった（直接）。BIOS だけの H67M-GE/HT（i7-3770）で、.lz4 の土台（約1.03GB）が「error: the size of initrd is bigger than addr_max.」で起動しなかった。BIOS（i386-pc）の GRUB は initrd を 1GB（0x3fffffff）より下に置くので、それより大きい initrd は読めない。「UEFI に対応していない旧マシンで起動できれば .lz4 を正式に採用する」という条件（項目1484 の前のユーザー判断）に届かなかった。
+    - RAM_BASE_MORE の既定を "lz4" から "" にした。xz の .gz だけになる。-u は RAM_BASE_MORE に無い .lz4 を消し、.gz が無ければ TEMPLATE から作り直す。UEFI の機械だけで使うなら "lz4" にする（項目1484 の置き換えの仕組みはそのまま残す）。
+    - Python 版は設定を U.sh から読むので、変えるところは無い。
+
 1488. **UBUNTU_TOOLS_KEEP で lsusb・dmidecode を残し、python3 の開発用は「BASE.u -p」の度に外す（2026-12-03、src/U_proto.sh・src/python）**
     - 経緯: 項目1487 の後、ユーザーが Ubuntu で -u を実行した（39分26秒、4GB-rescue.img は 4.33GB）。解析の道具は外れた。ただ、autoremove の候補に新しく加わったものとして、usbutils（lsusb）・dmidecode も一緒に外れていた。また、「not purged: libexpat1-dev（libpython3.14-dev depends on libexpat1-dev）」がまた出た。今回はカーネルをビルドしていないので、項目1487 で足した呼び出し（libelf-dev がある時だけ）を通らず、rescue の後の「BASE.u -p」で残った。
     - 新しい `UBUNTU_TOOLS_KEEP="usbutils dmidecode pciutils"`: `_purge_ubuntu_tools` が、入っていれば apt-mark manual にしてから外す。こうすれば autoremove の候補にならない。libdrm2 等も外れたが、デスクトップ等が要する時は rescue で入り直すので、外れたままでよい。
