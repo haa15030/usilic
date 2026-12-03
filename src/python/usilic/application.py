@@ -118,6 +118,7 @@ class Application:
         self.help_jump_on_start = None  # 親が開き直したHELPの子が起動したら飛ぶ行(USILIC_HELP_JUMP)
         self.children_pending = (False, False)  # -H・-Kで開くHELP・KEYの子(実行ループの最初で)
         self.pending_shell_offer = None  # 起動時のインストールの案内(実行ループの最初で、C++のpendingShellOffer_)
+        self.pending_missing_notice = ''  # 見つからないものの知らせ(C++のpendingMissingNotice_)
         self.shell_offer = None      # 置いたコマンドの続き(C++のshellOffer_)
         self.help_in_parent_pending = False  # 最初の起動: 実行ループの最初でHELPを開く
         self.limited_leader_j = False  # 機能限定SHELLの^Jの後
@@ -552,12 +553,16 @@ class Application:
                 return F('LOG', part.origin_path, False, ''), position
             badge = '(fgrep)' if part.syntax == FIXED else '(egrep)'
             fields = F('PART' if part.origin in ('PART', 'FILE') else part.origin, str(part.byte_count), True, '', badge)
-            # FILEを分けたものはそのfileのパス、MAN・LOCATE・DUはページ等、他はディレクトリ
+            # FILEを分けたものはそのfileのパス、MAN・LOCATE・DUはページ等、他はディレクトリ。作ったHELPは「HELP」(C++の項目1239)
             fields.trailing3 = part.origin_path or part.source_name or directory
+            if help_text.is_generated_help_epub(part.source_name or ''):
+                fields.trailing3 = 'HELP'
             return fields, position
         if mode == PART:  # 部分の中: 分けた元の名前(FILEはfileの名前)、大きさは部分の行(C++のcutContentView_)
             part = self.part
             name = os.path.basename(part.source_name) if part.origin in ('FILE', 'LOG') else part.origin
+            if help_text.is_generated_help_epub(part.source_name or ''):  # 作ったHELPのモード名は「HELP」(C++の項目1262)
+                name = 'HELP'
             size = sum(len(l.text.encode('utf-8')) + 1 + l.hidden_bytes for l in view.lines)
             return F(name or 'PART', str(size), True, '', 'PART: ' + part.pattern), position
         if mode == OCCUR:
@@ -633,8 +638,16 @@ class Application:
             return ('FGREP' if self.occur_syntax == FIXED else 'EGREP') + ': ' + self.grep.pattern
         if mode == SHELL:
             return 'SHELL'
-        if mode in (KEY, TOC, PART_TOC, PART):
-            return 'PART'
+        if mode == HELP:  # 平文のHELPもファイルとしては見せない(C++の項目1239)
+            return 'HELP'
+        # 一覧(CUT)の元のモード名(C++の項目1166、cutOrigin_): KEY・本の章の一覧(HELPならHELP)・LOG・MAN・LOCATE・DU、他はPART
+        if mode == KEY:
+            return 'KEY'
+        if mode == TOC:
+            return 'HELP' if self.epub_name == 'HELP' else 'EPUB'
+        if mode in (PART_TOC, PART):
+            origin = self.part.origin if self.part is not None else ''
+            return origin if origin in ('LOG', 'MAN', 'LOCATE', 'DU') else 'PART'
         if mode == LIST and self.list_mode.label == 'USILIC':
             return 'USILIC'
         return ''
@@ -2136,6 +2149,8 @@ class Application:
         self.key_view.clamp()
         self.key_view.ensure_cursor_visible()
         self.enter_mode(KEY)
+        if self.pager_launch and not lines:  # 組めずに平文のHELPで代わりにした(groffが古い、C++の項目1248)
+            self.show_transient_notice('KEY needs groff 1.20 or later')
         return True
 
     def key_line_label(self):
@@ -2359,6 +2374,10 @@ class Application:
         if self.help_in_parent_pending:  # 最初の起動: 親自身がHELPをページャーとして開く
             self.help_in_parent_pending = False
             self.start_help()
+            self.redraw()
+        if self.pending_missing_notice:
+            names, self.pending_missing_notice = self.pending_missing_notice, ''
+            self.show_transient_notice('Not found: ' + names)
             self.redraw()
         if self.pending_shell_offer is not None:
             command, follow_up, retries, on_offered = self.pending_shell_offer
@@ -4100,8 +4119,8 @@ class Application:
             self.copy_prefix = 'X'
         elif byte in (0, CTRL_SPACE):
             c.toggle(False)
-        elif byte == CTRL_G:
-            self.end_copy()
+        elif byte == CTRL_G:  # マーク中なら確定してから抜ける(C++の項目1239、右クリックも^G)。範囲が空なら入れ直さない
+            self.copy_then_leave()
         elif byte in (0x0E, 0x10):
             c.move_row(1 if byte == 0x0E else -1)
         elif byte in (0x06, 0x02):
@@ -4604,7 +4623,7 @@ class Application:
             if not line.links:
                 return False
             href = line.links[0][2]
-        if re.match(r'[a-z]+:', href):
+        if re.match(r'[a-z][a-z-]*:', href):
             return self.open_url(href)
         target = self.epub.line_for(href)
         if target is None:
@@ -4629,8 +4648,19 @@ class Application:
         self.show_transient_notice(handlers[self.url_mode][0])
         return True
 
+    def launch_directory_child(self, directory):
+        """HELPの<a href="usilic-ls:ディレクトリ">: 子のusilicをそのディレクトリで別の窓に(-N、historyを読み書きしない、
+        C++のlaunchDirectoryChild()、項目1288)。"""
+        path = os.path.expanduser(directory)
+        if not os.path.isdir(path):
+            self.show_transient_notice('No such directory: ' + directory)
+            return False
+        return self.launch_external_usilic(['-N', path], directory=path)
+
     def open_url(self, url):
         """Webのリンク(usilicrcのURL、Application::openUrl())。処理が終わると既定(最初)に戻る。"""
+        if url.startswith('usilic-ls:'):
+            return self.launch_directory_child(url[len('usilic-ls:'):])
         handlers = self.configuration.url_handler_list()
         name, argv = handlers[self.url_mode % len(handlers)]
         self.url_mode = 0

@@ -4,6 +4,7 @@ import os
 _EXACT = {
     'Exit? (y/n) ': '終了しますか？ (y/n) ',
     'Not available in pager': 'ページャーでは使えません',
+    'KEY needs groff 1.20 or later': 'KEY には groff 1.20 以降が必要です',
     'Permission denied': '許可がありません',
     'No string': '見つかりません',
     'Not enough buffer': 'バッファが足りません',
@@ -76,6 +77,7 @@ _EXACT = {
 }
 
 _TEMPLATES = [
+    ('Not found: {}', '見つかりません: {}'),
     ('Cannot read: {}', '読めません: {}'),
     ('Cannot list: {}', '一覧できません: {}'),
     ('HELP not found: {} (make install)', 'HELP が見つかりません: {}（make install）'),

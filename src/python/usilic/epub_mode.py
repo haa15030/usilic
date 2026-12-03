@@ -834,13 +834,13 @@ class EpubBook:
                     if isinstance(piece, RubyReading):
                         runs.append((pos, pos + len(piece), 'ruby_text'))
                     if link:
-                        target = link if re.match(r'[a-z]+:', link) else (
+                        target = link if re.match(r'[a-z][a-z-]*:', link) else (
                             self._resolve(base, link) if not link.startswith('#') else href + link)
                         if line_links and line_links[-1][1] == pos and line_links[-1][2] == target:
                             line_links[-1] = (line_links[-1][0], pos + len(piece), target)  # ルビ等で切れた同じリンク
                         else:
                             line_links.append((pos, pos + len(piece), target))
-                        if not re.match(r'[a-z]+:', target):
+                        if not re.match(r'[a-z][a-z-]*:', target):
                             links.append((number, target))
                     text += piece
                     pos += len(piece)
@@ -850,7 +850,7 @@ class EpubBook:
                     if name != 'underline' or any(s <= start < e for s, e, _ in line_links):
                         continue
                     for s, e, target in line_links:
-                        if s >= end and text[end:s] in ('', '[') and not re.match(r'[a-z]+:', target):
+                        if s >= end and text[end:s] in ('', '[') and not re.match(r'[a-z][a-z-]*:', target):
                             line_links.append((start, end, target))
                             break
                 line_links.sort()

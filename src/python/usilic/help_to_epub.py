@@ -172,6 +172,7 @@ ROFF_PREAMBLE = (
     '.ie r usilic-help .ds usilic-tab \\[uE000]\n.el .ds usilic-tab\n'
     '.ds usilic-note\n'
     '.ds usilic-i\n.ds usilic-ie\n'
+    '.ds usilic-a\n.ds usilic-ae\n'
     '.ta T 8n\n'
     ".char - \\[u002D]\n.char ' \\[u0027]\n.char ^ \\[u005E]\n.char ~ \\[u007E]\n.char ` \\[u0060]\n"
     '.class [CJKprepunct] , : ; > } \\[u3001] \\[u3002] \\[uFF0C] \\[uFF0E] \\[u30FB] \\[uFF1A] '
@@ -300,6 +301,19 @@ def convert_markup_to_ms_roff_source(source):
             out.append('\\*[usilic-note' + (' ' + markup[i + 1:d] if d > i + 1 else '') + ']')
             i = d
             continue
+        # <a href="行き先">…</a>(HELPの中のリンク、"#章の名前"か"usilic-ls:ディレクトリ"、C++の項目1288)は
+        # \*[usilic-a 行き先]…\*[usilic-ae]。groffでは何も出さず(地の字)、usilic -eだけが<a>にする
+        if markup.startswith('<a href="', i):
+            close = markup.find('">', i + 9)
+            target = markup[i + 9:close].replace(' ', '%20') if close >= 0 else ''
+            if target and not any(c in target for c in '\t\n\\]'):
+                out.append('\\*[usilic-a ' + target + ']')
+                i = close + 2
+                continue
+        if markup.startswith('</a>', i):
+            out.append('\\*[usilic-ae]')
+            i += 4
+            continue
         tag = None
         for open_tag, close_tag in (('<b>', '</b>'), ('<u>', '</u>'), ('<i>', '</i>')):
             if markup.startswith(open_tag, i):
@@ -394,6 +408,17 @@ def _tokenize(s):
             pieces.append(('literal', '‡' + arg, False))
             i = close + 1
             continue
+        if s.startswith('\\*[usilic-ae]', i):  # リンクの終わり(usilic-a)
+            flush()
+            pieces.append(('link', '', False))
+            i += 13
+            continue
+        if s.startswith('\\*[usilic-a ', i) and s.find(']', i) >= 0:
+            close = s.find(']', i)
+            flush()
+            pieces.append(('link', s[i + 12:close], False))
+            i = close + 1
+            continue
         if s.startswith('\\*[usilic-i]', i) or s.startswith('\\*[usilic-ie]', i):
             end = s.startswith('\\*[usilic-ie]', i)
             flush()
@@ -430,7 +455,7 @@ def _tokenize(s):
 
 
 def _plain(s):
-    return ''.join(p[1] for p in _tokenize(s) if p[0] != 'font')
+    return ''.join(p[1] for p in _tokenize(s) if p[0] not in ('font', 'link'))
 
 
 def _inline_html_pieces(pieces, col0):
@@ -450,6 +475,9 @@ def _inline_html_pieces(pieces, col0):
             col[0] += utf8.display_width_of_codepoint(ord(ch))
         return _escape_html(''.join(buf))
     for kind, text, bracket in pieces:
+        if kind == 'link':  # 章へは"#章の名前"(後で章のファイル名に)
+            out.append('<a href="' + _escape_html(text) + '">' if text else '</a>')
+            continue
         if kind != 'font':
             out.append(emit_text(text))
             continue
@@ -906,6 +934,23 @@ def convert_ms_roff_to_help_epub(roff, usilicrc_text='', notes_text='', cover=b'
             h = link_refs(b.html, fname)
             body.append('<p class="' + cls + '">' + (NBSP if not _strip_nbsp_and_space(h) else h) + '</p>\n')
         files.append(['Text/' + fname, _xhtml(chapter[0], ''.join(body), lang)])
+    # 本文のリンク<a href="#章の名前">(usilic-a)を、その名前で始まる章のファイルへ(C++の項目1288)
+    for f in files:
+        mark, at = '<a href="#', 0
+        while True:
+            at = f[1].find(mark, at)
+            if at < 0:
+                break
+            start = at + len(mark)
+            end = f[1].find('"', start)
+            if end < 0:
+                break
+            name = f[1][start:end].replace('%20', ' ')
+            for n, ch in enumerate(chapters):
+                if name and ch[0].startswith(name):
+                    f[1] = f[1][:start - 1] + 'ch%02d.xhtml#top' % (n + 1) + f[1][end:]
+                    break
+            at = start
     for k in range(1, len(manual_notes) + 1):
         if manual_key(k) not in note_ids:
             note_id(manual_key(k))

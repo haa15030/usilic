@@ -48,7 +48,7 @@ class KeyBindingsTest(unittest.TestCase):
 
     def test_prefix_label(self):
         self.assertEqual(K.prefix_label([0x18]), 'C-x-')
-        self.assertEqual(K.prefix_label([0x1B]), 'ESC-')
+        self.assertEqual(K.prefix_label([0x1B]), 'C-[-')
         self.assertEqual(K.prefix_label([0x0A, 0x0F]), 'C-j C-o-')
 
 

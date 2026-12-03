@@ -134,6 +134,8 @@ def parse_options(argv):
             options['key_child'] = True
         elif a == '-P':
             options['key_of_pager_parent'] = True
+        elif a == '-N':  # 裏オプション: historyを読み書きしない(HELPのusilic-ls:のリンクの子、C++の項目1288・1289)
+            options['no_history'] = True
         elif a == '-z':
             value = argv[i + 1] if i + 1 < len(argv) else ''
             if not value.isdigit() or not 4 <= int(value) <= 200:
@@ -283,7 +285,8 @@ def main():
             # setOnRingPushed()と同じくコマンドの履歴は除く)。
             usilic_dir = os.path.join(os.path.expanduser('~'), '.usilic')
             # ^Ouで開いた外のusilicは、その場限りの(ls)(履歴は読み書きしない、C++と同じ)
-            ephemeral = os.environ.pop('USILIC_NO_HISTORY', '') == '1' or bool(transient)
+            ephemeral = os.environ.pop('USILIC_NO_HISTORY', '') == '1' or bool(transient) or \
+                options.get('no_history', False)
             # 最初の起動(~/.usilic/historyが無い、C++のfirstPagerStart): HELP(EPUB)をページャーとして開き、qで
             # 終わる。historyは既定値のままその場で作る(次の起動から普段の画面)。
             first_start = not ephemeral and not os.path.exists(os.path.join(usilic_dir, 'history'))
@@ -310,13 +313,14 @@ def main():
                 app.open_file(open_after, raw=True)  # rawなのでFILEの履歴には載せない(すぐ消すファイル)
             if not ephemeral and not open_after:  # 足りないプログラムのインストールの案内(実行ループの最初でSHELLへ。-vの表示の時は出さない)
                 from usilic import install_offer
-                offer = install_offer.plan(usilic_dir, first_start)
-                if offer:
-                    app.pending_shell_offer = (offer[0], offer[1], 3, offer[2])
+                command, follow_up, on_offered, rest = install_offer.plan(usilic_dir, first_start)
+                if command:
+                    app.pending_shell_offer = (command, follow_up, rest, on_offered)
+                elif rest:  # 実行しない起動: 見つからないものを知らせるだけ(C++の項目1213、scheduleStartNotice())
+                    app.pending_missing_notice = rest
             if first_start and not open_after and help_text.help_roff_path(messages_ja.japanese()):
                 app.pager_launch = True
-                app.first_start_pager = True
-                app.shell.display_name = 'USILIC'
+                app.first_start_pager = True  # SHELLのプロンプトは普段と同じ(C++の項目1168)
                 app.help_in_parent_pending = True
 
             def on_exit():

@@ -1,25 +1,40 @@
 """起動時の、足りないプログラムのインストールの案内(C++のmain.cppのofferGroffInstallOnce())。
 
-groff・mg・info・7-Zip・w3m(macOSはHomebrewのformula、他はapt)と、macOSは-gの既定のフォントのIPAゴシック、
-Linuxは日本語のNoto CJKフォントのうち、見つからないものをSHELLで入れる。案内したパッケージは
-~/.usilic/install-offeredに1行ずつ書き、まだ案内していないものがあればそれだけを次の起動でまた案内する。
+groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、他はapt)と、-gの既定のフォント(IPAゴシック、
+LinuxはNoto CJKも)のうち、見つからないものをSHELLで入れる。
+
+案内はインストールを確認なしで実行するので、起動のたびには実行しない(C++の項目1213)。実行するのは最初の起動と、
+その次の起動で1回だけ(最初の起動で入らなかったもの、~/.usilic/install-offeredの「retry:名前」の行)。ほかの起動では、
+見つからないものをモードラインに「見つかりません: …」と出すだけ(実行しない)。
 """
 import os
+import re
 import subprocess
 import sys
 
+RETRY_PREFIX = 'retry:'
+
+# {コマンド名, パッケージ名}
 if sys.platform == 'darwin':
-    TOOLS = [('groff', 'groff'), ('mg', 'mg'), ('info', 'texinfo'), ('7zz', 'sevenzip'), ('w3m', 'w3m')]
+    # どのMacもMacPortsで入れる(C++の項目1266)。portの名前は7-Zipが7zip(コマンド名は7zz)。fc-list(^J^Fの一覧・IPAゴシックを
+    # 探す)はMacPortsのSDL2では入らないので(C++の項目1246)
+    TOOLS = [('groff', 'groff'), ('mg', 'mg'), ('info', 'texinfo'), ('7zz', '7zip'), ('w3m', 'w3m'),
+             ('fc-list', 'fontconfig')]
+elif sys.platform.startswith('freebsd'):
+    # pkgの名前。unzipはベースシステムに入っている。python3(narou2epub・url2pdf)はFreeBSDには最初から無い
+    TOOLS = [('groff', 'groff'), ('mg', 'mg'), ('info', 'texinfo'), ('7zz', '7-zip'), ('w3m', 'w3m'),
+             ('python3', 'python3')]
 else:
+    # mpv(C++の2026-11-25): UbuntuのGNOMEの既定の動画プレイヤーはH.264のcodecが無いと再生できない
     TOOLS = [('groff', 'groff'), ('mg', 'mg'), ('info', 'info'), ('7z', 'p7zip-full'), ('w3m', 'w3m'),
-             ('unzip', 'unzip')]
+             ('unzip', 'unzip'), ('mpv', 'mpv')]
 
 
-def find_executable(name, include_homebrew_defaults=True):
-    """C++のfindExecutableIn(): PATH(と、FinderからでもHomebrewの既定の場所)。"""
+def find_executable(name, include_package_defaults=True):
+    """C++のfindExecutableIn(): PATH(と、FinderからでもMacPorts・Homebrewの既定の場所)。"""
     dirs = [d for d in os.environ.get('PATH', '').split(':') if d]
-    if include_homebrew_defaults:
-        dirs += ['/opt/homebrew/bin', '/usr/local/bin']
+    if include_package_defaults:
+        dirs += ['/opt/local/bin', '/opt/homebrew/bin', '/usr/local/bin']
     for d in dirs:
         candidate = os.path.join(d, name)
         if os.access(candidate, os.X_OK) and not os.path.isdir(candidate):
@@ -43,64 +58,104 @@ def ipa_gothic_font_path():
     return path if path and os.path.isfile(path) else ''
 
 
+def groff_usable():
+    """groffの-Kutf8(preconv)は1.20から。それより古いgroff(Big Sur付属の1.19.2等)はHELP.1を組めないので、無いのと同じに
+    数える(C++の項目1248)。版が読めなければ使えるものとみなす。"""
+    groff = find_executable('groff')
+    if not groff:
+        return False
+    try:
+        out = subprocess.run([groff, '--version'], capture_output=True, text=True).stdout
+    except OSError:
+        return True
+    m = re.search(r'version (\d+)\.(\d+)', out)
+    if not m:
+        return True
+    major, minor = int(m.group(1)), int(m.group(2))
+    return major > 1 or (major == 1 and minor >= 20)
+
+
 def missing_packages():
     missing = []
     for command, package in TOOLS:
-        found = bool(find_executable(command))
+        found = groff_usable() if command == 'groff' else bool(find_executable(command))
         if command in ('7zz', '7z'):
             found = bool(find_executable('7z') or find_executable('7zz'))
         if not found:
             missing.append(package)
     if sys.platform == 'darwin':
         if not ipa_gothic_font_path():
-            missing.append('font-ipafont')
-    elif not any(os.path.exists(p) for p in ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-                                             '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc')):
-        missing.append('fonts-noto-cjk')
+            missing.append('font-ipafont')  # MacPortsにはportが無いので配布元から(install_command())
+    elif not sys.platform.startswith('freebsd'):
+        if not any(os.path.exists(p) for p in ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+                                                 '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc')):
+            missing.append('fonts-noto-cjk')
+        if not ipa_gothic_font_path():  # -gの既定のIPAゴシックはLinuxでも先に使う(C++の2026-11-25)
+            missing.append('fonts-ipafont')
     return missing
 
 
+def install_command_for(packages):
+    """パッケージを入れるコマンド(C++のinstallCommand())。#の注釈は付けない(zshは打ち込んだ行の#を注釈にしない、
+    C++の項目1238)。"""
+    if not packages:
+        return ''
+    if sys.platform == 'darwin':
+        if not find_executable('port'):  # MacPortsが無ければそのページを開く(.pkgはSHELLの外で入れる)
+            return 'open https://www.macports.org/install.php'
+        command = ''
+        rest = [p for p in packages if p != 'font-ipafont']
+        if 'font-ipafont' in packages:  # IPAの配布元のzipを~/Library/Fontsへ(ユーザーごと、sudo不要)
+            command = ('curl -fL -o /tmp/IPAfont00303.zip https://moji.or.jp/wp-content/ipafont/IPAfont/IPAfont00303.zip'
+                       ' && unzip -o -q /tmp/IPAfont00303.zip -d /tmp && mkdir -p ~/Library/Fonts'
+                       ' && cp /tmp/IPAfont00303/*.ttf ~/Library/Fonts/')
+        if rest:
+            # -N: 依存するportの「Continue? [Y/n]」を省く。2>&1 | cat: 端末でなくすと進み具合の行を上書きしない(C++の項目1235)
+            command += ('; ' if command else '') + 'sudo port -N install ' + ' '.join(rest) + ' 2>&1 | cat'
+        return command
+    if sys.platform.startswith('freebsd'):
+        if find_executable('sudo'):
+            return 'sudo pkg install -y ' + ' '.join(packages)
+        return "su -m root -c 'pkg install -y " + ' '.join(packages) + "'"
+    return 'sudo apt install -y ' + ' '.join(packages)
+
+
 def plan(usilic_dir, first_start=False):
-    """案内するなら(最初のコマンド, 続きのコマンドを返す関数, 案内できた時に印を書く関数)、無ければNone。
-    最初の起動(first_start)では、案内済みの印によらず見つからないものを全部(C++の項目1187)。"""
+    """案内するなら(最初のコマンド, 続きのコマンドを返す関数かNone, 案内できた時に印を書く関数, 回数)、実行しないなら
+    ('', None, None, 見つからないものの名前(「, 」でつなぐ、無ければ空))。"""
     marker = os.path.join(usilic_dir, 'install-offered')
+    retry = set()
     try:
         with open(marker, encoding='utf-8') as f:
-            offered = [line.strip() for line in f if line.strip()]
+            retry = {line.strip()[len(RETRY_PREFIX):] for line in f if line.startswith(RETRY_PREFIX)}
     except OSError:
-        offered = []
-    to_offer = [p for p in missing_packages() if first_start or p not in offered]
+        pass
+    missing_now = missing_packages()
+    to_offer = [p for p in missing_now if first_start or p in retry]
     if not to_offer:
-        return None
+        try:  # 印は実行の前にしか役に立たないので消す(入った後で消したものが、後の起動で黙って実行されないように)
+            os.remove(marker)
+        except OSError:
+            pass
+        return '', None, None, ', '.join(missing_now)
 
     def install_command():
-        packages = [p for p in missing_packages() if p in to_offer]
-        if not packages:
-            return ''
-        if sys.platform == 'darwin':
-            brew = find_executable('brew')
-            if not brew:
-                return ('NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL '
-                        'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-                        '  # Homebrew未インストール(Xcode Command Line Toolsも必要なら入る)。終わると次は brew install ' +
-                        ' '.join(packages))
-            program = 'HOMEBREW_NO_ASK=1 ' + ('brew' if brew == find_executable('brew', False) else brew)
-            if 'font-ipafont' in packages and packages != ['font-ipafont']:
-                rest = [p for p in packages if p != 'font-ipafont']
-                return program + ' install font-ipafont; ' + program + ' install ' + ' '.join(rest)
-            return program + ' install ' + ' '.join(packages)
-        return 'sudo apt install -y ' + ' '.join(packages)
+        return install_command_for([p for p in missing_packages() if p in to_offer])
 
     command = install_command()
     if not command:
-        return None
+        return '', None, None, ''
 
     def on_offered():
+        """最初の起動で実行した分は、次の起動にもう一度の印を付ける(入れば見つからないものに出ないので実行されない)。
+        もう一度の分は消す。"""
         try:
             os.makedirs(usilic_dir, exist_ok=True)
             with open(marker, 'w', encoding='utf-8') as f:
-                for package in offered + [p for p in to_offer if p not in offered]:
-                    f.write(package + '\n')
+                if first_start:
+                    for package in to_offer:
+                        f.write(RETRY_PREFIX + package + '\n')
         except OSError:
             pass
-    return command, install_command, on_offered
+    follow_up = None if command.startswith('open https://www.macports.org/') else install_command
+    return command, follow_up, on_offered, 3 if first_start else 1

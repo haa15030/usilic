@@ -20,7 +20,7 @@ DEFAULT_ENTRIES = [
     (15, 'n'), (16, 'p'), (17, 'x'), (18, 'f'), (19, 'q'), (20, 'C-g'), (21, 'C-l'), (22, 'C-z'),
     (23, 'F-2 f'), (24, 'F-1 C-c'), (25, 'C-]'), (26, 'F-1 C-b'), (27, 'F-1 N'), (28, 'C-m'),
     (29, 'F-2 C-m'), (30, 'ESC C-m'), (31, 'F-1 F-1'), (32, 'F-2 o'), (33, 'F-2 l'), (34, 'F-2 C-l'),
-    (35, '.'), (36, 'C-SPC'), (37, 'F-2 y'), (38, 'F-2 n'), (40, 'F-2 c'), (41, 'F-2 m'), (42, 'F-2 r'),
+    (35, '.'), (36, 'C-@'), (37, 'F-2 y'), (38, 'F-2 n'), (40, 'F-2 c'), (41, 'F-2 m'), (42, 'F-2 r'),
     (43, 'F-1 t'), (44, 'F-1 C-t'), (45, 'F-2 u'), (46, 'F-2 a'), (47, 'F-1 e'), (48, 'F-1 C-e'),
     (49, 'F-2 e'), (50, 'C-r'), (51, 'C-s'), (52, 'F-1 C-s'), (53, 'F-1 p'), (55, 'F-1 d'), (56, 'F-1 C-d'),
     (57, 'F-1 l'), (58, 'F-1 C-l'), (59, 'F-1 m'), (60, 'F-1 C-m'), (61, 'F-0 f'), (62, 'F-0 C-f'),
@@ -35,7 +35,7 @@ DEFAULT_ENTRIES = [
     (113, 'ESC }'),
     # 2026-10-23: 以前はコードに書いた値で受けていたキー(C++と同じ番号)
     (114, 'ESC g g'), (115, 'C-u'), (116, 'F-0 z'), (117, 'F-0 r m'), (118, 'F-0 r b'), (119, 'F-0 r l'),
-    (120, 'F-0 r SPC'), (121, 'F-0 r C-SPC'), (122, 'F-0 r j'), (123, 'F-2 C-s'), (124, 'F-2 F-1 C-s'),
+    (120, 'F-0 r SPC'), (121, 'F-0 r C-@'), (122, 'F-0 r j'), (123, 'F-2 C-s'), (124, 'F-2 F-1 C-s'),
     (125, '%'), (126, '*'), (127, 'C-t n'), (128, 'C-t p'), (129, 'C-t C-h'), (130, 'C-t C-k'), (131, 'e'),
     (132, 'C-f'), (133, 'C-b'), (134, 'C-a'), (135, 'C-e'), (136, 'F-0 SPC'), (137, 'ESC w'), (138, 'ESC t'),
     (139, 'C-a'), (140, 'C-e'), (141, 'C-f'), (142, 'C-b'), (143, 'C-d'), (144, 'C-h'), (145, 'C-u'),
@@ -104,8 +104,8 @@ def _same_head(shorter, longer):
 
 
 def prefix_label(sequence):
-    """PREFIXの表示(「C-x-」「ESC-」「C-j C-o-」、C++のpendingPrefixLabel())。"""
-    names = ['ESC' if b == ESC else 'C-' + chr(b + 0x60) if b < 0x20 else chr(b) for b in sequence]
+    """PREFIXの表示(「C-x-」「C-[-」「C-j C-o-」、C++のpendingPrefixLabel())。^[もC-[と(C++の項目1212)。"""
+    names = ['C-[' if b == ESC else 'C-' + chr(b + 0x60) if b < 0x20 else chr(b) for b in sequence]
     return ' '.join(names) + '-'
 
 
@@ -115,8 +115,8 @@ def key_label(sequence):
     for b in sequence:
         if b == DIGIT:
             out.append('N')
-        elif b == CTRL_SPACE:
-            out.append('^␣')
+        elif b == CTRL_SPACE:  # ^@と^␣は同じキー(0x80)、表記は^@(C++の項目1239、^SpaceはIMEの切り換えに使われる)
+            out.append('^@')
         elif b == 0x20:
             out.append('␣')
         elif b < 0x20:
