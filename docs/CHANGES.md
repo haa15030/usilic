@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1487. **UBUNTU_TOOLS_PURGE から sbsigntool を外し、apt に断られたら一つずつ。カーネルのビルドの後も python3 の開発用を外す（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: 項目1485・1486 の後に、ユーザーが Ubuntu で -u を実行した（56分52秒）。`UBUNTU_TOOLS_PURGE: removed:` の後ろが空だった。shim-signed（Secure Boot）が sbsigntool を要するので、apt が「Unable to satisfy dependencies」で purge 全体を断り、解析の道具が一つも外れていなかった。また、「-o BASE.u -p: not purged: libexpat1-dev（libpython3.14-dev depends on libexpat1-dev）」がログに出た。
+    - UBUNTU_TOOLS_PURGE から sbsigntool を外した。
+    - `_purge_ubuntu_tools`: 他のものが要するために一つでも外せないと apt は全体を断るので、まとめての purge が失敗したら一つずつ purge する。
+    - 新しい `_purge_python_dev`: TEMPLATE の前に python3 の開発用を外していた部分（項目1483）を関数にした。カーネルのビルドに使ったものを外す「BASE.u -p」の前でも呼ぶ（libpython3.14-dev が残り、それが要る libexpat1-dev が外れなかった）。
+    - Python 版も同じ（update.purge_python_dev・purge_ubuntu_tools）。
+
 1486. **-u: STRAGE がまだなら、その場で -a をしてマウントし、空きを確かめてから（2026-12-03、src/U_proto.sh・src/python）**
     - 経緯: 項目1484 で、-u に要る TEMPLATE を STRAGE に置くようにした。ユーザーから依頼があった（直接）: -u を指定した時に STRAGE の設定がまだなら、その場で -a を済ませ、容量が足りるかを確かめた後で STRAGE をマウントしておくほうがいい。前に、マウントしていない /mnt/zfs へ書いて / が埋まったこともあった。
     - 新しい `_update_strage`: update_base の始め（NONE-KERNEL かを確かめた後）で呼ぶ。

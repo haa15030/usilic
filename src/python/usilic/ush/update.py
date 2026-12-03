@@ -211,7 +211,10 @@ def purge_ubuntu_tools(env, out):
         return
     before, auto0 = installed(), autoremove()
     out('apt-get purge -y ' + ' '.join(packages))
-    system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + packages, out)
+    if system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + packages, out) != 0:
+        for p in packages:  # 一つでも外せない(他が要する。例: shim-signedのsbsigntool)とaptは全体を断るので、一つずつ
+            out('apt-get purge -y ' + p)
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y', p], out)
     auto = sorted(autoremove() - auto0)
     if auto:
         out('apt-get purge -y %s (only for UBUNTU_TOOLS_PURGE)' % ' '.join(auto))
@@ -371,16 +374,22 @@ def nvidia_base(env, log, out):
     system.run(['chmod', '444', '/opt/BASE.u'])
 
 
-def make_template(env, log, option, out, lap):
-    """RAMDISKの土台のテンプレート(/opt/TEMPLATE-*-base.gz、BASEの状態のルート、カーネルのモジュールは除く)。"""
+def purge_python_dev(env, out):
+    """_purge_python_dev(): python3の開発用(*-dev)を外す(2026-12-02、記録はpython3を外さないように^python3を載せないので、
+    rescue・カーネルのビルド等が入れたpython3-dev等がBASE.uへ戻しても外れず、gcc・libc6-dev・libexpat1-dev等も残った)。
+    外した後のpurge_toで、それが要っていたものも外れる"""
     system = env.system
-    # python3の開発用(*-dev)を外す(2026-12-02、記録はpython3を外さないように^python3を載せないので、rescue等が入れた
-    # python3-dev等がBASE.uへ戻しても外れず、gcc・libc6-dev等も残った)。外した後のpurge_toで、それが要っていたものも外れる
     dev = [l.split()[1] for l in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n']).splitlines()
            if len(l.split()) == 2 and l.split()[0] == 'ii' and re.match(r'^(lib)?python3(\.[0-9]+)?-dev$', l.split()[1])]
     if dev:
         out('apt-get purge -y ' + ' '.join(dev))
         system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + dev, out)
+
+
+def make_template(env, log, option, out, lap):
+    """RAMDISKの土台のテンプレート(/opt/TEMPLATE-*-base.gz、BASEの状態のルート、カーネルのモジュールは除く)。"""
+    system = env.system
+    purge_python_dev(env, out)
     purge_ubuntu_tools(env, out)  # 前に作ったBASE.uにあっても(2026-12-03)
     purge_to(env, log, 'BASE.u', out)
     out(system.output(['free']).rstrip('\n'))
@@ -608,6 +617,7 @@ def update_base(env, log, option, ask, out):
     if not system.exists('/opt/%s.img' % rescue):
         out(system.output(['sh', '-c', 'ls -l /opt/RAM-* /opt/linux-image-*']).rstrip('\n'))
         if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', 'libelf-dev']):
+            purge_python_dev(env, out)  # libpython3.14-devが残り、それが要るlibexpat1-devが外れなかった(2026-12-03)
             purge_to(env, log, 'BASE.u', out)  # カーネルのビルドに使ったもの(build-dep等)が残っていれば外す
             system.stream(['apt-get', 'autoremove', '--purge', '-y'], out)
         system.stream(['apt-get', 'update', '-y'], out)

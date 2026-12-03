@@ -511,9 +511,10 @@ if [ "$ON_UBUNTU" ]; then
     # 性能・障害の解析の道具（ubuntu-kernel-accessories が入れる。bpftrace・bpfcc-tools は libclang（約93M）も引き込む）と、
     # ubuntu-drivers 等（2026-12-03、直接のユーザー判断: Ubuntu の rescue を 4GB に）。BASE を作る時と TEMPLATE を作る前に、
     # これと、これだけが要っていたもの（autoremove の候補に新しく加わったもの）を外し、BASE.u の記録からも消す（_purge_ubuntu_tools）。
-    # 「*」も使える。入っていないものは飛ばす
+    # 「*」も使える。入っていないものは飛ばす。sbsigntool は shim-signed（Secure Boot）が要するので外せない（入れていた時は
+    # apt が purge 全体を断り、何も外れなかった。2026-12-03）
     readonly UBUNTU_TOOLS_PURGE="ubuntu-kernel-accessories bpfcc-tools bpftrace bpftool libbpfcc crash kdump-tools kexec-tools
-        ubuntu-drivers-common apport-symptoms sbsigntool"
+        ubuntu-drivers-common apport-symptoms"
     readonly UBUNTU_PURGE_LIST="cloud-init cloud-init-base cloud-guest-utils lxd-installer snapd squashfs-tools
         unattended-upgrades needrestart ubuntu-release-upgrader-core apport apport-core-dump-handler packagekit
         software-properties-common upki multipath-tools open-iscsi bcache-tools thermald
@@ -3510,6 +3511,19 @@ _purge_ubuntu() { # Ubuntu: BASE.u を記録する前に、RAMDISK では要ら�
     fi
 }
 
+_purge_python_dev() { # python3 の開発用（*-dev）を外す（2026-12-02、直接のユーザー判断）。記録（BASE.u 等）は python3 を外さない
+    # ように ^python3・^libpython3 を載せないので（項目1345）、rescue・カーネルのビルド等が入れた python3-dev 等は「BASE.u -p」で
+    # 外れず、それが要るもの（gcc・libc6-dev・libexpat1-dev 等）も残る。usilic の Python 版は python3 の本体だけで動く。
+    # 外した後の「BASE.u -p」で、それが要っていたものも外れる
+    local _x
+
+    _x=`dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" && $2 ~ /^(lib)?python3(\.[0-9]+)?-dev$/ {print $2}' | tr '\n' ' '`
+    if [ "$_x" ]; then
+        echo "apt-get purge -y $_x"
+        env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
+    fi
+}
+
 _purge_ubuntu_tools() { # Ubuntu: UBUNTU_TOOLS_PURGE と、それだけが要っていたものを外し、/opt/BASE.u があればその記録からも消す
     # （記録に残ると「BASE.u -p」で外れず、-i で戻る）。_purge_ubuntu と違い、autoremove の候補に新しく加わったもの（libclang 等）も外す
     local _pkgs _auto _x
@@ -3526,7 +3540,14 @@ _purge_ubuntu_tools() { # Ubuntu: UBUNTU_TOOLS_PURGE と、それだけが要っ
     dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" {print $2}' | sort > /tmp/tools0.$TMP_LABEL
     apt-get -s autoremove 2>/dev/null | awk '$1 == "Remv" {print $2}' | sort > /tmp/tools1.$TMP_LABEL
     echo "apt-get purge -y $_pkgs"
-    env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_pkgs < /dev/null
+    if ! env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_pkgs < /dev/null; then
+        # 一つでも外せない（他が要する）と apt は全体を断るので、一つずつ
+        for _x in $_pkgs
+        do
+            echo "apt-get purge -y $_x"
+            env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
+        done
+    fi
     _auto=`apt-get -s autoremove 2>/dev/null | awk '$1 == "Remv" {print $2}' | sort | comm -13 /tmp/tools1.$TMP_LABEL - | tr '\n' ' '`
     if [ "$_auto" ]; then
         echo "apt-get purge -y $_auto (only for UBUNTU_TOOLS_PURGE)"
@@ -4000,15 +4021,7 @@ EOF
         fi
     fi
     if [ ! -f $template_opt/$TEMPLATE_BASE.gz ]; then # RAMDISKの土台（BASEの状態のルート、カーネルのモジュールは除く）
-        # python3 の開発用（*-dev）を外す（2026-12-02、直接のユーザー判断）。記録（BASE.u 等）は python3 を外さないように ^python3・
-        # ^libpython3 を載せないので（項目1345）、rescue 等が入れた python3-dev 等は「BASE.u -p」で外れず、それが要る gcc・libc6-dev
-        # 等も残った（Ubuntu の TEMPLATE が 2.2G）。usilic の Python 版は python3 の本体だけで動く。外した後の「BASE.u -p」で、
-        # それが要っていたものも外れる
-        _x=`dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 == "ii" && $2 ~ /^(lib)?python3(\.[0-9]+)?-dev$/ {print $2}' | tr '\n' ' '`
-        if [ "$_x" ]; then
-            echo "apt-get purge -y $_x"
-            env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_x < /dev/null
-        fi
+        _purge_python_dev # Ubuntu の TEMPLATE が 2.2G あった（gcc・libc6-dev 等が残って）
         _purge_ubuntu_tools # 前に作った BASE.u にあっても（2026-12-03）
         _output_u BASE.u -p $LINENO
         free
@@ -4188,6 +4201,7 @@ EOF
     # DEBIAN区画（SSDのroot）はこの環境のまま残す
     if [ ! -f /opt/${RESCUE_GB}GB-rescue.img ]; then
         if [ "`_is_inst libelf-dev`" ]; then # カーネルのビルドに使ったもの（build-dep等）が残っていれば、BASEへ戻して外す
+            _purge_python_dev # libpython3.14-dev が残り、それが要る libexpat1-dev が外れなかった（2026-12-03）
             _output_u BASE.u -p $LINENO
             apt-get autoremove --purge -y
         fi
