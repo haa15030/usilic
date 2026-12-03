@@ -208,6 +208,7 @@ class VerticalBook:
         self.body_total = 0  # 横書きの範囲(奥付等)も含めた本全体の元の行の数(position_text())
         self.per_screen = columns_per_screen(columns)
         self.chapter_breaks = chapter_breaks
+        self.horizontal = list(horizontal)  # 横書きの範囲(付録・奥付等)の元の行[(最初, 最後)]
         self.texts = {s.raw: s.text for s in sources}
         self.order = [s.raw for s in sources]
         self.link_targets = {s.raw: [h for _, _, h in sorted(s.links)] for s in sources if s.links}
@@ -292,9 +293,27 @@ class VerticalBook:
         self.set_view(first, cursor)
 
     def shown_range(self, first):
-        """右端の列firstの章の列の範囲[from, until)(章ごとの時、画面には右端の列の章だけを描く)。"""
+        """右端の列firstの時に描く列の範囲[from, until)(C++のepubVerticalShownRange())。章ごとの時は右端の列の章だけ。
+        連続スクロールでは、右端の列より先に横書きの範囲(付録等)があれば、範囲の後ろの列は描かない(付録の手前でまえがきが
+        左から現れない。付録へは右端の列が範囲を越えた所で入る、C++の項目1090)。"""
         if not self.chapter_breaks:
-            return 0, len(self.cols)
+            total = len(self.cols)
+            if total == 0:
+                return 0, total
+            f = max(0, min(first, total - 1))
+            raw = 0
+            for c in range(f, -1, -1):
+                if not self.cols[c].padding:
+                    raw = self.cols[c].raw
+                    break
+            for start, end in self.horizontal:
+                if start <= raw:
+                    continue
+                for c in range(f, total):
+                    if not self.cols[c].padding and self.cols[c].raw > end:
+                        return 0, c
+                break
+            return 0, total
         start, until = 0, len(self.cols)
         for boundary in self.boundaries:
             if boundary <= first:
@@ -370,7 +389,7 @@ class VerticalBook:
                 first = max(0, min(self.first + (1 if delta > 0 else -1), max(0, n - self.per_screen)))
                 if first == self.first:
                     break
-                last_shown = min(first + self.per_screen, n) - 1
+                last_shown = min(first + self.per_screen, n, self.shown_range(first)[1]) - 1  # 描かない列には置かない
                 cursor = last_shown if delta > 0 else first
                 while delta > 0 and cursor > first and self.cols[cursor].padding:
                     cursor -= 1

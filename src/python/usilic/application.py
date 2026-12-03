@@ -341,6 +341,14 @@ class Application:
         if lines and lines[0].raw_line_number is not None and view.raw_line_numbers and not (
                 view is self.file_view and self.archive_member_shown()):
             index = max(0, min(view.cursor_index, len(lines) - 1))
+            section = self.epub_section if view is self.file_view and self.epub is not None else None
+            if section is not None and self.epub.right_to_left:
+                # 縦書きの本の横書きの範囲(付録・奥付等): 範囲の外の行(画面には描かない縦書きの部分)は範囲の端の行に
+                # (C++のContentView::clampToShownRange())
+                shown = [i for i, l in enumerate(lines)
+                         if l.raw_line_number is not None and section[0] <= l.raw_line_number <= section[1]]
+                if shown:
+                    index = max(shown[0], min(index, shown[-1]))
             current = lines[index].raw_line_number if lines[index].raw_line_number is not None else current
             whole = self.epub_lines if view is self.file_view and self.epub is not None and self.epub_chapter_mode \
                 and self.epub_lines else lines
@@ -5155,13 +5163,14 @@ class Application:
             return True
         if number in (1, 2):  # j/k: 本の途中・端の横書きの範囲へも入る(C++のscrollEpubVertical())
             delta = 1 if number == 1 else -1
-            edge = v.per_screen - 1 if not v.chapter_breaks and delta > 0 else 0
-            from_column = v.first + edge
+            # 範囲を越えたかは右端の列で見る(連続スクロールでも、範囲の後ろの列は描かないので。目次の最後の列が右端から
+            # 消えた所で付録が下から現れる、付録から前へ戻る時のちょうど逆、C++の項目1090)
+            from_column = v.first
             if not v.step_first(delta):
                 if not self.enter_epub_section_at_edge(delta):
                     return False
                 return True
-            if not self.enter_epub_section_between(from_column, v.first + edge, delta):
+            if not self.enter_epub_section_between(from_column, v.first, delta):
                 self.vertical_to_file()
             return True
         if number == 11 and self.enter_epub_section_at_book_end():  # ^[<: 本の末尾の奥付等の最下行へ
@@ -5202,7 +5211,14 @@ class Application:
         view.top_index = max(start, index - max(1, view.height) + 1)
         self.epub_from_below = from_below and raw == section[0]
         if self.epub_from_below:
-            view.top_index = max(0, start - max(1, view.height) + 1)
+            # 範囲の最初の行を画面のすぐ下に置き、カーソルはその1行上(範囲の前の行)に。送るにつれて下から現れる
+            # (C++のplaceEpubHorizontalFromBelow())。上に行が足りなければ最初の行を一番下に
+            height = max(1, view.height)
+            if start - height >= 0:
+                view.top_index, view.cursor_index = start - height, start - 1
+            else:
+                view.cursor_index = start
+                view.top_index = max(0, start - height + 1)
         if from_above and raw == section[1]:
             view.top_index = index
         self.epub_section_line = self.global_epub_line()
@@ -5315,10 +5331,16 @@ class Application:
         if top >= first_index:
             self.epub_from_below = False
         last_index = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].raw_line_number <= section[1]), -1)
+        # 下から入った直後は範囲の最初の行が画面のすぐ下にあるので、もう1行下へ出るまでは範囲の中とみなす(カーソルも
+        # その1行上にある、C++のbelowSlack)。章ごとの時は、範囲の頭が画面の上端より下へ出たら戻す(C++の2026-10-27)
+        below_slack = self.epub_from_below
+        chapter_before = self.epub_chapter_mode and not below_slack and top < first_index
         if by_visibility:
-            before, after = first_index >= top + height, last_index < top
+            before = chapter_before or first_index >= top + height + (1 if below_slack else 0)
+            after = last_index < top
         else:
-            before = raw < section[0] or (not self.epub_from_below and top_raw < section[0])
+            before = (raw < section[0] and not (below_slack and view.cursor_index == first_index - 1)) or \
+                (not self.epub_from_below and top_raw < section[0])
             after = raw > section[1]
         if not before and not after:
             return
@@ -5326,6 +5348,24 @@ class Application:
             raw = section[0] - 1
         elif scrolling or (by_visibility and raw <= section[1] + height):
             raw = section[1] + 1
+        self.leave_epub_section_to(raw, before, section)
+
+    def leave_epub_section_at_edge(self, direction):
+        """慣性が横書きの範囲で端に着いて送れなくなった時、その向きに縦書きの本文の列があれば縦書きへ戻る(同じ向きの
+        列の慣性として続ける、C++のleaveEpubHorizontalAtEdge()、項目1085)。本の最後の奥付等、その先に本文が無ければ
+        False(今まで通り止まる)。"""
+        section = self.epub_section
+        if section is None or not self.in_epub_body() or self.epub_note_active():
+            return False
+        self.sync_vertical()
+        before = direction < 0
+        if not any(not c.padding and (c.raw < section[0] if before else c.raw > section[1]) for c in self.vertical.cols):
+            return False
+        self.leave_epub_section_to(section[0] - 1 if before else section[1] + 1, before, section)
+        return self.vertical_scroll_active()
+
+    def leave_epub_section_to(self, raw, before, section):
+        """横書きの範囲から縦書きへ戻る(前へ出たらrawは範囲の直前の行、先へ出たら直後の行)。"""
         self.epub_section = None
         other = self.epub_horizontal_range(raw)
         if other is not None:
@@ -5336,12 +5376,10 @@ class Application:
         self.sync_vertical()
         v = self.vertical
         if before:
+            # 前の章の最後の列を右端に置き、そこから1列ずつ現れる。連続スクロールで範囲の後ろに列がある時も右端に
+            # (範囲の後ろの列は描かない、VerticalBook.shown_range()、C++の項目1089・1090。以前は左端に置いていた)
             col = max((c for c, column in enumerate(v.cols) if not column.padding and column.raw <= raw), default=0)
-            after_columns = any(not column.padding and column.raw > section[1] for column in v.cols)
-            if v.chapter_breaks or not after_columns:
-                v.set_view(col, col)
-            else:
-                v.set_view(col - v.per_screen + 1, col)
+            v.set_view(col, col)
         elif raw == section[1] + 1 and not v.chapter_breaks:
             col = next((c for c, column in enumerate(v.cols) if not column.padding and column.raw >= raw), None)
             if col is not None:
@@ -5855,6 +5893,11 @@ class Application:
                 self.file_mode.ensure_loaded_through(before + 2 * view.height)
             view.top_index = max(0, min(before + c['direction'], view.max_top()))
             if view.top_index == before:
+                if self.leave_epub_section_at_edge(c['direction']):  # 付録の端: 縦書きの列の慣性として続ける
+                    c['columns'] = True
+                    c['due'] = time.monotonic() + self.speeds.seconds_per_row(c['level'])
+                    self.redraw()
+                    return
                 self.coast = None
                 self.redraw()
                 return
