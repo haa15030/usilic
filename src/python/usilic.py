@@ -32,7 +32,8 @@ USAGE = """usage: usilic [options] [<file] [file] [directory]
   -w wait       macro WAIT (x 10 msec)
   -b MB         BUFFER size (1-100)
   -l lines      history LINE count
-  -S -D -F -W -B -L   same as lowercase, and also write it to ~/.usilic/usilicrc
+  -a            LOCATE: ^Jl also scans network volumes
+  -S -D -F -W -B -L -A   same as lowercase, and also write it to ~/.usilic/usilicrc
   -e HELP.1     write HELP.1 as an EPUB to stdout and exit
 """
 
@@ -167,6 +168,8 @@ def parse_options(argv):
                 return options, positional, 1
             options['rc'].append((a[1], [argv[i + 1]]))
             i += 1
+        elif a in ('-a', '-A'):  # LOCATE節(値は取らない、C++の項目1243)
+            options['rc'].append((a[1], []))
         elif a in ('-m', '-n', '-e'):
             if i + 1 >= len(argv):
                 print('usilic: %s requires a %s path.' % (a, 'HELP.1' if a == '-e' else 'markup file'), file=sys.stderr)
@@ -211,6 +214,9 @@ def apply_rc_options(configuration, rc_options):
         elif lower == 'l':
             configuration.retention_count = int(values[0])
             section, saved = 'LINE', [values[0]]
+        elif lower == 'a':
+            configuration.locate_network = True
+            section, saved = 'LOCATE', ['on']
         else:
             continue
         if letter != lower and not usilicrc_file.set_section(home, section, saved):

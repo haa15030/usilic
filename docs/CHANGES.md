@@ -33408,6 +33408,23 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1497. **Python版: C++版の-cの移植の追い付き(E群: その他)(2026-12-03、src/python)**
+    - 経緯: 項目1493〜1496の続き。ユーザーの依頼(直接)は、C++版の-cの機能を全部Python版へ移すこと。
+    - E群で移したもの(C++の項目番号):
+        - 1224: ^J^Eの一覧は、離れた時(選んだ時・^G)の行の文字列を覚え、次に開いた時はその行へ戻る。起動し直した後は、履歴でいちばん新しいEPUBの行へ。
+        - 1251と、その前の2026-10-17の分: ^J^Eの一覧に打った作品番号・URLは、^Jeと同じくnarou2epub・^Owで扱う。それ以外で開けなければ「EPUB がありません」。以前のPython版は、打った字をパスとしてしか開かなかった。
+            - 作品の形に合わないURL(例: https://noc.syosetu.com/n735my)は、ブラウザで開かずに同じプロンプトへ戻し、「作品がありません: URL」と出す。^Jeでは知らせるだけ。
+            - ^J^Eからnarou2epubを動かしたSHELLの^Gは、^J^Eの一覧を開き直して、その文字列を打ちかけたプロンプトにする。
+        - 1242・1243: macOS・FreeBSDのホーム用のLOCATEのデータベースに、外付けのボリュームも入れる(macOSは/Volumes、FreeBSDは/media・/mnt)。ネットワークのボリュームは、usilicrcのLOCATE節がon(-aでその回だけ、-Aで書き込む)の時だけ調べる。FreeBSDの^Jlは/usr/libexec/locate.updatedb。usilicrcを新しい版で置き換える時も、LOCATE節の値は引き継ぐ。
+        - 1403・1416: ^T^T(K-156)。今の(ls)のディレクトリで、端末の新しいウィンドウを開く(Linuxの画面のある時だけ)。x-terminal-emulatorの実体がxtermなら飛ばす。
+        - 1300(…|usilicの空回り): Python版は標準入力のパイプを待ちの対象にしない(キーは/dev/ttyを0番へ付け替えて読む)ので、当たらない。
+        - 1213・1238・1239は項目1493で、1289は前からあった。
+    - ついでに見つけた食い違い: Python版は、ファイルの複写・移動・削除の節を「COPY」「MOVE」「DELETE」で読んでいた。C++版は2026-10-27に「CP」「MV」「RM」へ戻している。そのため既定のusilicrcのCP節で止まり(「unknown section CP」)、CP等の設定が効いていなかった。節の一覧をC++のdirectiveKeywords()と同じにした(SHELL・SCROLL・LSも)。
+    - 確かめたこと:
+        - 一時的なHOMEで疑似端末を使って試した。^J^Eで4行目にして^G、開き直すと4行目。打った「https://noc.syosetu.com/n735my」の^Mで、同じプロンプトに「作品がありません: …」が出る。
+        - ホーム用のデータベースを作るコマンドの文字列を、onとoffで確かめた。^T^TはmacOSでは知らせだけなので、Linuxでは未確認。
+        - test_configurationの節の名前をCPに直した。比べるテスト以外のunittestは全部通る。
+
 1496. **Python版: C++版の-cの移植の追い付き(D群: SHELL)(2026-12-03、src/python)**
     - 経緯: 項目1493〜1495の続き。ユーザーの依頼(直接)は、C++版の-cの機能を全部Python版へ移すこと。
     - 洗い出しで漏れていたもの: SHELLで打った`usilic パス`・`… | usilic`・manの$PAGERを、そのSHELLを動かしている親のusilicへ渡す仕組み(C++のtryHandoffToParentShell()・pollShellHandoff()、2026-09)が、Python版にはまだ無かった。項目1263はその上の話なので、受け渡しそのものをここで移した(新しいusilic/handoff.py)。

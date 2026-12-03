@@ -158,6 +158,9 @@ class Application:
         self.history = None  # ディレクトリで起動した時だけ(usilic.py)
         # FGREP/EGREP(grepInPlaceActive_、PromptKind::Fgrep/Egrep)
         self.grep = GrepMode()
+        self.epub_list_last_item = ''  # ^J^Eの一覧を離れた時の行(C++のepubListLastItem_、項目1224)
+        self.epub_list_retry_text = None  # ^J^Eの一覧に打って実行している文字列(C++のepubListRetryText_、項目1251)
+        self.shell_epub_list_retry_text = None  # それでnarou2epubを動かしたSHELLの^Gは^J^Eのプロンプトへ
         self.occur_search_saved = None  # occurの一覧の中の^S・^J^Sの間、退避した一覧の一致(C++のgrepListSearchSaved_)
         self.grep_active = False
         self.grep_prompt = None   # (syntax, LineEditor)を打っている間
@@ -407,7 +410,8 @@ class Application:
         if self.prompt is not None:
             p = self.prompt
             position = mode_line.format(view.cursor_index + 1, len(view.lines)) if p.show_position else ''
-            position = self.notice if p.kind in (pr.OCCUR_FIXED, pr.OCCUR_REGEX) and self.notice else position
+            position = self.notice if (p.kind in (pr.OCCUR_FIXED, pr.OCCUR_REGEX) or p.candidate_list) and \
+                self.notice else position
             listed = p.candidate_list or p.kind in (pr.BOOKMARK_SET, pr.BOOKMARK_JUMP)  # 一覧の下の戻り先
             under = (self.return_stack[-1] if self.return_stack else DIRECTORY) if listed else None
             editor = p.editor
@@ -1735,10 +1739,52 @@ class Application:
         # 末尾が.epubの項目だけ(CUTの印等の付いた項目・ARCで開いた「パス/」は入れない、C++のisEpubFile(item))
         items = [i for i in self.ring(hist.RECENT_FILE)
                  if is_epub_file(i) or is_usilic_web_url(i) or is_epub_list_site_url(i)]
-        return self.show_list(items, 'FILE', self.open_epub_list_item, True, pr.FILE, self.epub_list_badge,
-                              pinned=(USILIC_WEB_DEFAULT_URL,) + EPUB_LIST_SITE_URLS)
+        if not self.show_list(items, 'FILE', self.open_epub_list_item, True, pr.FILE, self.epub_list_badge,
+                              pinned=(USILIC_WEB_DEFAULT_URL,) + EPUB_LIST_SITE_URLS):
+            return False
+        lm = self.list_mode
+        lm.epub_only = True
+        # 前に離れた行へ(一覧は並べ直されるので文字列で)。起動し直した後は、履歴でいちばん新しいEPUBの行へ(C++の項目1224)
+        wanted = [self.epub_list_last_item] + list(reversed(self.ring(hist.RECENT_FILE)))
+        for item in wanted:
+            if item and item in lm.items:
+                lm.view.cursor_index = lm.items.index(item)
+                lm.view.top_index = lm.view.cursor_index - lm.view.height // 2
+                lm.view.clamp()
+                break
+        return True
+
+    def reopen_epub_list_prompt(self, text, notice=''):
+        """^J^Eの一覧を開き直し、textを打ちかけたプロンプトに(noticeはモード名の隣に、C++のreopenEpubListPrompt())。"""
+        if not self.start_epub_list():
+            return False
+        p = pr.Prompt(pr.FILE, text, self.execute_epub_list_input)
+        p.candidate_list = p.show_position = True
+        self.prompt = p
+        if notice:
+            self.show_transient_notice(notice)
+        return True
+
+    def execute_epub_list_input(self, text):
+        """^J^Eの一覧に打った文字列の^M(C++のexecutePromptSubmission()のRecentFile): 作品番号・URLは^Jeと同じく、
+        他はパスとして開く。開けなければ「EPUB がありません」。"""
+        if is_epub_list_site_url(text) or is_usilic_web_url(text):
+            return self.open_epub_list_item(text)
+        self.epub_list_retry_text = text
+        try:
+            special = self.open_epub_prompt_special(text)
+        finally:
+            self.epub_list_retry_text = None
+        if special is not None:
+            return special
+        path = self.resolve_path(text) if text.strip() else ''
+        if not path or not os.path.exists(path):
+            self.show_transient_notice('No such EPUB: ' + text)
+            return False
+        return self.open_path(path)
 
     def open_epub_list_item(self, item):
+        self.epub_list_last_item = item
         if is_epub_list_site_url(item) or is_usilic_web_url(item):
             if is_usilic_web_url(item) and self.history is not None:
                 self.history.push_recent(hist.RECENT_FILE, item)
@@ -1908,6 +1954,18 @@ class Application:
 
     def execute_epub_input(self, text):
         """^Je: カレントディレクトリの.epubだけ(C++と同じ)。作品番号・作品のURLはnarou2epubで、他のURLは^Owで。"""
+        special = self.open_epub_prompt_special(text)
+        if special is not None:
+            return special
+        text = text.strip()
+        path = self.resolve_path(text)
+        if not is_epub_file(path) or not os.path.isfile(path):
+            self.show_transient_notice('No such EPUB: ' + text)
+            return False
+        return self.open_epub(path)
+
+    def open_epub_prompt_special(self, text):
+        """作品番号・URL(C++のopenEpubPromptSpecial())。扱ったらその結果、パスならNone。"""
         text = text.strip()
         # Archive of Our Ownの作品・章のURLは作品のURLにそろえてnarou2epubへ(サイトのEPUBを落とす、C++と同じ)
         ao3 = re.fullmatch(r'https?://(www\.)?archiveofourown\.org/(collections/[^/\s]+/)?works/([0-9]+)(/\S*)?', text)
@@ -1922,12 +1980,17 @@ class Application:
                 self.history.push_recent(hist.RECENT_FILE, text)
             return self.run_narou2epub(text)
         if re.match(r'https?://', text):
+            # 小説サイトの入口の直後に、作品の形に合わない数字入りの名前を1つ足したもの(例: https://noc.syosetu.com/n735my)
+            # は、ブラウザで開かずに知らせる(^J^Eからなら同じプロンプトへ戻す、C++の項目1251)。数字の無い名前(ランキング
+            # 等)・2段以上のURLは今までどおり^Owで
+            if re.fullmatch(r'https?://([a-z0-9]+\.syosetu\.com|kakuyomu\.jp|www\.aozora\.gr\.jp|'
+                            r'(www\.)?archiveofourown\.org)/([a-z]*[0-9][a-z0-9]*)/?', text, re.IGNORECASE):
+                if self.epub_list_retry_text is not None:
+                    return self.reopen_epub_list_prompt(self.epub_list_retry_text, 'No such work: ' + text)
+                self.show_transient_notice('No such work: ' + text)
+                return True
             return self.open_url(text)
-        path = self.resolve_path(text)
-        if not is_epub_file(path) or not os.path.isfile(path):
-            self.show_transient_notice('No such EPUB: ' + text)
-            return False
-        return self.open_epub(path)
+        return None
 
     # --- 選択とCP/MV/RM ---
     def toggle_mark(self):
@@ -2427,6 +2490,42 @@ class Application:
             self.feed_key(b, None)
         return True
 
+    def launch_terminal_window(self):
+        """^T^T: 今の(ls)のディレクトリで、端末の新しいウィンドウ(ログインシェル)を開く(C++のlaunchTerminalWindow()、
+        項目1403・1416)。usilicとは別に動き、閉じても知らせない。Debian・Ubuntuの共通の名前x-terminal-emulatorを先に
+        (ただし実体がxtermなら飛ばす。既定の字が小さいので)、無ければ知っている端末、最後にxterm(字を12に)。"""
+        if sys.platform == 'darwin' or sys.platform == 'win32':
+            self.show_transient_notice('^T^T: Linux (X11/Wayland) only')
+            return True
+        if not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
+            self.show_transient_notice('^T^T: No display (X11/Wayland)')
+            return True
+        import shutil
+        terminals = (['x-terminal-emulator'], ['ptyxis', '--new-window'], ['gnome-terminal'], ['konsole'],
+                     ['xfce4-terminal'], ['qterminal'], ['mate-terminal'], ['lxterminal'],
+                     ['xterm', '-fa', 'Monospace', '-fs', '12'])
+        terminal = None
+        for candidate in terminals:
+            found = shutil.which(candidate[0])
+            if not found:
+                continue
+            if candidate[0] == 'x-terminal-emulator' and 'xterm' in os.path.basename(os.path.realpath(found)):
+                continue
+            terminal = candidate
+            break
+        if terminal is None:
+            self.show_transient_notice('^T^T: No terminal (x-terminal-emulator, xterm, ...)')
+            return True
+        directory = self.directory_mode.current_directory or os.getcwd()
+        line = 'unset USILIC USILIC_HANDOFF USILIC_TRANSIENT; cd %s && nohup %s </dev/null >/dev/null 2>&1 &' % (
+            shlex.quote(directory), ' '.join(shlex.quote(a) for a in terminal))
+        try:
+            ok = subprocess.run(['sh', '-c', line]).returncode == 0
+        except OSError:
+            ok = False
+        self.show_transient_notice(('Opened ' if ok else '^T^T: Cannot open ') + terminal[0])
+        return True
+
     def poll_shell_handoff(self):
         """SHELLで打った`usilic パス`・`… | usilic`・manを、このusilicで開く(C++のpollShellHandoff())。パスはディレクトリ
         なら(ls)、他は開いて^Gで(ls)へ。標準入力は(stdin)のページャーで、^GでSHELLへ。ページャーとして起動した親
@@ -2851,7 +2950,8 @@ class Application:
         elif kind == pr.TOOL and back is None:
             return True  # ^J^Tの一覧では打った字は使わない(C++と同じ)
         else:
-            p = back if back is not None else pr.Prompt(kind, '', self.prompt_handlers(kind))
+            handler = self.execute_epub_list_input if self.list_mode.epub_only else self.prompt_handlers(kind)
+            p = back if back is not None else pr.Prompt(kind, '', handler)
             seed = self.strip_tags(selected or '')
         p.editor.set_text(seed)
         p.editor.clear_undo()
@@ -2994,6 +3094,8 @@ class Application:
             if self.locate_mode.start_update_db():
                 self.show_transient_notice('updatedb')
             return True
+        if number == 156:  # ^T^T
+            return self.launch_terminal_window()
         if number == 157:  # ^J^R: RESCUE(start_rescue)
             return self.start_rescue()
         if number == 58:  # ^J^L
@@ -3177,6 +3279,8 @@ class Application:
                 self.file_mode.origin = None
             if self.directory_mode.annotation == label:
                 self.directory_mode.annotation = ''
+        if mode == LIST and self.list_mode.epub_only:  # ^J^Eは離れた時の行を覚える(C++の項目1224)
+            self.epub_list_last_item = self.list_mode.selected_item() or ''
         if mode == LIST and self.list_stack:  # 一覧の中から開いた一覧: 前の一覧へ
             self.list_mode.restore(self.list_stack.pop())
             return True
@@ -3527,6 +3631,7 @@ class Application:
             return True
         if not self.ensure_shell():
             return False
+        self.shell_epub_list_retry_text = None  # 別の経路でSHELLへ入った
         self.enter_mode(SHELL)
         self.refresh_shell_view()
         return True
@@ -3543,6 +3648,10 @@ class Application:
             if self.shell_browsing:
                 self.exit_shell_browsing()
                 return True
+            if self.shell_epub_list_retry_text is not None:  # ^J^Eからnarou2epubを動かしたSHELL
+                text, self.shell_epub_list_retry_text = self.shell_epub_list_retry_text, None
+                self.go_back()
+                return self.reopen_epub_list_prompt(text)
             return self.go_back()
         if byte == 0x10:  # ^P
             if not self.shell_browsing:
@@ -4821,12 +4930,16 @@ class Application:
             return False
         directory = os.path.join(os.path.expanduser('~'), '.local', 'usilic-web', 'texts')
         os.makedirs(directory, exist_ok=True)
-        return self.start_shell_run(handler + [target, '-o', directory], None, [],
-                                    on_done=lambda out: self.after_narou2epub(out))
+        retry = self.epub_list_retry_text
+        started = self.start_shell_run(handler + [target, '-o', directory], None, [],
+                                       on_done=lambda out: self.after_narou2epub(out))
+        self.shell_epub_list_retry_text = retry  # ^J^Eから: SHELLの^Gでその^J^Eのプロンプトへ(C++の項目1251)
+        return started
 
     def after_narou2epub(self, output):
         path = output[-1].strip() if output else ''
         if path.endswith('.epub') and os.path.exists(path):
+            self.shell_epub_list_retry_text = None  # EPUBを受け取った(以後のSHELLの^Gはふだんどおり)
             return self.open_epub(path)
         return False
 

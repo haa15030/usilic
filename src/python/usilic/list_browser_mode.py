@@ -18,10 +18,12 @@ class ListBrowserMode:
         self.prompt_kind = None  # 字を打った時に開くプロンプト(Noneなら打った字は無視)
         self.display_for = None  # 項目→表示の文字列(Noneなら項目のまま、ブックマーク等)
         self.pinned = []         # 並びに無ければ頭に差し込む項目(^J^Eの入口、C++のaddDefaultUsilicWebUrl())
+        self.epub_only = False   # ^J^Eの一覧(打った字は作品番号・URLとしても、C++のpromptHistoryContext_->epubOnly)
 
     def show(self, items, sorted_view, label, on_choose, prompt_kind=None, badge_for=None, display_for=None,
              pinned=None):
         self.source = list(items)
+        self.epub_only = False
         self.prompt_style = True  # ^X^F・^X^Dの一覧をプロンプトの形で(C++のプロンプトの履歴の間)、戻ると普通の一覧の形
         self.pinned = list(pinned or [])
         self.label, self.on_choose, self.prompt_kind, self.badge_for = label, on_choose, prompt_kind, badge_for

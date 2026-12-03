@@ -10,9 +10,11 @@ import sys
 
 from .key_bindings import KeyBindings
 
-SECTIONS = ('ARCHIVE', 'FILTER', 'LAUNCH', 'GREP', 'PROGRAM', 'EDITOR', 'BUFFER', 'CODE', 'LINE', 'WAIT', 'COPY',
-            'MOVE', 'DELETE', 'SERIF', 'SANS-SERIF', 'SPEED', 'DRAG', 'ARROW', 'FONT', 'LINE-HEIGHT',
-            'LETTER-SPACING', 'ICON-FONT', 'ICON-LINE-HEIGHT', 'ICON-LETTER-SPACING', 'URL', 'KEY', 'MACRO', 'COLUMN')
+# C++のdirectiveKeywords()と同じ。ファイルの複写・移動・削除は「CP」「MV」「RM」(2026-10-27に「COPY」等から戻した、
+# 「COPY」は文字列のコピーの章と紛らわしいので)
+SECTIONS = ('ARCHIVE', 'FILTER', 'LAUNCH', 'EDITOR', 'SHELL', 'GREP', 'PROGRAM', 'BUFFER', 'CODE', 'LINE', 'WAIT',
+            'SCROLL', 'LS', 'CP', 'MV', 'RM', 'SERIF', 'SANS-SERIF', 'SPEED', 'DRAG', 'ARROW', 'FONT', 'LINE-HEIGHT',
+            'LETTER-SPACING', 'ICON-FONT', 'ICON-LINE-HEIGHT', 'ICON-LETTER-SPACING', 'URL', 'KEY', 'MACRO', 'COLUMN', 'LOCATE')
 
 # ArchiveKind(configuration.hpp)
 TAR, LHA, ZIP, RPM, DEB, RAR, SEVEN_ZIP = 'Tar', 'Lha', 'Zip', 'Rpm', 'Deb', 'Rar', 'SevenZip'
@@ -42,7 +44,8 @@ DEFAULT_ROLES = {
     # -Wfont: JPMの無いgroffで「cannot select font 'JPM'」が字ごとに出る(2026-11-30、Debian 13、C++と同じ)
     'Groff': ['env', 'GROFF_NO_SGR=1', 'groff', '-mandoc', '-Kutf8', '-Tutf8', '-Wfont'], 'Man': ['man'],
     'Locate': ['locate'],
-    'UpdateDb': ['/usr/libexec/locate.updatedb'] if sys.platform == 'darwin' else ['updatedb'],
+    'UpdateDb': ['/usr/libexec/locate.updatedb'] if sys.platform == 'darwin' or sys.platform.startswith('freebsd')
+    else ['updatedb'],
 }
 
 
@@ -108,6 +111,7 @@ class Configuration:
         self.url_handlers = None   # URL(Noneは節が無い: 組み込み)
         self.editors = []          # EDITOR
         self.wait_centiseconds = 10  # WAIT(マクロの間隔、10msec単位)
+        self.locate_network = False  # LOCATE(^Jlでネットワークのボリュームも調べるか、C++の項目1243)
         self.column_threshold = 8    # COLUMN((ls)の名前の欄がこの桁数より狭ければ名前だけの表示、columnThreshold())
         self.speed_values = []     # SPEED(慣性の段ごとの1ドットの待ち時間、usec)
         self.arrow_values = []     # ARROW(CUIの慣性の段、無ければSPEED)
@@ -166,7 +170,7 @@ class Configuration:
             t = tokenize(line)
             if t and t[0].isdigit():
                 self.retention_count = int(t[0])
-        for name, role in (('COPY', 'Cp'), ('MOVE', 'Mv'), ('DELETE', 'Rm')):
+        for name, role in (('CP', 'Cp'), ('MV', 'Mv'), ('RM', 'Rm')):
             for line in body.get(name, []):
                 t = tokenize(line)
                 if t:
@@ -179,6 +183,10 @@ class Configuration:
             t = tokenize(line)
             if t and t[0].isdigit():
                 self.column_threshold = int(t[0])
+        for line in body.get('LOCATE', []):
+            t = tokenize(line)
+            if t and t[0] in ('on', 'off'):
+                self.locate_network = t[0] == 'on'
         for line in body.get('WAIT', []):
             t = tokenize(line)
             if t and t[0].isdigit():

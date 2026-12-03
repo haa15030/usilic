@@ -19,7 +19,7 @@ CODE
    1  7  8  9  10
 LINE
 \t100
-COPY
+CP
 \tcp -vRi
 KEY
     K-1   C-y

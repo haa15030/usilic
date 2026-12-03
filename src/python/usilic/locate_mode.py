@@ -27,20 +27,31 @@ def user_database_path():
 
 
 def user_database_argv():
-    """macOSだけ: 個人用のデータベースを引くコマンド。"""
-    if sys.platform != 'darwin':
+    """macOS・FreeBSDだけ: 個人用のデータベースを引くコマンド(FreeBSDもBSDのlocate.mklocatedbがある、C++の項目1243)。"""
+    if not (sys.platform == 'darwin' or sys.platform.startswith('freebsd')):
         return None
     return ['locate', '-d', user_database_path()]
 
 
-def user_database_build_argv():
-    """macOSだけ: find -s ~ | locate.mklocatedb(C++と同じパイプライン)。"""
-    if sys.platform != 'darwin':
+def user_database_build_argv(network=False):
+    """macOS・FreeBSDだけ: find -s ~ 外付けのボリューム | locate.mklocatedb(C++のrebuildUserLocateCommands())。
+    外付けのボリューム(macOSは/Volumes、FreeBSDは/media・/mnt)も(システムのデータベースは起動ディスクだけ、C++の
+    項目1242)。ネットワークのボリューム(遅く、切れていると止まる)はusilicrcのLOCATE節がon(-a)の時だけ。Time Machine・
+    各ボリュームの管理用のフォルダは除く。FreeBSDは並びが崩れうるので-presortを付けない。"""
+    if not (sys.platform == 'darwin' or sys.platform.startswith('freebsd')):
         return None
+    if sys.platform == 'darwin':
+        roots, remote, presort = '"$HOME" /Volumes', \
+            '-fstype smbfs -o -fstype afpfs -o -fstype nfs -o -fstype webdav -o ', ' -presort'
+    else:
+        roots, remote, presort = '"$HOME" /media /mnt', '-fstype smbfs -o -fstype nfs -o ', ''
     path = user_database_path()
     tmp = path + '.tmp'
-    script = ('find -s "$HOME" -print 2>/dev/null | /usr/libexec/locate.mklocatedb -presort > %s && mv -f %s %s'
-              ' && chmod 600 %s' % (shlex.quote(tmp), shlex.quote(tmp), shlex.quote(path), shlex.quote(path)))
+    script = ('find -s %s \\( %s-name Backups.backupdb -o -name .Spotlight-V100 -o -name .fseventsd -o -name .Trashes'
+              ' -o -name .DocumentRevisions-V100 \\) -prune -o -print 2>/dev/null | /usr/libexec/locate.mklocatedb%s'
+              ' > %s && mv -f %s %s && chmod 600 %s' % (
+                  roots, '' if network else remote, presort, shlex.quote(tmp), shlex.quote(tmp), shlex.quote(path),
+                  shlex.quote(path)))
     return ['sh', '-c', script]
 
 
@@ -89,7 +100,7 @@ class LocateMode:
     def start_update_db(self):
         """LocateMode::startUpdateDb(): システムの分と個人用の分を、切り離して動かす。"""
         system = self.configuration.command_for('UpdateDb')
-        user = user_database_build_argv()
+        user = user_database_build_argv(self.configuration.locate_network)
         argv = system if not user else ['sh', '-c', ' '.join(shlex.quote(a) for a in system) + ' ; ' +
                                         ' '.join(shlex.quote(a) for a in user)]
         try:
