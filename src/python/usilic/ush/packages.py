@@ -79,6 +79,18 @@ def _u_bak(env, log, name, out):
         log.add(message)
 
 
+def purge_python_dev(env, out):
+    """_purge_python_dev(): python3の開発用(*-dev)を外す(2026-12-02、記録はpython3を外さないように^python3を載せないので、
+    rescue・カーネルのビルド等が入れたpython3-dev等がBASE.uへ戻しても外れず、gcc・libc6-dev・libexpat1-dev等も残った)。
+    外した後のpurge_toで、それが要っていたものも外れる"""
+    system = env.system
+    dev = [l.split()[1] for l in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n']).splitlines()
+           if len(l.split()) == 2 and l.split()[0] == 'ii' and re.match(r'^(lib)?python3(\.[0-9]+)?-dev$', l.split()[1])]
+    if dev:
+        out('apt-get purge -y ' + ' '.join(dev))
+        system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + dev, out)
+
+
 def purge_to(env, log, record_name, out):
     """記録へ戻す(-p): 記録に無いものをdpkg --purge。dpkg --purgeは依存関係を解かないので、残す側が要しているものは
     「dependency problems」で外さずに残る。外すもの同士の順番の都合で残ったものは、もう一度やれば外れるので10回まで(依存が深いと3回では残った)
@@ -88,6 +100,8 @@ def purge_to(env, log, record_name, out):
     if record is None:  # 記録が無い時に空として扱うと、今あるものを全部外してしまう(U.shの_output_uは「not exist」で止める)
         log.add('-o : /opt/%s: not exist.' % record_name)
         return False
+    if record_name == 'BASE.u':  # BASEへ戻す時はpython3の開発用も(記録に載らないので外れない。rescueの後でも残った、2026-12-03)
+        purge_python_dev(env, out)
     record = record_lines(record)
     packages = added(record, current_lines(system))
     if not packages:

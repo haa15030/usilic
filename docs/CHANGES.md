@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1488. **UBUNTU_TOOLS_KEEP で lsusb・dmidecode を残し、python3 の開発用は「BASE.u -p」の度に外す（2026-12-03、src/U_proto.sh・src/python）**
+    - 経緯: 項目1487 の後、ユーザーが Ubuntu で -u を実行した（39分26秒、4GB-rescue.img は 4.33GB）。解析の道具は外れた。ただ、autoremove の候補に新しく加わったものとして、usbutils（lsusb）・dmidecode も一緒に外れていた。また、「not purged: libexpat1-dev（libpython3.14-dev depends on libexpat1-dev）」がまた出た。今回はカーネルをビルドしていないので、項目1487 で足した呼び出し（libelf-dev がある時だけ）を通らず、rescue の後の「BASE.u -p」で残った。
+    - 新しい `UBUNTU_TOOLS_KEEP="usbutils dmidecode pciutils"`: `_purge_ubuntu_tools` が、入っていれば apt-mark manual にしてから外す。こうすれば autoremove の候補にならない。libdrm2 等も外れたが、デスクトップ等が要する時は rescue で入り直すので、外れたままでよい。
+    - `_purge_python_dev` を、呼ぶ側（TEMPLATE の前、カーネルのビルドの後）ではなく `_output_u` の始めで呼ぶ（「BASE.u -p」の時）。呼ぶ側に置くと、置き忘れた所で残る。
+    - Python 版も同じ。purge_python_dev は packages.py に移し、purge_to（BASE.u）の始めで呼ぶ。env の CONFIG_NAMES に UBUNTU_TOOLS_KEEP を足した。
+
 1487. **UBUNTU_TOOLS_PURGE から sbsigntool を外し、apt に断られたら一つずつ。カーネルのビルドの後も python3 の開発用を外す（2026-12-03、src/U_proto.sh・src/python）**
     - 経緯: 項目1485・1486 の後に、ユーザーが Ubuntu で -u を実行した（56分52秒）。`UBUNTU_TOOLS_PURGE: removed:` の後ろが空だった。shim-signed（Secure Boot）が sbsigntool を要するので、apt が「Unable to satisfy dependencies」で purge 全体を断り、解析の道具が一つも外れていなかった。また、「-o BASE.u -p: not purged: libexpat1-dev（libpython3.14-dev depends on libexpat1-dev）」がログに出た。
     - UBUNTU_TOOLS_PURGE から sbsigntool を外した。
