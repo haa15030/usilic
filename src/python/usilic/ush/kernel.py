@@ -390,6 +390,23 @@ def nvidia_module(env, log, module, out):
             system.write_text(env.tmp + '/loop1' + NOUVEAU_CONF, NOUVEAU_OFF)
 
 
+INITRD_CHECK = ('\tif [ "$?" != 0 ]; then echo "The initrd could not be loaded. Press Enter to reboot."; '
+                'read; reboot; fi\n')
+
+
+def add_initrd_check(text):
+    """40_customのRAM-*-baseのinitrdの行の直後に、INITRD_CHECKが無ければ足す。"""
+    lines = text.split('\n')
+    check = INITRD_CHECK.rstrip('\n')
+    out = []
+    for i, line in enumerate(lines):
+        out.append(line)
+        if re.match(r'\t(initrd\t/opt/RAM-.*-base\.gz$|if \[ -f /opt/RAM-.*-base\.lz4 \])', line) and \
+                (i + 1 >= len(lines) or lines[i + 1] != check):
+            out.append(check)
+    return '\n'.join(out)
+
+
 def ram_entry(env, module):
     """_ram_entry(): RAM-module-baseの起動項目を40_customへ(u_root=はrc.localがDEBIAN区画として使う)。"""
     system = env.system
@@ -402,6 +419,13 @@ def ram_entry(env, module):
     gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % module
     lz4 = ('\tif [ -f /opt/RAM-{m}-base.lz4 ]; then initrd /opt/RAM-{m}-base.lz4; '
            'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=module)
+    # initrdが読めなければEnterを待って再起動する(GRUBの「Press any key」は10秒で切れ、initrdの無いまま起動してpanicして
+    # いた、2026-12-04の直接のユーザー報告・依頼、U.shと同じ)。前に作った項目にも足す
+    custom = add_initrd_check(custom)
+    if custom != (system.read_text('/etc/grub.d/40_custom') or '') and custom:
+        system.write_text('/etc/grub.d/40_custom', custom)
+    gz += INITRD_CHECK
+    lz4 += INITRD_CHECK
     uuid = env.debian_root_uuid
 
     def text(title, initrd):

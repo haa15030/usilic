@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1500. **RAM-*-base の起動項目: initrd が読めなければ Enter を待って再起動する（2026-12-04、src/U_proto.sh・src/python）**
+    - 経緯: ユーザーから報告があった（直接）。Ubuntu の USB を H67M で起動した。UEFI では問題無いが、BIOS モードでは .lz4・(xz) のどちらも「Loading initial ramdisk ... / error: couldn't find suitable memory target. / Press any key to continue...」になった。その間に Ctrl+Alt+Del を押せないと処理が進み、panic になってキーが利かなくなる。ユーザーから依頼があった（直接）:「Press...のところで待ち続けるようにはできない？」。
+    - GRUB の「Press any key to continue...」（grub_wait_after_message()）は 10 秒で切れる。待ち時間は変えられない。その後、linux は読めているので、initrd の無いまま起動して panic していた。
+    - initrd の行の直後に `if [ "$?" != 0 ]; then echo "The initrd could not be loaded. Press Enter to reboot."; read; reboot; fi` を足した。GRUB の $? は直前のコマンドの終わりの値で、.lz4 の if の行では、中で実行した initrd の値になる。read は Enter まで待つ。Ctrl+Alt+Del も効く。
+    - `_ram_entry` が毎回、40_custom の前に作った項目（initrd の行の次に無いもの）にも足す。2回当てても1つだけになることを、awk 版・Python 版（add_initrd_check）の両方で確かめた。
+    - Python 版も同じ（kernel.INITRD_CHECK・add_initrd_check・ram_entry）。
+    - 「couldn't find suitable memory target」は、「bigger than addr_max」（項目1490）とは別のエラーで、GRUB の relocator が出す。大きさは上限より小さくても、上限より下に、続いて空いている所が無い時に出る。GRUB 自身が使っている所などで、上限の計算（`_bios_initrd_check`）より使える所が狭い。どれだけ狭いかは、実機の大きさを見てから決める（未対応）。
+
 1499. **SHELLから^Gで(ls)へ戻る時はlsを再実行する(2026-12-04、src/cpp・src/python)**
     - 経緯: ユーザーから依頼があった(直接)。「（ls）からSHELLへ移動後、`rm ._*^M`とかやったあと、^Gで（ls）へ戻っても削除されてないのでlsを再実行してから（ls）へ戻るようにして」。
     - C++: 新しい`DirectoryMode::refreshKeepingMarks()`。refresh()と同じく`ls`を再実行し、カーソルは同じ名前の項目へ置く。マーク(名前で、SHELLで消えた名前は落ちる)・一時的なマーク・画面の一番上の行も残す。`returnFromShell()`で、戻り先が(ls)の時に呼ぶ。

@@ -1305,9 +1305,24 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
     # で起動した）。.lz4 は xz より大きく、GRUB で読めない時のために .gz（中身は xz）を読む「RAM-$1-base (xz)」も足す
     # （_entry_titles で「RAM-*+?gb-base」を探す所には当たらない）
     local _tpm="" _initrd="	if [ -f /opt/RAM-$1-base.lz4 ]; then initrd /opt/RAM-$1-base.lz4; else initrd /opt/RAM-$1-base.gz; fi"
+    # 2026-12-04、直接のユーザー報告: BIOS の H67M で Ubuntu の USB の RAM-*-base（.lz4・(xz) とも）が「error: couldn't find suitable
+    # memory target.」になり、GRUB の「Press any key to continue...」は 10 秒で切れて（grub_wait_after_message()）、initrd の無い
+    # まま起動して panic していた。ユーザーから依頼があった（直接）:「Press...のところで待ち続けるようにはできない？」。GRUB の待ち
+    # 時間は変えられないので、initrd の行の直後で $?（直前のコマンドの終わりの値）を見て、失敗していれば Enter を待って再起動する
+    # （panic まで進まない。Ctrl+Alt+Del も効く）。前に作った項目にも足す
+    local _check='	if [ "$?" != 0 ]; then echo "The initrd could not be loaded. Press Enter to reboot."; read; reboot; fi'
 
     if [ "$ON_UBUNTU" ]; then
         _tpm='	if [ "$grub_platform" = efi ]; then rmmod tpm; fi'
+    fi
+    if [ -f /etc/grub.d/40_custom ]; then
+        awk -v c="$_check" 'p && $0 != c {print c}
+            {p = ($0 ~ /^\t(initrd\t\/opt\/RAM-.*-base\.gz$|if \[ -f \/opt\/RAM-.*-base\.lz4 \])/); print}
+            END {if (p) print c}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
+        if ! cmp -s /tmp/40.$TMP_LABEL /etc/grub.d/40_custom; then
+            echo "initrd check -> RAM-*-base (/etc/grub.d/40_custom)"
+            cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom # mv だと40_customの実行権が消える
+        fi
     fi
     if [ "`fgrep "'RAM-$1-base'" /etc/grub.d/40_custom`" ]; then
         if [ "$_tpm" ] && [ ! "`grep -A1 "^menuentry 'RAM-$1-base'" /etc/grub.d/40_custom | grep 'rmmod tpm'`" ]; then
@@ -1319,12 +1334,15 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
             echo "initrd .lz4 -> RAM-$1-base, + RAM-$1-base (xz) (/etc/grub.d/40_custom)"
             awk -v o="	initrd	/opt/RAM-$1-base.gz" -v n="$_initrd" '$0 == o {print n; next} {print}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
             cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom
-            _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz" "$_tpm" >> /etc/grub.d/40_custom
+            _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz
+$_check" "$_tpm" >> /etc/grub.d/40_custom
         fi
         return
     fi
-    _ram_entry_text "RAM-$1-base" $1 "$_initrd" "$_tpm" >> /etc/grub.d/40_custom
-    _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz" "$_tpm" >> /etc/grub.d/40_custom
+    _ram_entry_text "RAM-$1-base" $1 "$_initrd
+$_check" "$_tpm" >> /etc/grub.d/40_custom
+    _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz
+$_check" "$_tpm" >> /etc/grub.d/40_custom
 }
 
 _ram_entry_text() { # 起動項目 $1（カーネル $2、initrd の行 $3、tpm の行 $4）
