@@ -447,6 +447,8 @@ readonly RESCUE_KB=$((RESCUE_GB*1000*1000))
 readonly TEMPLATE_KB=$((TEMPLATE_MB*1000))
 readonly LINUX_SOURCE=linux-source-$KERNEL_VERSION
 readonly TEMPLATE_BASE=TEMPLATE-$KERNEL_VERSION-base
+# RAM の土台の読み込み用の initramfs（_ram_loader、dracut）に要らないもの（画面・ネットワーク等、大きくなるだけ）
+readonly U_BASE_OMIT="plymouth drm network nfs iscsi nbd lvm mdraid dmraid crypt multipath fcoe"
 # TEMPLATE（RAM の土台の元）に入れないもの（tar の --exclude、2026-12-02、直接のユーザー判断。Ubuntu の TEMPLATE が 2.2G）。
 # var/lib/kdump: カーネルごとのクラッシュダンプ用の控え（135M、kdump-tools を外しても残る）。var/lib/dkms の build: nvidia・zfs を
 # 組み立てた作業場所（モジュールはできている）。ローテートした古いログ
@@ -1298,13 +1300,202 @@ _correct_uuid() { # ファイル$1の中の、区画$2のUUIDを区画$3のUUID�
     fi
 }
 
+_u_base_sh() { # /etc/u-base/u-base.sh の中身（Python 版の data/u-base.sh と同じ）
+    cat <<'EOF'
+#!/bin/sh
+# U.sh -u が作る（/etc/u-base/u-base.sh、RAM-*-loader.img の中では /usr/bin/u-base.sh）。
+# 起動オプション u_base= があれば、initramfs の中で u_root= の区画をマウントし、RAM の土台（u_base=/opt/RAM-*-base。
+# 拡張子が無ければ .lz4、無ければ .gz）を /dev/ram0 へ展開する。root=/dev/ram0 は、その後でいつもどおりマウントされる。
+# GRUB は小さな initramfs（RAM-*-loader.img）だけを読めばよい（BIOS の GRUB 2.12 以降は initrd を約896MiBより下の
+# ひと続きの空きに置くので、Sandy Bridge の機械（512MiB と 1GiB の所が予約）では土台が読めなかった。2026-12-04）
+
+base=`sed -n 's/.*u_base=\([^ ]*\).*/\1/p' /proc/cmdline`
+[ -n "$base" ] || exit 0
+uuid=`sed -n 's/.*u_root=\([^ ]*\).*/\1/p' /proc/cmdline`
+part=/u-part
+
+stop() { # 起動できない: 知らせて Enter を待ち、再起動する（root=/dev/ram0 が空のまま進むと panic になる）
+    echo "u-base: $1"
+    echo "Press Enter to reboot."
+    read _x < /dev/console
+    echo b > /proc/sysrq-trigger
+    sleep 60
+}
+
+[ -b /dev/ram0 ] || stop "/dev/ram0: not found (CONFIG_BLK_DEV_RAM)"
+dev=/dev/disk/by-uuid/$uuid
+i=0
+while [ ! -b "$dev" ]; do # USB 等は見えるまで時間がかかる（60秒まで）
+    i=$((i + 1))
+    [ $i -le 600 ] || stop "u_root=$uuid: not found"
+    sleep 0.1
+done
+mkdir -p $part
+mount -o ro "$dev" $part || stop "mount $dev: failed"
+f=""
+for c in "$base" "$base.lz4" "$base.gz"; do
+    if [ -f "$part$c" ]; then
+        f=$part$c
+        break
+    fi
+done
+if [ ! "$f" ]; then
+    umount $part
+    stop "$base(.lz4/.gz): not found in u_root=$uuid"
+fi
+xz=/usr/bin/xz # busybox の xz ではなく（-T0）
+[ -x $xz ] || xz=xz
+lz4=/usr/bin/lz4
+[ -x $lz4 ] || lz4=lz4
+echo "u-base: ${f#$part} -> /dev/ram0 ..."
+case $f in
+*.lz4) $lz4 -dc "$f" > /dev/ram0 ;;
+*) $xz -T0 -dc "$f" > /dev/ram0 2>/dev/null || gzip -dc "$f" > /dev/ram0 ;; # .gz は中身が xz（2026-12-02 より前は gzip）
+esac
+r=$?
+umount $part
+[ $r = 0 ] || stop "${f#$part}: could not be extracted to /dev/ram0"
+echo "u-base: done"
+exit 0
+EOF
+}
+
+_u_base_module_setup() { # dracut の 98u-base/module-setup.sh
+    cat <<'EOF'
+#!/bin/bash
+# U.sh -u が作る（dracut のモジュール 98u-base）。RAM-*-loader.img を作る時だけ組み込む（dracut --add u-base）。
+# initramfs の中で RAM の土台を /dev/ram0 へ展開する（u-base.sh）
+
+check() {
+    return 255 # ふだんの initrd（/boot/initrd.img-*）には入れない
+}
+
+depends() {
+    echo "systemd"
+}
+
+install() {
+    inst_multiple sed mount umount mkdir sleep
+    inst_multiple -o xz lz4 gzip
+    inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh
+    inst_simple "$moddir/u-base.service" "${systemdsystemunitdir}/u-base.service"
+    mkdir -p "${initdir}/${systemdsystemunitdir}/initrd.target.wants"
+    ln -sf ../u-base.service "${initdir}/${systemdsystemunitdir}/initrd.target.wants/u-base.service"
+}
+EOF
+}
+
+_u_base_service() { # dracut の 98u-base/u-base.service
+    cat <<'EOF'
+[Unit]
+Description=Extract the RAM base (u_base=) to /dev/ram0
+DefaultDependencies=no
+ConditionKernelCommandLine=u_base
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=initrd-root-device.target systemd-fsck-root.service sysroot.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutSec=0
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/console
+ExecStart=/usr/bin/u-base.sh
+EOF
+}
+
+_u_base_hook() { # initramfs-tools の hooks/u-base
+    cat <<'EOF'
+#!/bin/sh
+# U.sh -u が作る（initramfs-tools の hooks/u-base、RAM-*-loader.img を作る時の設定のディレクトリにだけ置く）
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case $1 in
+prereqs) prereqs; exit 0 ;;
+esac
+. /usr/share/initramfs-tools/hook-functions
+copy_file script /etc/u-base/u-base.sh /usr/bin/u-base.sh
+for b in /usr/bin/xz /usr/bin/lz4; do
+    if [ -x $b ]; then
+        copy_exec $b $b
+    fi
+done
+exit 0
+EOF
+}
+
+_u_base_premount() { # initramfs-tools の scripts/init-premount/u-base
+    cat <<'EOF'
+#!/bin/sh
+# U.sh -u が作る（initramfs-tools の scripts/init-premount/u-base）。root=/dev/ram0 をマウントする前に土台を展開する
+PREREQ="udev"
+prereqs() { echo "$PREREQ"; }
+case $1 in
+prereqs) prereqs; exit 0 ;;
+esac
+/usr/bin/u-base.sh
+exit 0
+EOF
+}
+
+_ram_loader() { # $1（カーネル）で、RAM の土台を /dev/ram0 へ展開する小さな initramfs（/opt/RAM-$1-loader.img）を作る
+    # 2026-12-04、直接のユーザー報告・依頼: BIOS の H67M（i7-3770、Sandy Bridge）で、Ubuntu の RAM-*-base（約670MiB）が
+    # 「couldn't find suitable memory target」で読めなかった。BIOS の GRUB 2.12 以降は initrd を約896MiBより下のひと続きの
+    # 空きに置くが、lsmmap では 512MiB（2MiB）と 1GiB（4KiB）の所が予約されていて、一番大きな空きでも約480MiBだった
+    # （Sandy Bridge の内蔵GPUのため）。GRUB にはこれ（数十MB）だけを読ませ、土台は initramfs の中でカーネルが区画から読んで
+    # 展開する（u-base.sh、起動オプション u_base=）。dracut があれば dracut（Ubuntu）、無ければ initramfs-tools（Debian）で
+    local _img=/opt/RAM-$1-loader.img _dir=/etc/u-base _mod=/usr/lib/dracut/modules.d/98u-base _conf _r
+
+    mkdir -p $_dir
+    _u_base_sh > /tmp/u-base.$TMP_LABEL
+    if ! cmp -s /tmp/u-base.$TMP_LABEL $_dir/u-base.sh; then
+        cat /tmp/u-base.$TMP_LABEL > $_dir/u-base.sh
+        chmod 755 $_dir/u-base.sh
+    fi
+    rm -f /tmp/u-base.$TMP_LABEL
+    if [ -f $_img ] && [ $_img -nt /boot/vmlinuz-$1 ] && [ $_img -nt $_dir/u-base.sh ]; then
+        return
+    fi
+    if [ "`_is_inst dracut`" ]; then
+        mkdir -p $_mod
+        _u_base_module_setup > $_mod/module-setup.sh
+        _u_base_service > $_mod/u-base.service
+        cp $_dir/u-base.sh $_mod/u-base.sh
+        chmod 755 $_mod/module-setup.sh $_mod/u-base.sh
+        echo "dracut --force --no-hostonly --add u-base --omit \"$U_BASE_OMIT\" $_img $1"
+        dracut --force --no-hostonly --add u-base --omit "$U_BASE_OMIT" $_img $1
+        _r=$?
+    else
+        _conf=$_dir/initramfs-tools # ふだんの /etc/initramfs-tools には足さない
+        rm -rf $_conf
+        cp -a /etc/initramfs-tools $_conf
+        mkdir -p $_conf/hooks $_conf/scripts/init-premount
+        _u_base_hook > $_conf/hooks/u-base
+        _u_base_premount > $_conf/scripts/init-premount/u-base
+        chmod 755 $_conf/hooks/u-base $_conf/scripts/init-premount/u-base
+        sed -i $_conf/initramfs.conf -e 's/^MODULES=.*/MODULES=most/' # どの機械でも（USB 等）
+        echo "mkinitramfs -d $_conf -o $_img $1"
+        mkinitramfs -d $_conf -o $_img $1
+        _r=$?
+    fi
+    if [ "$_r" != 0 ] || [ ! -f $_img ]; then
+        rm -f $_img
+        echo "-u: $_img: not made ('RAM-$1-base' loads the base with GRUB). : $LINENO" >> /tmp/log.$TMP_LABEL
+    fi
+}
+
 _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.local が $MNT_DEBIAN の区画として使う）
     # Ubuntu の GRUB（2.14、UEFI）は、読み込むファイルを TPM に記録するために initrd を丸ごともう一度読み込むので、
     # RAM-*-base.gz（600MB 前後）で「out of memory」になった（Debian の GRUB では読めた）。UEFI の時は tpm を外す
     # 2026-12-01、直接のユーザー判断: RAM の土台の .lz4（RAM_BASE_MORE）があればそちらを既定にする（xz より展開が速い。Z390UD
     # で起動した）。.lz4 は xz より大きく、GRUB で読めない時のために .gz（中身は xz）を読む「RAM-$1-base (xz)」も足す
     # （_entry_titles で「RAM-*+?gb-base」を探す所には当たらない）
+    # 2026-12-04: 読み込み用の initramfs（/opt/RAM-$1-loader.img、_ram_loader）があれば、GRUB はそれだけを読み、土台は
+    # initramfs の中で展開する（u_base=、.lz4 が無ければ .gz）。「(xz)」は .gz を。GRUB が土台を initrd として読む前の形も
+    # 「(GRUB)」として残す。無ければ前の形（「RAM-$1-base」と「(xz)」）。作るたびに、この3つを除いてから書き直す
     local _tpm="" _initrd="	if [ -f /opt/RAM-$1-base.lz4 ]; then initrd /opt/RAM-$1-base.lz4; else initrd /opt/RAM-$1-base.gz; fi"
+    local _xz="RAM-$1-base (xz)" _grub="RAM-$1-base (GRUB)" _load
     # 2026-12-04、直接のユーザー報告: BIOS の H67M で Ubuntu の USB の RAM-*-base（.lz4・(xz) とも）が「error: couldn't find suitable
     # memory target.」になり、GRUB の「Press any key to continue...」は 10 秒で切れて（grub_wait_after_message()）、initrd の無い
     # まま起動して panic していた。ユーザーから依頼があった（直接）:「Press...のところで待ち続けるようにはできない？」。GRUB の待ち
@@ -1315,37 +1506,31 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
     if [ "$ON_UBUNTU" ]; then
         _tpm='	if [ "$grub_platform" = efi ]; then rmmod tpm; fi'
     fi
-    if [ -f /etc/grub.d/40_custom ]; then
-        awk -v c="$_check" 'p && $0 != c {print c}
-            {p = ($0 ~ /^\t(initrd\t\/opt\/RAM-.*-base\.gz$|if \[ -f \/opt\/RAM-.*-base\.lz4 \])/); print}
-            END {if (p) print c}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
-        if ! cmp -s /tmp/40.$TMP_LABEL /etc/grub.d/40_custom; then
-            echo "initrd check -> RAM-*-base (/etc/grub.d/40_custom)"
-            cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom # mv だと40_customの実行権が消える
-        fi
+    awk -v c="$_check" 'p && $0 != c {print c}
+        {p = ($0 ~ /^\t(initrd\t\/opt\/RAM-.*-base\.gz$|if \[ -f \/opt\/RAM-.*-base\.lz4 \])/); print}
+        END {if (p) print c}' /etc/grub.d/40_custom |
+        awk -v a="menuentry 'RAM-$1-base' {" -v b="menuentry '$_xz' {" -v g="menuentry '$_grub' {" \
+            '$0 == a || $0 == b || $0 == g {skip = 1} !skip {print} skip && $0 == "}" {skip = 0}' > /tmp/40.$TMP_LABEL
+    if [ -f /opt/RAM-$1-loader.img ]; then
+        _load="	initrd	/opt/RAM-$1-loader.img
+$_check"
+        _ram_entry_text "RAM-$1-base" $1 "$_load" "$_tpm" " u_base=/opt/RAM-$1-base" >> /tmp/40.$TMP_LABEL
+        _ram_entry_text "$_xz" $1 "$_load" "$_tpm" " u_base=/opt/RAM-$1-base.gz" >> /tmp/40.$TMP_LABEL
+        _ram_entry_text "$_grub" $1 "$_initrd
+$_check" "$_tpm" >> /tmp/40.$TMP_LABEL
+    else
+        _ram_entry_text "RAM-$1-base" $1 "$_initrd
+$_check" "$_tpm" >> /tmp/40.$TMP_LABEL
+        _ram_entry_text "$_xz" $1 "	initrd	/opt/RAM-$1-base.gz
+$_check" "$_tpm" >> /tmp/40.$TMP_LABEL
     fi
-    if [ "`fgrep "'RAM-$1-base'" /etc/grub.d/40_custom`" ]; then
-        if [ "$_tpm" ] && [ ! "`grep -A1 "^menuentry 'RAM-$1-base'" /etc/grub.d/40_custom | grep 'rmmod tpm'`" ]; then
-            echo "rmmod tpm -> RAM-$1-base (/etc/grub.d/40_custom)" # 前に作った項目にも足す
-            awk -v h="menuentry 'RAM-$1-base' {" -v t="$_tpm" '{print} $0 == h {print t}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
-            cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom # mv だと40_customの実行権が消える
-        fi
-        if [ ! "`fgrep "'RAM-$1-base (xz)'" /etc/grub.d/40_custom`" ]; then # 前に作った項目も .lz4 を既定に
-            echo "initrd .lz4 -> RAM-$1-base, + RAM-$1-base (xz) (/etc/grub.d/40_custom)"
-            awk -v o="	initrd	/opt/RAM-$1-base.gz" -v n="$_initrd" '$0 == o {print n; next} {print}' /etc/grub.d/40_custom > /tmp/40.$TMP_LABEL
-            cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom
-            _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz
-$_check" "$_tpm" >> /etc/grub.d/40_custom
-        fi
-        return
+    if ! cmp -s /tmp/40.$TMP_LABEL /etc/grub.d/40_custom; then
+        echo "RAM-$1-base (/etc/grub.d/40_custom)"
+        cat /tmp/40.$TMP_LABEL > /etc/grub.d/40_custom # mv だと40_customの実行権が消える
     fi
-    _ram_entry_text "RAM-$1-base" $1 "$_initrd
-$_check" "$_tpm" >> /etc/grub.d/40_custom
-    _ram_entry_text "RAM-$1-base (xz)" $1 "	initrd	/opt/RAM-$1-base.gz
-$_check" "$_tpm" >> /etc/grub.d/40_custom
 }
 
-_ram_entry_text() { # 起動項目 $1（カーネル $2、initrd の行 $3、tpm の行 $4）
+_ram_entry_text() { # 起動項目 $1（カーネル $2、initrd の行 $3、tpm の行 $4、linux の行に足すもの $5）
     cat <<EOF
 menuentry '$1' {
 $4
@@ -1354,7 +1539,7 @@ $4
 	insmod ext2
 	search --no-floppy --fs-uuid --set=root $DEBIAN_ROOT_UUID
 	echo	'Loading base:vmlinuz-$2 from $DEBIAN_ROOT_UUID ...'
-	linux	/boot/vmlinuz-$2 root=/dev/ram0 ro u_root=$DEBIAN_ROOT_UUID
+	linux	/boot/vmlinuz-$2 root=/dev/ram0 ro u_root=$DEBIAN_ROOT_UUID$5
 	echo	'Loading initial ramdisk ...'
 $3
 	savedefault
@@ -1380,6 +1565,7 @@ _update_base() {
     done
     if [ -f "$_x" ] && [ ! "`ls -t $_x /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
         _base_more_or_later $_new_base
+        _ram_loader $_new_module
         _ram_entry $_new_module # カーネルより新しいbaseがあれば作り直さない
         return
     fi
@@ -1470,6 +1656,7 @@ _update_base() {
     _base_more_or_later $_new_base
     df /
     ls -l /opt/RAM-*
+    _ram_loader $_new_module
     _ram_entry $_new_module
 }
 

@@ -459,6 +459,60 @@ class UshTest(unittest.TestCase):
         self.assertEqual(bios_initrd_max(bytes(h)), 0x37FEF000 - 0x100000 - 50003968)
         self.assertIsNone(bios_initrd_max(bytes(0x68)))
 
+    def test_ram_entry_loader(self):
+        from types import SimpleNamespace
+        from usilic.ush import kernel
+        old = ("menuentry 'Other' {\n\tx\n}\n"
+               "menuentry 'RAM-7.3.1+4gb-base' {\n\tlinux\t/boot/vmlinuz-7.3.1+4gb root=/dev/ram0 ro u_root=R\n"
+               "\tif [ -f /opt/RAM-7.3.1+4gb-base.lz4 ]; then initrd /opt/RAM-7.3.1+4gb-base.lz4; "
+               "else initrd /opt/RAM-7.3.1+4gb-base.gz; fi\n\tsavedefault\n}\n"
+               "menuentry 'RAM-7.3.1+4gb-base (xz)' {\n\tinitrd\t/opt/RAM-7.3.1+4gb-base.gz\n\tsavedefault\n}\n")
+        system = fake(files={'/etc/grub.d/40_custom': old})
+        env = SimpleNamespace(system=system, on_ubuntu=True, debian_root_uuid='R')
+        kernel.ram_entry(env, '7.3.1+4gb', True)
+        text = system.files['/etc/grub.d/40_custom']
+        self.assertEqual(text.count("menuentry 'RAM-7.3.1+4gb-base' {"), 1)
+        self.assertEqual(text.count("menuentry 'RAM-7.3.1+4gb-base (xz)' {"), 1)
+        self.assertEqual(text.count("menuentry 'RAM-7.3.1+4gb-base (GRUB)' {"), 1)
+        self.assertIn("menuentry 'Other' {", text)
+        self.assertIn('ro u_root=R u_base=/opt/RAM-7.3.1+4gb-base\n', text)
+        self.assertIn('ro u_root=R u_base=/opt/RAM-7.3.1+4gb-base.gz\n', text)
+        self.assertEqual(text.count('\tinitrd\t/opt/RAM-7.3.1+4gb-loader.img\n' + kernel.INITRD_CHECK), 2)
+        kernel.ram_entry(env, '7.3.1+4gb', True)                         # 2回目は変わらない
+        self.assertEqual(system.files['/etc/grub.d/40_custom'], text)
+        kernel.ram_entry(env, '7.3.1+4gb', False)                        # 読み込み用が無ければ前の形
+        text = system.files['/etc/grub.d/40_custom']
+        self.assertNotIn('u_base=', text)
+        self.assertNotIn('(GRUB)', text)
+        self.assertEqual(text.count(kernel.INITRD_CHECK), 2)
+
+    def test_ram_loader(self):
+        from types import SimpleNamespace
+        from usilic.ush import kernel
+        system = fake()
+        system.results['dpkg-query -W -f=${Status} dracut'] = (0, 'install ok installed')
+        log = SimpleNamespace(lines=[])
+        log.add = log.lines.append
+        env = SimpleNamespace(system=system)
+        self.assertFalse(kernel.ram_loader(env, log, '7.3.1+4gb', lambda s: None))  # 作れなかった
+        self.assertIn(['dracut', '--force', '--no-hostonly', '--add', 'u-base', '--omit', kernel.DRACUT_U_BASE_OMIT,
+                       '/opt/RAM-7.3.1+4gb-loader.img', '7.3.1+4gb'], system.calls)
+        self.assertIn('u_base=', system.files['/etc/u-base/u-base.sh'])
+        self.assertIn('/usr/lib/dracut/modules.d/98u-base/u-base.service', system.files)
+        self.assertIn("'RAM-7.3.1+4gb-base' loads the base with GRUB", log.lines[0])
+        system.files.update({'/opt/RAM-7.3.1+4gb-loader.img': '', 'mtime:/opt/RAM-7.3.1+4gb-loader.img': 9,
+                             'mtime:/boot/vmlinuz-7.3.1+4gb': 5, 'mtime:/etc/u-base/u-base.sh': 5})
+        system.calls = []
+        self.assertTrue(kernel.ram_loader(env, log, '7.3.1+4gb', lambda s: None))   # 新しければ作り直さない
+        self.assertFalse([c for c in system.calls if c[0] == 'dracut'])
+        system = fake(files={'/etc/initramfs-tools/initramfs.conf': 'MODULES=dep\n'})  # Debian(initramfs-tools)
+        system.results['dpkg-query -W -f=${Status} dracut'] = (1, '')
+        env.system = system
+        kernel.ram_loader(env, log, '6.12.57+4gb', lambda s: None)
+        self.assertIn(['mkinitramfs', '-d', '/etc/u-base/initramfs-tools', '-o', '/opt/RAM-6.12.57+4gb-loader.img',
+                       '6.12.57+4gb'], system.calls)
+        self.assertIn('/etc/u-base/initramfs-tools/scripts/init-premount/u-base', system.files)
+
     def test_options_list(self):
         code, out = run(fake(), '--list')
         self.assertEqual(code, 0)

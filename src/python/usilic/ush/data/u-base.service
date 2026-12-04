@@ -1,0 +1,15 @@
+[Unit]
+Description=Extract the RAM base (u_base=) to /dev/ram0
+DefaultDependencies=no
+ConditionKernelCommandLine=u_base
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=initrd-root-device.target systemd-fsck-root.service sysroot.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutSec=0
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/console
+ExecStart=/usr/bin/u-base.sh

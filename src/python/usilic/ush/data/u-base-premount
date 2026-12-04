@@ -1,0 +1,9 @@
+#!/bin/sh
+# U.sh -u が作る（initramfs-tools の scripts/init-premount/u-base）。root=/dev/ram0 をマウントする前に土台を展開する
+PREREQ="udev"
+prereqs() { echo "$PREREQ"; }
+case $1 in
+prereqs) prereqs; exit 0 ;;
+esac
+/usr/bin/u-base.sh
+exit 0

@@ -33408,6 +33408,28 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1501. **-u: RAM の土台は initramfs の中で /dev/ram0 へ展開し、GRUB には小さな読み込み用の initramfs（RAM-*-loader.img）だけを読ませる（2026-12-04、src/U_proto.sh・src/U_sh.txt・src/python）**
+    - 経緯: 項目1500 の後、ユーザーから報告があった（直接）。Enter で再起動できるようになったが、症状は変わらない。土台は 690,641,160B（+4gb）と 703,049,132B（+8gb）。H67M の BIOS モードの GRUB で `lsmmap` を見せてもらった。896MiB より下では、512MiB（0x20000000、2MiB）と 1GiB の少し上（0x40004000、4KiB）が予約されていた。Sandy Bridge の内蔵GPUのために BIOS が取っておくページで、ひと続きの空きは、カーネルの上〜512MiB（約440〜480MiB）と 514MiB〜約896MiB（約382MiB）しかない。BIOS の GRUB 2.12 以降は、initrd を約896MiBより下のひと続きの空きに置く。そのため土台が入らず、「couldn't find suitable memory target」になった（項目1490 の上限の計算は、下が全部空いている前提だった）。録画機（GA-H67M-D2-B3）の GRUB 2.06 で 1.87GB が起動していたのは、計算のあふれで 1GiB より上に置いていたため。選べる直し方を3つ挙げ、ユーザーが判断した（直接、「Aでよろしく」）: GRUB には小さな initrd だけを読ませ、その中で土台を区画から読んで展開する。
+    - 新しい `_ram_loader カーネル`（Python 版 kernel.ram_loader）: /opt/RAM-カーネル-loader.img を作る。カーネルより古いか、/etc/u-base/u-base.sh が変わった時だけ作り直す。
+        - dracut があれば dracut で作る（Ubuntu）。モジュールは /usr/lib/dracut/modules.d/98u-base で、check() が 255 を返すので、ふだんの initrd には入らない。`--no-hostonly --add u-base --omit "$U_BASE_OMIT"`（画面・ネットワーク等を外す）。
+        - dracut が無ければ initramfs-tools で作る（Debian）。/etc/initramfs-tools を /etc/u-base/initramfs-tools へ写し、そこにだけ hooks/u-base と scripts/init-premount/u-base を足して、`MODULES=most` にする。`mkinitramfs -d` で作る。
+        - 作れなければ、ログに出して前の形の項目にする。
+    - u-base.sh（initramfs の中）: 起動オプション u_base= があれば動く。
+        - u_root= の区画（/dev/disk/by-uuid、60秒まで待つ）を読み取り専用でマウントする。
+        - 土台（u_base=。拡張子が無ければ .lz4、無ければ .gz）を、lz4 か xz（-T0。だめなら gzip）で /dev/ram0 へ書いて、区画を外す。
+        - その後は root=/dev/ram0 がいつもどおりマウントされる。土台の中・rc.local は変えない。
+        - dracut では systemd の u-base.service（sysroot.mount・systemd-fsck-root.service より前）で動かす。initramfs-tools では init-premount で動かす。
+        - 失敗したら、知らせて Enter を待ち、sysrq で再起動する。
+    - `_ram_entry`: 読み込み用の initramfs があれば、3つの項目を作る。
+        - 「RAM-*-base」: initrd は loader.img、u_base=/opt/RAM-*-base（.lz4 があれば .lz4）。
+        - 「(xz)」: u_base=…base.gz。
+        - 「(GRUB)」: GRUB が土台を直に読む前の形。
+        - 作るたびに、そのカーネルの3つを除いてから書き直す。無ければ前の形の2つ。項目名「RAM-*+?gb-base」は変えないので、saved_entry 等はそのまま。
+    - 確かめたこと:
+        - Python 版: test_ram_entry_loader と test_ram_loader を足した（書き直し・2回目で変わらない・前の形・dracut と mkinitramfs の呼び出し）。
+        - シェル版: _ram_entry を手元で試した。作り物の 40_custom で、Python 版と同じ3つの項目になり、2回目は変わらなかった。5つの中身（u-base.sh 等）が Python 版の data と同じことも確かめた。
+        - 実機（dracut・initramfs-tools での作成と、H67M の BIOS・UEFI での起動）はまだ。
+
 1500. **RAM-*-base の起動項目: initrd が読めなければ Enter を待って再起動する（2026-12-04、src/U_proto.sh・src/python）**
     - 経緯: ユーザーから報告があった（直接）。Ubuntu の USB を H67M で起動した。UEFI では問題無いが、BIOS モードでは .lz4・(xz) のどちらも「Loading initial ramdisk ... / error: couldn't find suitable memory target. / Press any key to continue...」になった。その間に Ctrl+Alt+Del を押せないと処理が進み、panic になってキーが利かなくなる。ユーザーから依頼があった（直接）:「Press...のところで待ち続けるようにはできない？」。
     - GRUB の「Press any key to continue...」（grub_wait_after_message()）は 10 秒で切れる。待ち時間は変えられない。その後、linux は読めているので、initrd の無いまま起動して panic していた。

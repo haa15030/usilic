@@ -407,41 +407,107 @@ def add_initrd_check(text):
     return '\n'.join(out)
 
 
-def ram_entry(env, module):
-    """_ram_entry(): RAM-module-baseの起動項目を40_customへ(u_root=はrc.localがDEBIAN区画として使う)。"""
+U_BASE_DIR = '/etc/u-base'
+DRACUT_U_BASE = '/usr/lib/dracut/modules.d/98u-base'
+# 読み込み用のinitramfsに要らないdracutのモジュール(画面・ネットワーク等、大きくなるだけ)
+DRACUT_U_BASE_OMIT = 'plymouth drm network nfs iscsi nbd lvm mdraid dmraid crypt multipath fcoe'
+
+
+def ram_loader(env, log, module, out):
+    """_ram_loader(): moduleのカーネルで、RAMの土台を/dev/ram0へ展開する小さなinitramfs(/opt/RAM-module-loader.img)を
+    作る。作れればTrue。
+    2026-12-04、直接のユーザー報告・依頼: BIOSのH67M(i7-3770、Sandy Bridge)で、UbuntuのRAM-*-base(約670MiB)が
+    「couldn't find suitable memory target」で読めなかった。BIOSのGRUB 2.12以降はinitrdを約896MiBより下のひと続きの
+    空きに置くが、lsmmapでは512MiB(2MiB)と1GiB(4KiB)の所が予約されていて、一番大きな空きでも約480MiBだった
+    (Sandy Bridgeの内蔵GPUのため)。GRUBにはこれ(数十MB)だけを読ませ、土台はinitramfsの中でカーネルが区画から読んで
+    展開する(u-base.sh、起動オプションu_base=)。dracutがあればdracut(Ubuntu)、無ければinitramfs-tools(Debian)で。"""
+    from .update import data
     system = env.system
-    custom = system.read_text('/etc/grub.d/40_custom') or ''
+    img = '/opt/RAM-%s-loader.img' % module
+    script = U_BASE_DIR + '/u-base.sh'
+    system.makedirs(U_BASE_DIR)
+    if system.read_text(script) != data('u-base.sh'):
+        system.write_text(script, data('u-base.sh'), 0o755)
+    newest = max(system.mtime('/boot/vmlinuz-' + module) or 0, system.mtime(script) or 0)
+    if system.exists(img) and (system.mtime(img) or 0) > newest:
+        return True
+    if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', 'dracut']):
+        system.makedirs(DRACUT_U_BASE)
+        system.write_text(DRACUT_U_BASE + '/module-setup.sh', data('u-base-module-setup.sh'), 0o755)
+        system.write_text(DRACUT_U_BASE + '/u-base.service', data('u-base.service'), 0o644)
+        system.write_text(DRACUT_U_BASE + '/u-base.sh', data('u-base.sh'), 0o755)
+        argv = ['dracut', '--force', '--no-hostonly', '--add', 'u-base', '--omit', DRACUT_U_BASE_OMIT, img, module]
+    else:
+        conf = U_BASE_DIR + '/initramfs-tools'  # ふだんの/etc/initramfs-toolsには足さない
+        system.run(['rm', '-rf', conf])
+        system.run(['cp', '-a', '/etc/initramfs-tools', conf])
+        system.makedirs(conf + '/hooks')
+        system.makedirs(conf + '/scripts/init-premount')
+        system.write_text(conf + '/hooks/u-base', data('u-base-hook'), 0o755)
+        system.write_text(conf + '/scripts/init-premount/u-base', data('u-base-premount'), 0o755)
+        text = system.read_text(conf + '/initramfs.conf') or ''
+        text = re.sub(r'^MODULES=.*$', 'MODULES=most', text, flags=re.M)  # どの機械でも(USB等)
+        system.write_text(conf + '/initramfs.conf', text)
+        argv = ['mkinitramfs', '-d', conf, '-o', img, module]
+    out(' '.join(argv))
+    if system.stream(argv, out) != 0 or not system.exists(img):
+        system.run(['rm', '-f', img])
+        log.add("-u: %s: not made ('RAM-%s-base' loads the base with GRUB)." % (img, module))
+        return False
+    return True
+
+
+def remove_entries(text, titles):
+    """40_customから、名前がtitlesの起動項目(menuentry '名前' {から}まで)を除く。"""
+    heads = set("menuentry '%s' {" % t for t in titles)
+    out, skip = [], False
+    for line in text.split('\n'):
+        if line in heads:
+            skip = True
+        if not skip:
+            out.append(line)
+        elif line == '}':
+            skip = False
+    return '\n'.join(out)
+
+
+def ram_entry(env, module, loader=False):
+    """_ram_entry(): RAM-module-baseの起動項目を40_customへ(u_root=はrc.localがDEBIAN区画として使う)。
+    loader(/opt/RAM-module-loader.img、ram_loader())があれば、GRUBはそれだけを読み、土台はinitramfsの中で展開する
+    (u_base=、.lz4が無ければ.gz)。「(xz)」は.gzを。GRUBが土台をinitrdとして読む前の形も「(GRUB)」として残す。
+    loaderが無ければ前の形(「RAM-module-base」と「(xz)」)。作るたびに、この3つを除いてから書き直す。"""
+    system = env.system
+    before = system.read_text('/etc/grub.d/40_custom') or ''
+    # initrdが読めなければEnterを待って再起動する(GRUBの「Press any key」は10秒で切れ、initrdの無いまま起動してpanicして
+    # いた、2026-12-04の直接のユーザー報告・依頼、U.shと同じ)。前に作った項目にも足す
+    custom = add_initrd_check(before)
     # UbuntuのGRUB(2.14、UEFI)は、読み込むファイルをTPMに記録するためにinitrdを丸ごともう一度読み込むので、
     # RAM-*-base.gz(600MB前後)で「out of memory」になった(DebianのGRUBでは読めた)。UEFIの時はtpmを外す
     tpm = '\tif [ "$grub_platform" = efi ]; then rmmod tpm; fi\n' if env.on_ubuntu else ''
-    head = "menuentry 'RAM-%s-base' {\n" % module
     # .lz4(RAM_BASE_MORE)があればそちらを既定に、.gz(xz)を読む「(xz)」の項目も(2026-12-01、U.shと同じ)
-    gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % module
+    gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % module + INITRD_CHECK
     lz4 = ('\tif [ -f /opt/RAM-{m}-base.lz4 ]; then initrd /opt/RAM-{m}-base.lz4; '
-           'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=module)
-    # initrdが読めなければEnterを待って再起動する(GRUBの「Press any key」は10秒で切れ、initrdの無いまま起動してpanicして
-    # いた、2026-12-04の直接のユーザー報告・依頼、U.shと同じ)。前に作った項目にも足す
-    custom = add_initrd_check(custom)
-    if custom != (system.read_text('/etc/grub.d/40_custom') or '') and custom:
-        system.write_text('/etc/grub.d/40_custom', custom)
-    gz += INITRD_CHECK
-    lz4 += INITRD_CHECK
+           'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=module) + INITRD_CHECK
     uuid = env.debian_root_uuid
 
-    def text(title, initrd):
+    def text(title, initrd, option=''):
         return ("menuentry '{n}' {{\n{t}\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n"
                 "\tsearch --no-floppy --fs-uuid --set=root {u}\n\techo\t'Loading base:vmlinuz-{m} from {u} ...'\n"
-                "\tlinux\t/boot/vmlinuz-{m} root=/dev/ram0 ro u_root={u}\n\techo\t'Loading initial ramdisk ...'\n"
-                "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd)
-    xz = 'RAM-%s-base (xz)' % module
-    if "'RAM-%s-base'" % module in custom:
-        if tpm and head in custom and not custom.split(head, 1)[1].startswith(tpm):
-            custom = custom.replace(head, head + tpm, 1)  # 前に作った項目にも
-            system.write_text('/etc/grub.d/40_custom', custom)
-        if "'%s'" % xz not in custom:  # 前に作った項目も.lz4を既定に
-            system.write_text('/etc/grub.d/40_custom', custom.replace(gz, lz4) + text(xz, gz))
-        return
-    system.append_text('/etc/grub.d/40_custom', text('RAM-%s-base' % module, lz4) + text(xz, gz))
+                "\tlinux\t/boot/vmlinuz-{m} root=/dev/ram0 ro u_root={u}{o}\n\techo\t'Loading initial ramdisk ...'\n"
+                "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd, o=option)
+    base = 'RAM-%s-base' % module
+    xz, by_grub = base + ' (xz)', base + ' (GRUB)'
+    if loader:
+        load = '\tinitrd\t/opt/RAM-%s-loader.img\n' % module + INITRD_CHECK
+        entries = (text(base, load, ' u_base=/opt/%s' % base) + text(xz, load, ' u_base=/opt/%s.gz' % base) +
+                   text(by_grub, lz4))
+    else:
+        entries = text(base, lz4) + text(xz, gz)
+    custom = remove_entries(custom, (base, xz, by_grub))
+    if custom and not custom.endswith('\n'):
+        custom += '\n'
+    if custom + entries != before:
+        system.write_text('/etc/grub.d/40_custom', custom + entries)
 
 
 def update_base_image(env, log, gb, out, lap, later=None):
@@ -467,7 +533,7 @@ def update_base_image(env, log, gb, out, lap, later=None):
             base_more(env, log, base, out, lap)
         else:
             _later(env, base, out, later)
-        ram_entry(env, module)  # カーネルより新しいbaseがあれば作り直さない
+        ram_entry(env, module, ram_loader(env, log, module, out))  # カーネルより新しいbaseがあれば作り直さない
         return
     strage = env.strage or env.mnt_debian
     loop0, loop1, shm0 = env.tmp + '/loop0', env.tmp + '/loop1', env.tmp + '/shm0'
@@ -532,7 +598,7 @@ def update_base_image(env, log, gb, out, lap, later=None):
     else:
         _later(env, base, out, later)
     out(system.output(['df', '/']).rstrip('\n'))
-    ram_entry(env, module)
+    ram_entry(env, module, ram_loader(env, log, module, out))
 
 
 def _later(env, base, out, later):

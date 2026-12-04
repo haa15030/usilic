@@ -1,0 +1,15 @@
+#!/bin/sh
+# U.sh -u が作る（initramfs-tools の hooks/u-base、RAM-*-loader.img を作る時の設定のディレクトリにだけ置く）
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case $1 in
+prereqs) prereqs; exit 0 ;;
+esac
+. /usr/share/initramfs-tools/hook-functions
+copy_file script /etc/u-base/u-base.sh /usr/bin/u-base.sh
+for b in /usr/bin/xz /usr/bin/lz4; do
+    if [ -x $b ]; then
+        copy_exec $b $b
+    fi
+done
+exit 0
