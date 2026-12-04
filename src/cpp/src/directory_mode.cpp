@@ -550,6 +550,21 @@ bool DirectoryMode::refresh() {
   return true;
 }
 
+bool DirectoryMode::refreshKeepingMarks() {
+  std::set<std::string> marked;
+  for (int index : markedIndices_)
+    if (index >= 0 && index < static_cast<int>(entries_.size())) marked.insert(entries_[index].name);
+  std::vector<std::string> transient = transientMarkedNames();
+  int top = view_.topIndex();
+  if (!refresh()) return false;
+  for (std::size_t i = 0; i < entries_.size(); i++)
+    if (marked.count(entries_[i].name)) markedIndices_.insert(static_cast<int>(i));
+  if (!transient.empty()) setTransientMarkedNames(transient);
+  view_.setTopIndex(top);
+  view_.redraw();
+  return true;
+}
+
 bool DirectoryMode::goToParent() {
   std::string target = parentDirectory(currentDirectory_);
   if (target == currentDirectory_) return false;  // 既にルート("/")にいる、legacy自身のそこでの何もしない挙動に合わせている

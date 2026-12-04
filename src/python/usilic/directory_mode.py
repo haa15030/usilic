@@ -232,6 +232,20 @@ class DirectoryMode:
         self.set_filename_only(not self.filename_only)
         return True
 
+    def refresh_keeping_marks(self):
+        """SHELLから^Gで戻った時(C++のDirectoryMode::refreshKeepingMarks()、2026-12-04の直接のユーザー依頼): lsを再実行し、
+        選択(名前で、SHELLで消えた名前は落ちる)と画面の一番上の行も残す。"""
+        marked = {self.entries[i].name for i in self.marks if 0 <= i < len(self.entries)}
+        temporary, top = self.temporary_marks, self.view.top_index
+        if not self.refresh():
+            return False
+        self.marks = {i for i, entry in enumerate(self.entries) if entry.name in marked}
+        self.temporary_marks = temporary and bool(self.marks)
+        self.view.top_index = top
+        self.view.clamp()
+        self.view.ensure_cursor_visible()
+        return True
+
     def refresh(self):
         """DirectoryMode::refresh(): 読み直して、カーソルは同じ名前の項目へ(並べ替えても付いて行く)。"""
         before = self.selected_entry()

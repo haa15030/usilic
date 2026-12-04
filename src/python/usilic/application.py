@@ -941,6 +941,10 @@ class Application:
             self.move_to_file_directory(self.file_mode.current_file)
         if self.current_mode == ARCHIVE and not self.archives:
             self.current_mode = DIRECTORY
+        if leaving == SHELL and self.current_mode == DIRECTORY:
+            # SHELLで消した・作ったファイルを一覧に反映する(C++のreturnFromShell()、2026-12-04の直接のユーザー依頼
+            # "（ls）からSHELLへ移動後、`rm ._*^M`とかやったあと、^Gで（ls）へ戻っても削除されてないのでlsを再実行して")
+            self.directory_mode.refresh_keeping_marks()
         return True
 
     def selected_source_path(self):

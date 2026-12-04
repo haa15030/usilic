@@ -134,6 +134,10 @@ class DirectoryMode {
   // pngに戻る）"――3行離れた後リフレッシュすると、そのまま留まる
   // 代わりに古い位置へスナップして戻ってしまう)。
   bool refresh();
+  // 2026-12-04、直接のユーザー依頼("（ls）からSHELLへ移動後、`rm ._*^M`とかやったあと、^Gで（ls）へ戻っても削除されて
+  // ないのでlsを再実行してから（ls）へ戻るようにして"): refresh()と同じく`ls`を再実行し、マーク(名前で)と画面の
+  // 一番上の行も残す(SHELLで消えた名前のマークは落ちる)。
+  bool refreshKeepingMarks();
 
   // K-19(^O^K、M_m): currentDirectory()の親へ直接ジャンプする。
   // openSelected()が「../」エントリに対して行うのと同じ方法でModeStack

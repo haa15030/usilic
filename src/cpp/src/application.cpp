@@ -12162,6 +12162,10 @@ bool Application::returnFromShell() {
   // プロンプトのカレット)を、新しい画面のコンテンツの上に浮かせた
   // まま表示し続けてしまう。
   display_.hideVisibleCursor();
+  // 2026-12-04、直接のユーザー依頼("（ls）からSHELLへ移動後、`rm ._*^M`とかやったあと、^Gで（ls）へ戻っても削除されて
+  // ないのでlsを再実行してから（ls）へ戻るようにして"): SHELLでファイルを消した・作った等を一覧に反映する
+  // (DirectoryMode::refreshKeepingMarks()、マークと位置は残す)。
+  if (shellReturnMode_ == ApplicationMode::Directory) directoryMode_.refreshKeepingMarks();
   activeView().redraw();
   // 一時停止されていた「直接アクティブな」プロンプト(promptKind_、
   // suspendedActivePromptKind_自身の宣言コメント参照)を復元する
