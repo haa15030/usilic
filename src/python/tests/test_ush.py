@@ -82,6 +82,15 @@ class UshTest(unittest.TestCase):
         self.assertIn('9: Invalid No. (1-4)', out)
         self.assertNotIn('/mnt/9', system.mounted)
 
+    def test_f_unmount_disks(self):
+        system = fake(mounted={'/tmp/sdc3': '/dev/sdd1', '/data': '/dev/nvme0n1p3'},
+                      files={'/etc/fstab': FSTAB + 'UUID=DATA /data ext4 defaults 0 2\n'})
+        code, out = run(system, '-f', '-')
+        self.assertNotIn('/tmp/sdc3', system.mounted)           # 手でマウントしたもの(2026-12-05)
+        self.assertNotIn('/media/usilic/CCC', system.mounted)
+        self.assertIn('/data', system.mounted)                  # fstabで起動の時にマウントするものは残す
+        self.assertIn('umount /tmp/sdc3', out)
+
     def test_f_unmount_all(self):
         system = fake(mounted={'/mnt/1': '/dev/sda3'}, links={'/mnt/3': '/media/usilic/CCC'})
         system.dirs.add('/mnt/1')
@@ -89,7 +98,7 @@ class UshTest(unittest.TestCase):
         self.assertNotIn('/mnt/1', system.mounted)
         self.assertNotIn('/mnt/3', system.links)
         self.assertIn(['rmdir', '/mnt/1'], system.calls)
-        self.assertEqual(system.mounted.get('/media/usilic/CCC'), '/dev/sdc1')  # /mnt/番号の行き先は外さない
+        self.assertNotIn('/media/usilic/CCC', system.mounted)  # /mnt/番号の行き先も/dev/sd*なら外す(2026-12-05)
 
     def test_v(self):
         system = fake(links={'/mnt/3': '/media/usilic/CCC'})

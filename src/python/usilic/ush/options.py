@@ -62,6 +62,26 @@ def list_mnt_no(env):
     return lines
 
 
+def umount_disks(env, log, out):
+    """_umount_disks(): 「-f -」: 他にマウントされている/dev/sd*・/dev/nvme*も全部外す(手でmountしたもの等)。/と、fstabで
+    起動の時にマウントするもの(noautoでないもの、SSDから起動した時の/boot/efi等)は除く。外せなければログへ(止めない)。
+    2026-12-05、直接のユーザー依頼:「`-f -`でも残ってしまうので、同オプションでは、現状マウント状態の/dev/sd*(および/dev/nvme*)があれば全てアンマウントでよろしく。」(-f で選べなかった USB の区画を手で /tmp/sdc3 にマウントしていた)。"""
+    system = env.system
+    auto = set()
+    for line in (system.read_text('/etc/fstab') or '').splitlines():
+        f = line.split()
+        if len(f) >= 4 and not f[0].startswith('#') and 'noauto' not in f[3].split(','):
+            auto.add(f[1])
+    targets = sorted((m for d, m, _, _ in system.mounts() if d.startswith(('/dev/sd', '/dev/nvme'))), reverse=True)
+    for target in targets:
+        if target == '/' or target in auto:
+            continue
+        out('umount %s' % target)
+        code, message = system.run(['umount', target])
+        if code != 0:
+            log.add("-f -: %s: can't umount. %s" % (target, (message.splitlines() or [''])[0]))
+
+
 def file_system(env, log, args, ask, out):
     """-f(file_system()): マウントできる区画(-aと同じ一覧+vfat)から番号を選んで/mnt/番号へ。「-f -」で全部外す。
     fstabは書き換えない(再起動すれば無くなる)。もうどこかにマウントされている区画は、/mnt/番号をそこへのリンクに。"""
@@ -84,6 +104,7 @@ def file_system(env, log, args, ask, out):
                     system.rmdir(path)
         from .main import unmount_all
         unmount_all(env, log)
+        umount_disks(env, log, out)
         return
     if args:
         log.add("-f %s: Invalid option ('. U -f' or '. U -f -')." % args[0])

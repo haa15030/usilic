@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1508. **-f -: 他にマウントされている /dev/sd*・/dev/nvme* も全部外す**（2026-12-05、直接のユーザー依頼）
+   ユーザー:「-fが使えないので`mkdir /tmp/sdc3; sudo mount /dev/sdc3 /tmp/sdc3`でコピーしたんだが、`-f -`でも残ってしまうので、同オプションでは、現状マウント状態の/dev/sd*（および/dev/nvme*）があれば全てアンマウントでよろしく。」。
+   _umount_disks（Python 版は options.umount_disks()）: 「-f -」で、/mnt/番号・ビルド用イメージ・STRAGE・（RAMDISK なら）/boot/efi・DEBIAN区画を外した後、findmnt（/proc/mounts）で SOURCE が /dev/sd*・/dev/nvme* のものを、深いマウントポイントから順に umount する。/ と、/etc/fstab で起動の時にマウントするもの（noauto でないもの。SSD から起動した時の /boot/efi 等）は除く。外せない時（使用中等）はログへ書いて続ける（_fs は使わない、U.sh を終えない）。デスクトップが /media/〜 にマウントしたもの（/mnt/番号 のリンクの行き先）も外れる（前は外さなかった）。src/U_sh.txt の -f の説明も。テスト: test_f_unmount_disks を足し、test_f_unmount_all の /media/usilic/CCC を「外れる」に。
+
 1507. **-f: DEBIAN区画も一覧に出す（/ にマウントされている時は除く）**（2026-12-05、直接のユーザー報告）
    ユーザー:「USBをマウントするのに. U -fでやりたかったんだが、/dev/sdc3（ubuntu-USBのNONE-KERNEL）が出て来ないので選べない。」。H67M を Ubuntu の USB で起動（RAMDISK）していて、sdc3 はその DEBIAN区画（DEBIAN_ROOT_UUID）。_list_strage（Python 版は parts.list_strage()）は、-a（STRAGE を選ぶ）と共通で DEBIAN区画をいつも除いていた。
    -f の時だけ（U_LIST_DEBIAN=y、Python 版は list_parts(…, with_debian=True)）、DEBIAN区画も出す。ただし / にマウントされている時（SSD 等から直に起動）は出さない。/mnt/ubuntu 等にマウント済みなら、今までどおり /mnt/番号 をそこへのリンクにする。-a は今までどおり出さない。src/U_sh.txt の -f の説明も。テスト: test_f_list・test_f_mount_and_link・test_f_invalid_number を新しい番号に（DEBIAN区画が 2) に入る）。

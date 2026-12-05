@@ -3644,6 +3644,7 @@ file_system() { # -f) マウントできる区画（-a と同じ一覧＋vfat）
 		fi
 	    done
 	fi
+	_umount_disks
 	for _dir in $mnt_strage $MNT_DEBIAN
 	do
 	    if mountpoint -q $_dir 2>/dev/null && [ "`_cwd_in $_dir`" ]; then
@@ -3697,6 +3698,23 @@ file_system() { # -f) マウントできる区画（-a と同じ一覧＋vfat）
 	fi
     done < $_sel
     rm -f $_sel
+}
+
+_umount_disks() { # -f -: 他にマウントされている /dev/sd*・/dev/nvme* も全部外す（手で mount したもの等）。/ と、fstab で起動の時に
+    # マウントするもの（noauto でないもの、SSD から起動した時の /boot/efi 等）は除く。外せなければログへ（止めない）
+    # 2026-12-05、直接のユーザー依頼:「`-f -`でも残ってしまうので、同オプションでは、現状マウント状態の/dev/sd*（および/dev/nvme*）があれば全てアンマウントでよろしく。」（-f で選べなかった USB の区画を手で /tmp/sdc3 にマウントしていた）
+    local _dir
+
+    findmnt -rn -o TARGET,SOURCE | awk '$2 ~ /^\/dev\/(sd|nvme)/ {print $1}' | sort -r | while read _dir
+    do
+	if [ "$_dir" = "/" ] || [ "`awk -v d="$_dir" '$1 !~ /^#/ && $2 == d && $4 !~ /noauto/' /etc/fstab`" ]; then
+	    continue
+	fi
+	echo "umount $_dir (`findmnt -no SOURCE $_dir | head -n1`)"
+	if ! umount $_dir 2>/tmp/error.$TMP_LABEL; then
+	    echo "-f -: $_dir: can't umount. `head -n1 /tmp/error.$TMP_LABEL` : $LINENO" >> /tmp/log.$TMP_LABEL
+	fi
+    done
 }
 
 _list_mnt_no() { # -v: -f でマウントした /mnt/番号 の素性と中身

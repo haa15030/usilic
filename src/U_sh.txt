@@ -99,7 +99,7 @@ rescue の控え等も置くなら、Debian 13 で 70GB、Ubuntu 26.10 で 80GB 
 ④   -c [dir]㊿：⑲DEBIAN区画（または dir）へ arch-chroot㊿#
 ④   -d㊿：⑲8GB-base か 8GB のデスクトップのホストの上でデスクトップを選んで入れ、?GB-名前.img に保存（STRAGE が要る）㊿#
 ④   -e㊿：⑲NONE-KERNEL で、-u で作ったものを消して DEBIAN.u の状態へ戻す㊿#
-④   -f [-]㊿：⑲区画を選んで /mnt/番号 へマウント（DEBIAN区画も、/ でなければ。- で全部外す。/mnt/番号 の他に、DEBIAN区画の /mnt/debian（/mnt/ubuntu）・STRAGE・ビルド用イメージも）㊿#
+④   -f [-]㊿：⑲区画を選んで /mnt/番号 へマウント（DEBIAN区画も、/ でなければ。- で全部外す（手でマウントした /dev/sd*・/dev/nvme* も。fstab で起動の時にマウントするものは除く）。/mnt/番号 の他に、DEBIAN区画の /mnt/debian（/mnt/ubuntu）・STRAGE・ビルド用イメージも）㊿#
 ④   -k arg㊿：⑲カーネルを作り直す（. 今の設定・- ディストリビューションの設定・数字 RAMDISK の GB）㊿#
 ④   -m device㊿：⑲RAMDISK の上で、DEBIAN区画を USB メモリ（sdX）へ写して rescue-USB にする㊿#
 ④   -n㊿：⑲次に起動するホスト・GRUB の項目を選んで再起動㊿#
