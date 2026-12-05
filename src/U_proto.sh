@@ -1333,7 +1333,10 @@ done
 mkdir -p $part
 mount -o ro "$dev" $part || stop "mount $dev: failed"
 f=""
-for c in "$base" "$base.lz4" "$base.gz"; do
+stem=${base%.gz}
+stem=${stem%.lz4}
+# 選んだ形が無ければ、もう一方の形で（「(xz)」で .gz を STRAGE へ逃がしてあり .lz4 だけの時等。2026-12-05、直接のユーザー報告）
+for c in "$base" "$stem.lz4" "$stem.gz"; do
     if [ -f "$part$c" ]; then
         f=$part$c
         break
@@ -1341,7 +1344,7 @@ for c in "$base" "$base.lz4" "$base.gz"; do
 done
 if [ ! "$f" ]; then
     umount $part
-    stop "$base(.lz4/.gz): not found in u_root=$uuid"
+    stop "$stem(.lz4/.gz): not found in /opt of u_root=$uuid"
 fi
 xz=/usr/bin/xz # busybox の xz ではなく（-T0）
 [ -x $xz ] || xz=xz
