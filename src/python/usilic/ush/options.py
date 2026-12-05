@@ -90,7 +90,8 @@ def file_system(env, log, args, ask, out):
         return
     list_parts_tools(env, ['ntfs', 'exfat', 'ext4', 'vfat'], out)  # 一覧の途中にaptの出力が混ざらないように(2026-12-03)
     out(' No)TYPE DEVICENAME UUID (free) [mounted]')
-    chosen = list_parts(env, log, ['ntfs', 'exfat', 'ext4', 'vfat'], ask, out, multi=True, tmp=default_tmp())
+    # DEBIAN区画も(RAMDISKの時。2026-12-05、直接のユーザー報告: UbuntuのUSB(sdc3)で起動したH67Mで、その区画が一覧に出ず選べなかった)
+    chosen = list_parts(env, log, ['ntfs', 'exfat', 'ext4', 'vfat'], ask, out, multi=True, tmp=default_tmp(), with_debian=True)
     out('')
     for part in chosen:
         path = '/mnt/%d' % part.number

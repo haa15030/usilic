@@ -61,24 +61,25 @@ class UshTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn(' 1)ntfs /dev/sda3 AAA (120 GB)', out)      # 読み書きでは駄目、読むだけで仮にマウントして空きを見た
         self.assertIn("  -)exfat /dev/sdb1 BBB (can't mount)", out)
-        self.assertIn(' 2)ext4 /dev/sdd1 DDD (7 GB)', out)          # DEBIAN区画(ROOT)は出ない
-        self.assertIn(' 3)vfat /dev/sdc1 CCC (3 GB) [/media/usilic/CCC]', out)
+        self.assertIn(' 2)ext4 /dev/nvme0n1p2 ROOT (50 GB)', out)  # DEBIAN区画(ROOT)も、/でなければ出す(2026-12-05)
+        self.assertIn(' 3)ext4 /dev/sdd1 DDD (7 GB)', out)
+        self.assertIn(' 4)vfat /dev/sdc1 CCC (3 GB) [/media/usilic/CCC]', out)
         self.assertIn('Input No (e.g. \'2\' or \'2 5\'):', out)
         self.assertEqual(sorted(system.mounted), ['/media/usilic/CCC'])  # 仮のマウントは外した、/mnt/番号は作らない
         self.assertFalse(any(c[:2] == ['ln', '-s'] for c in system.calls))
 
     def test_f_mount_and_link(self):
         system = fake()
-        code, out = run(system, '-f', '--ans=1 3')
+        code, out = run(system, '-f', '--ans=1 4')
         self.assertEqual(system.mounted.get('/mnt/1'), '/dev/sda3')     # 読むだけで
         self.assertIn(['mount', '-o', 'ro', 'UUID=AAA', '/mnt/1'], system.calls)
-        self.assertEqual(system.links.get('/mnt/3'), '/media/usilic/CCC')  # もうマウントされているのでリンク
-        self.assertIn('ln -s /media/usilic/CCC /mnt/3', out)
+        self.assertEqual(system.links.get('/mnt/4'), '/media/usilic/CCC')  # もうマウントされているのでリンク
+        self.assertIn('ln -s /media/usilic/CCC /mnt/4', out)
 
     def test_f_invalid_number(self):
         system = fake()
         code, out = run(system, '-f', '--ans=9')
-        self.assertIn('9: Invalid No. (1-3)', out)
+        self.assertIn('9: Invalid No. (1-4)', out)
         self.assertNotIn('/mnt/9', system.mounted)
 
     def test_f_unmount_all(self):

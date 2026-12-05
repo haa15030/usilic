@@ -2145,7 +2145,7 @@ _change_root() {
 }
 
 _list_strage() { # $1 から番号を振って、$2（ntfs・exfat・ext4 等）の区画を出す。/tmp/strage.* に「_i=次の番号 #番号)STRAGE=/mnt/$2 UUID=〜」
-    # DEBIAN区画は出さない。マウント中の区画は外さずにそのまま空きを見る（前は外して、外したままだった）
+    # DEBIAN区画は出さない（$U_LIST_DEBIAN があれば、/ でない時は出す。-f、2026-12-05）。マウント中の区画は外さずにそのまま空きを見る（前は外して、外したままだった）
     local _i=$1 _type=$2
     local _device _uuid _strage_gb _mp _tmp=/tmp/mount.$TMP_LABEL
 
@@ -2156,10 +2156,13 @@ _list_strage() { # $1 から番号を振って、$2（ntfs・exfat・ext4 等）
     for _device in `blkid -o device -t TYPE=$_type 2>/dev/null | grep -v '^/dev/ram' | sort`
     do
 	_uuid=`blkid -c /dev/null -s UUID -o value $_device`
-	if [ ! "$_uuid" ] || [ "$_uuid" = "$DEBIAN_ROOT_UUID" ]; then
+	if [ ! "$_uuid" ]; then
 	    continue
 	fi
 	_mp=`findmnt -no TARGET $_device 2>/dev/null | head -n1`
+	if [ "$_uuid" = "$DEBIAN_ROOT_UUID" ] && { [ ! "$U_LIST_DEBIAN" ] || [ "$_mp" = "/" ]; }; then
+	    continue
+	fi
 	if [ "$_mp" ]; then
 	    _strage_gb=$((`df -k $_mp | sed -n 2p | awk '{print $4}'`/1000/1000))
 	    _mp=" [$_mp]"
@@ -3654,7 +3657,10 @@ file_system() { # -f) マウントできる区画（-a と同じ一覧＋vfat）
     fi
     _list_parts_tools ntfs exfat ext4 vfat
     echo " No)TYPE DEVICENAME UUID (free) [mounted]"
+    # DEBIAN区画も（RAMDISK の時。2026-12-05、直接のユーザー報告: Ubuntu の USB（sdc3）で起動した H67M で、その区画が一覧に出ず選べなかった）
+    U_LIST_DEBIAN=y
     _list_parts m ntfs exfat ext4 vfat > $_sel
+    U_LIST_DEBIAN=""
     echo
     while read _line
     do

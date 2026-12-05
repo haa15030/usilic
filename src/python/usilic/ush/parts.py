@@ -29,8 +29,9 @@ def _free_gb(system, path):
         return 0
 
 
-def list_strage(env, log, kind, first, out, tmp):
-    """_list_strage(): firstから番号を振って、kind(ntfs・exfat・ext4・vfat)の区画を出す。DEBIAN区画は出さない。
+def list_strage(env, log, kind, first, out, tmp, with_debian=False):
+    """_list_strage(): firstから番号を振って、kind(ntfs・exfat・ext4・vfat)の区画を出す。DEBIAN区画は出さない
+    (with_debianなら、/でない時は出す。-f、2026-12-05)。
     マウント中の区画は外さずに空きを見る。マウントしていなければ空きを見るために仮にマウント(できなくても止めない、
     休止したWindowsのNTFS等は読むだけで)。[Part]を返す。"""
     if kind == 'zfs':
@@ -41,9 +42,11 @@ def list_strage(env, log, kind, first, out, tmp):
                      if not d.startswith('/dev/ram'))
     for device in devices:
         uuid = system.output(['blkid', '-c', '/dev/null', '-s', 'UUID', '-o', 'value', device]).strip()
-        if not uuid or uuid == env.debian_root_uuid:
+        if not uuid:
             continue
         mount_point = (system.output(['findmnt', '-no', 'TARGET', device]).splitlines() or [''])[0].strip()
+        if uuid == env.debian_root_uuid and (not with_debian or mount_point == '/'):
+            continue
         if mount_point:
             free = _free_gb(system, mount_point)
         else:
@@ -123,13 +126,13 @@ def list_parts_tools(env, kinds, out):
             install_if_missing(env, 'exfat-fuse', out)
 
 
-def list_parts(env, log, kinds, ask, out, multi=False, tmp='/tmp/mount.ush'):
+def list_parts(env, log, kinds, ask, out, multi=False, tmp='/tmp/mount.ush', with_debian=False):
     """_list_parts(): kindsの区画を1)から一覧に出し、番号を選んでもらう(multiなら幾つでも、-fの時)。選んだ[Part]
     (空なら選ばない・終える)。1つだけ選ぶ時(-a)は0も選べて、[NONE]。範囲に無い番号はもう一度聞く(答えを前から
     渡された時は聞き直せないので終える)。"""
     parts = []
     for kind in kinds:
-        parts += list_strage(env, log, kind, len(parts) + 1, out, tmp)
+        parts += list_strage(env, log, kind, len(parts) + 1, out, tmp, with_debian)
     out('  )<EXIT>')
     by_number = dict((p.number, p) for p in parts)
     while True:

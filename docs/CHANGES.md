@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1507. **-f: DEBIAN区画も一覧に出す（/ にマウントされている時は除く）**（2026-12-05、直接のユーザー報告）
+   ユーザー:「USBをマウントするのに. U -fでやりたかったんだが、/dev/sdc3（ubuntu-USBのNONE-KERNEL）が出て来ないので選べない。」。H67M を Ubuntu の USB で起動（RAMDISK）していて、sdc3 はその DEBIAN区画（DEBIAN_ROOT_UUID）。_list_strage（Python 版は parts.list_strage()）は、-a（STRAGE を選ぶ）と共通で DEBIAN区画をいつも除いていた。
+   -f の時だけ（U_LIST_DEBIAN=y、Python 版は list_parts(…, with_debian=True)）、DEBIAN区画も出す。ただし / にマウントされている時（SSD 等から直に起動）は出さない。/mnt/ubuntu 等にマウント済みなら、今までどおり /mnt/番号 をそこへのリンクにする。-a は今までどおり出さない。src/U_sh.txt の -f の説明も。テスト: test_f_list・test_f_mount_and_link・test_f_invalid_number を新しい番号に（DEBIAN区画が 2) に入る）。
+   あわせて、項目1506の見立ての確認: H67M の Ubuntu で 91-U-ethernet.yaml を置いて netplan apply すると enp6s0 に 192.168.3.50 が付いた。netplan get では、元の設定は enp4s0（match: macaddress、set-name）と enp5s0（dhcp4）だけだった（作った機械の有線）。
+
 1506. **Ubuntu: どの有線（e*）でも DHCP で繋ぐ netplan の設定（/etc/netplan/91-U-ethernet.yaml）を、起動の時と '. U -v' 等で置く**（2026-12-05、直接のユーザー報告）
    H67M の Ubuntu（4GB-rescue）だけネットに繋がらなかった（Debian では繋がる。Z390UD は Ubuntu でも繋がる）。ip a では enp6s0 が「state DOWN」（qdisc noop、誰も上げていない）、'. U -v' は「netplan apply」の後「Network unreachable.」、nmcli は無い（rescue は NetworkManager が無く networkd）。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う機械（H67M の enp6s0）の有線は networkd が扱わない（Debian の ifupdown・NetworkManager は見つけた有線を扱う）。
    _netplan_ether（Python 版は desktop.netplan_ether()）: Ubuntu で netplan があれば、`match: name: "e*"`・dhcp4: true・optional: true（繋がっていない有線で起動を待たない）の U-ethernet を $NETPLAN_ETHER（/etc/netplan/91-U-ethernet.yaml、600）に置く（中身が同じなら書かない）。レンダラは書かない（networkd、デスクトップでは 90-U-network-manager.yaml の NetworkManager のまま）。rc.local（-r、_start_rc・boot.start_rc()）の netplan apply の前と、_net_restart（net_restart()）で。実機での確認はまだ。
