@@ -383,6 +383,9 @@ class UshTest(unittest.TestCase):
         self.assertIn(['systemctl', 'start', '--no-block', 'cups.service'], system.calls)
         self.assertFalse(any('sddm.service' in c for c in system.calls if c[:2] == ['systemctl', 'start']))
         self.assertTrue(any(c[:2] == ['bash', '-c'] and 'DOT_FILES' in c[2] for c in system.calls))
+        grub = system.files['/usr/local/sbin/update-grub']                # RAMDISKのupdate-grubはDEBIAN区画の中で(2026-12-05)
+        self.assertIn('mnt=/mnt/debian\n', grub)
+        self.assertIn('arch-chroot $mnt update-grub', grub)
 
     def test_r_missing_image_and_ssd(self):
         system = self.save_fake()

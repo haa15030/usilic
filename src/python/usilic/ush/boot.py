@@ -69,6 +69,19 @@ def start_rc(env, out, log):
         log.add(message)
 
 
+# RAMDISKのupdate-grub(@MNT@はDEBIAN区画のマウントポイント)。U.shの_ramdisk_update_grubと同じ中身
+UPDATE_GRUB = '#!/bin/sh\n# U.sh -r が RAMDISK の時に置く（/usr/local/sbin/update-grub、再起動すれば無くなる）。RAMDISK の / のまま update-grub すると、\n# grub.cfg の root が /dev/ram0 の UUID になって起動できなくなるので、DEBIAN区画（@MNT@）の中で本物の update-grub をする\nmnt=@MNT@\nm=""\nif ! mountpoint -q $mnt; then\n    if ! mount $mnt; then\n        echo "update-grub: $mnt: can\'t mount (on RAMDISK, update-grub runs in the DEBIAN partition)." >&2\n        exit 1\n    fi\n    m=y\nfi\necho "update-grub in $mnt (RAMDISK)"\nif command -v arch-chroot > /dev/null 2>&1; then\n    arch-chroot $mnt update-grub "$@"\n    r=$?\nelse\n    for d in dev proc sys; do mount --bind /$d $mnt/$d; done\n    chroot $mnt update-grub "$@"\n    r=$?\n    for d in sys proc dev; do umount $mnt/$d; done\nfi\nif [ "$m" ]; then\n    umount $mnt\nfi\nexit $r\n'
+
+
+def ramdisk_update_grub(env):
+    """_ramdisk_update_grub(): RAMDISK: update-grubを、DEBIAN区画の中で本物のupdate-grubをするもの(/usr/local/sbin/update-grub)に。
+    2026-12-05、直接のユーザー指摘:「RAMDISK上でupdate-grubをやると/boot/grub/grub.cfgのrootがRAMDISKのUUIDとなって起動不能となる。」(ユーザー判断で、止めるのではなく DEBIAN区画の中で実行する。grub の包みの更新で走る時も、dpkg の PATH は /usr/local/sbin が先)。"""
+    if not env.on_ramdisk:
+        return
+    env.system.makedirs('/usr/local/sbin')
+    env.system.write_text('/usr/local/sbin/update-grub', UPDATE_GRUB.replace('@MNT@', env.mnt_debian), 0o755)
+
+
 def rc_local_only(env, log, option, out):
     system = env.system
     if system.exists('/opt/BASE.u'):  # SSDの上では何もしない
@@ -141,6 +154,7 @@ def rc_local_only(env, log, option, out):
         else:
             host = '%dGB-base' % gb
             image = ''
+    ramdisk_update_grub(env)  # イメージを展開した後で(イメージの/usr/local/sbinに負けない)
     dot_files(env, out)
     hosts = '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' % host
     bak = env.conf('BAK_HOST', '')

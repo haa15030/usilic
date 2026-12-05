@@ -3189,6 +3189,43 @@ _tmp_debian() {
     cd -
 }
 
+_ramdisk_update_grub() { # RAMDISK: update-grub を、DEBIAN区画の中で本物の update-grub をするもの（/usr/local/sbin/update-grub）に
+    # 2026-12-05、直接のユーザー指摘:「RAMDISK上でupdate-grubをやると/boot/grub/grub.cfgのrootがRAMDISKのUUIDとなって起動不能となる。」（ユーザー判断で、止めるのではなく DEBIAN区画の中で実行する。grub の包みの更新で走る時も、dpkg の PATH は /usr/local/sbin が先）
+    if [ ! "$ON_RAMDISK" ]; then
+        return
+    fi
+    mkdir -p /usr/local/sbin
+    sed -e "s|@MNT@|$MNT_DEBIAN|g" > /usr/local/sbin/update-grub <<'EOF'
+#!/bin/sh
+# U.sh -r が RAMDISK の時に置く（/usr/local/sbin/update-grub、再起動すれば無くなる）。RAMDISK の / のまま update-grub すると、
+# grub.cfg の root が /dev/ram0 の UUID になって起動できなくなるので、DEBIAN区画（@MNT@）の中で本物の update-grub をする
+mnt=@MNT@
+m=""
+if ! mountpoint -q $mnt; then
+    if ! mount $mnt; then
+        echo "update-grub: $mnt: can't mount (on RAMDISK, update-grub runs in the DEBIAN partition)." >&2
+        exit 1
+    fi
+    m=y
+fi
+echo "update-grub in $mnt (RAMDISK)"
+if command -v arch-chroot > /dev/null 2>&1; then
+    arch-chroot $mnt update-grub "$@"
+    r=$?
+else
+    for d in dev proc sys; do mount --bind /$d $mnt/$d; done
+    chroot $mnt update-grub "$@"
+    r=$?
+    for d in sys proc dev; do umount $mnt/$d; done
+fi
+if [ "$m" ]; then
+    umount $mnt
+fi
+exit $r
+EOF
+    chmod 755 /usr/local/sbin/update-grub
+}
+
 rc_local_only() { # -r)
     local _shm _next_host _img _need_kb _cap_kb _x
     local _TMPFS_OPT="-o size=${TMPFS_KB}K"
@@ -3271,6 +3308,7 @@ rc_local_only() { # -r)
             _img=""
         fi
     fi
+    _ramdisk_update_grub # イメージを展開した後で（イメージの /usr/local/sbin に負けない）
     DOT_FILES
     cat <<EOF > /tmp/hosts.$TMP_LABEL
 127.0.0.1	localhost
