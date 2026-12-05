@@ -1381,7 +1381,8 @@ depends() {
 
 install() {
     inst_multiple sed mount umount mkdir sleep ls head readlink
-    inst_multiple -o xz lz4 gzip
+    inst_multiple xz lz4 # 無ければ作れない（-u は「(GRUB)」の形に戻す）
+    inst_multiple -o gzip
     inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh
     inst_simple "$moddir/u-base.service" "${systemdsystemunitdir}/u-base.service"
     mkdir -p "${initdir}/${systemdsystemunitdir}/initrd.target.wants"
@@ -1462,6 +1463,8 @@ _ram_loader() { # $1（カーネル）で、RAM の土台を /dev/ram0 へ展開
     if [ -f $_img ] && [ $_img -nt /boot/vmlinuz-$1 ] && [ $_img -nt $_dir/u-base.sh ]; then
         return
     fi
+    _is_inst lz4 + # 展開に使う lz4・xz を必ず入れる（Z390UD で lz4 が入っておらず「lz4: not found」になった。2026-12-05、直接のユーザー報告）
+    _is_inst xz-utils +
     if [ "`_is_inst dracut`" ]; then
         mkdir -p $_mod
         _u_base_module_setup > $_mod/module-setup.sh

@@ -33408,6 +33408,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1504. **-u: 読み込み用の initramfs（RAM-*-loader.img）に lz4・xz を必ず入れる**（2026-12-05、直接のユーザー報告）
+   Z390UD の UEFI 起動で「RAM-7.3.1+4gb-base」を選ぶと、「u-base: /opt/RAM-7.3.1+4gb-base.lz4 -> /dev/ram0 ...」の後、「/usr/bin/u-base.sh: line 48: lz4: not found」で止まった。dracut のモジュール（98u-base）は lz4・xz を「無ければ入れない」（inst_multiple -o）にしていて、システムに lz4 のパッケージが入っていなかったので initramfs に入らなかった。_ram_loader（Python 版は ram_loader()）で、作る前に lz4・xz-utils を入れ（_is_inst 〜 +、install_if_missing()）、98u-base では xz・lz4 を必須にする（入れられなければ dracut が失敗し、-u はログに出して「(GRUB)」の形（GRUB が土台を読む）の項目だけにする）。gzip は今までどおり無くてもよい。H67M の BIOS 起動（写真は「(xz)」の付かない項目、.gz を探して「not found」）は項目1502・1503で調べる。
+
 1503. **-u: u-base.sh で土台が見つからない時は、マウントした区画（u_root=）の /opt の中身を見せる**（2026-12-05、直接のユーザー報告）
    Z390UD の BIOS 起動で「(xz)」の付かない項目も起動しなかった（.lz4 はあるとのこと）。読み込み用の initramfs の中では調べる手立てが無いので、「not found」の前に、マウントした区画（/dev/disk/by-uuid/〜 と、その実体の /dev/sd〜）と、その /opt の一覧（20行まで）を出す。dracut のモジュール（98u-base）に ls・head・readlink を足す。src/python/usilic/ush/data/u-base.sh・u-base-module-setup.sh と src/U_proto.sh。
 

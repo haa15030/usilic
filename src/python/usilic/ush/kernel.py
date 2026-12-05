@@ -431,6 +431,9 @@ def ram_loader(env, log, module, out):
     newest = max(system.mtime('/boot/vmlinuz-' + module) or 0, system.mtime(script) or 0)
     if system.exists(img) and (system.mtime(img) or 0) > newest:
         return True
+    from .parts import install_if_missing
+    install_if_missing(env, 'lz4', out)  # 展開に使う lz4・xz を必ず入れる(Z390UD で lz4 が入っておらず「lz4: not found」になった。2026-12-05、直接のユーザー報告)
+    install_if_missing(env, 'xz-utils', out)
     if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', 'dracut']):
         system.makedirs(DRACUT_U_BASE)
         system.write_text(DRACUT_U_BASE + '/module-setup.sh', data('u-base-module-setup.sh'), 0o755)
