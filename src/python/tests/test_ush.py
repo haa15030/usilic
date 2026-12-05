@@ -467,7 +467,7 @@ class UshTest(unittest.TestCase):
                "\tif [ -f /opt/RAM-7.3.1+4gb-base.lz4 ]; then initrd /opt/RAM-7.3.1+4gb-base.lz4; "
                "else initrd /opt/RAM-7.3.1+4gb-base.gz; fi\n\tsavedefault\n}\n"
                "menuentry 'RAM-7.3.1+4gb-base (xz)' {\n\tinitrd\t/opt/RAM-7.3.1+4gb-base.gz\n\tsavedefault\n}\n")
-        system = fake(files={'/etc/grub.d/40_custom': old})
+        system = fake(files={'/etc/grub.d/40_custom': old, '/opt/RAM-7.3.1+4gb-base.gz': ''})
         env = SimpleNamespace(system=system, on_ubuntu=True, debian_root_uuid='R')
         kernel.ram_entry(env, '7.3.1+4gb', True)
         text = system.files['/etc/grub.d/40_custom']
@@ -485,6 +485,40 @@ class UshTest(unittest.TestCase):
         self.assertNotIn('u_base=', text)
         self.assertNotIn('(GRUB)', text)
         self.assertEqual(text.count(kernel.INITRD_CHECK), 2)
+        del system.files['/opt/RAM-7.3.1+4gb-base.gz']                  # .lz4だけ(RAM_BASE_ONLY)なら「(xz)」は無し
+        kernel.ram_entry(env, '7.3.1+4gb', True)
+        text = system.files['/etc/grub.d/40_custom']
+        self.assertNotIn('(xz)', text)
+        self.assertNotIn('u_base=/opt/RAM-7.3.1+4gb-base.gz', text)
+        self.assertEqual(text.count("menuentry 'RAM-7.3.1+4gb-base' {"), 1)
+        self.assertEqual(text.count("menuentry 'RAM-7.3.1+4gb-base (GRUB)' {"), 1)
+
+    def test_base_only(self):
+        from types import SimpleNamespace
+        from usilic.ush import kernel
+        system = fake(files={'/opt/B.gz': '', '/mnt/strage/opt/B.gz': '', '/mnt/strage/opt/B.lz4': '', '/opt/B.lz4': ''})
+        log = SimpleNamespace(lines=[])
+        log.add = log.lines.append
+        conf = {'RAM_BASE_ONLY': 'lz4'}
+        env = SimpleNamespace(system=system, conf=lambda n, d: conf.get(n, d), strage='/mnt/strage',
+                              mnt_debian='/mnt/debian', opt_dir=lambda d: d + '/opt')
+        later = ['-']
+        kernel.base_only(env, log, 'B', '/x/IMG0.img', lambda s: None, lambda n, o: None, later)  # STRAGEで作って後で/optへ
+        self.assertIn(['sh', '-c', 'lz4 -9 -l -q -c /x/IMG0.img > /mnt/strage/opt/B.lz4'], system.calls)
+        self.assertEqual(later, ['-', 'B'])
+        self.assertIn(['rm', '-f', '/opt/B.gz', '/mnt/strage/opt/B.gz'], system.calls)
+        system.results['du -k /mnt/strage/opt/B.lz4'] = (0, '1000000\t/mnt/strage/opt/B.lz4\n')
+        system.results['df -k /opt'] = (0, 'H\nF 1 1 2000000 1% /\n')
+        kernel.base_only_move(env, log, later, lambda s: None)
+        self.assertIn(['mv', '/mnt/strage/opt/B.lz4', '/opt/B.lz4'], system.calls)
+        system.results['df -k /opt'] = (0, 'H\nF 1 1 1000000 1% /\n')                   # 空きが無ければ移さない
+        system.calls[:] = []
+        kernel.base_only_move(env, log, later, lambda s: None)
+        self.assertFalse([c for c in system.calls if c[0] == 'mv'])
+        self.assertIn('not moved', log.lines[-1])
+        system.results['mountpoint -q /mnt/strage'] = (1, '')                         # STRAGEが無ければ/optへ直に
+        kernel.base_only(env, log, 'B', '/x/IMG0.img', lambda s: None, lambda n, o: None, ['-'])
+        self.assertIn(['sh', '-c', 'lz4 -9 -l -q -c /x/IMG0.img > /opt/B.lz4'], system.calls)
 
     def test_ram_loader(self):
         from types import SimpleNamespace

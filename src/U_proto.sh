@@ -63,6 +63,11 @@ readonly RESCUE_BASE_KEEP="usr/lib/firmware/amdgpu/polaris*"
 # （583MB・713MB）は収まり、BIOS でも起動した。超えるか（Ubuntu の 1.03GB）は -u が表示する（_bios_initrd_check）。並べられなくて
 # 置き換えた時は、.gz を消さずに STRAGE へ逃がす（BIOS の機械では .lz4 と入れ替えて「(xz)」で起動する）
 readonly RAM_BASE_MORE="lz4"
+# RAM の土台をこの形（bz2・zst・lz4）だけで作る（xz の .gz を作らない。RAM_BASE_MORE は使わない）。"" なら前のとおり .gz（xz）を作り、
+# RAM_BASE_MORE の形も置く。2026-12-05、直接のユーザー判断: BIOS の GRUB が大きな initrd を読めない件は、読み込み用の initramfs
+# （_ram_loader、GRUB は土台を読まない）で無くなったので、.lz4 だけで（xz で縮めてから .lz4 に直すのに時間がかかっていた）。
+# -u で ?GB-rescue.img をこれから作る時は、STRAGE で作って img の後で /opt へ移す（img を作る空きのため、2026-12-02 と同じ）
+readonly RAM_BASE_ONLY="lz4"
 readonly RAMDISK_MARGIN_KB=50000 # RAMDISKに収まるかの確認で残す余裕（起動してから / に書かれる分）
 
 # --- データ保存（-s）の作業エリア設定
@@ -1523,14 +1528,18 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
         _load="	initrd	/opt/RAM-$1-loader.img
 $_check"
         _ram_entry_text "RAM-$1-base" $1 "$_load" "$_tpm" " u_base=/opt/RAM-$1-base" >> /tmp/40.$TMP_LABEL
-        _ram_entry_text "$_xz" $1 "$_load" "$_tpm" " u_base=/opt/RAM-$1-base.gz" >> /tmp/40.$TMP_LABEL
+        if [ -f /opt/RAM-$1-base.gz ]; then # .lz4 だけ（RAM_BASE_ONLY）なら作らない
+            _ram_entry_text "$_xz" $1 "$_load" "$_tpm" " u_base=/opt/RAM-$1-base.gz" >> /tmp/40.$TMP_LABEL
+        fi
         _ram_entry_text "$_grub" $1 "$_initrd
 $_check" "$_tpm" >> /tmp/40.$TMP_LABEL
     else
         _ram_entry_text "RAM-$1-base" $1 "$_initrd
 $_check" "$_tpm" >> /tmp/40.$TMP_LABEL
-        _ram_entry_text "$_xz" $1 "	initrd	/opt/RAM-$1-base.gz
+        if [ -f /opt/RAM-$1-base.gz ]; then
+            _ram_entry_text "$_xz" $1 "	initrd	/opt/RAM-$1-base.gz
 $_check" "$_tpm" >> /tmp/40.$TMP_LABEL
+        fi
     fi
     if ! cmp -s /tmp/40.$TMP_LABEL /etc/grub.d/40_custom; then
         echo "RAM-$1-base (/etc/grub.d/40_custom)"
@@ -1571,8 +1580,15 @@ _update_base() {
             _x=/opt/$_new_base.$_k
         fi
     done
+    if [ "$RAM_BASE_ONLY" ]; then
+        _x=/opt/$_new_base.$RAM_BASE_ONLY
+    fi
     if [ -f "$_x" ] && [ ! "`ls -t $_x /opt/$_new_kernel | head -n1 | grep '^/opt/linux'`" ]; then
-        _base_more_or_later $_new_base
+        if [ "$RAM_BASE_ONLY" ]; then
+            _base_only_clean $_new_base
+        else
+            _base_more_or_later $_new_base
+        fi
         _ram_loader $_new_module
         _ram_entry $_new_module # カーネルより新しいbaseがあれば作り直さない
         return
@@ -1655,13 +1671,19 @@ _update_base() {
     # gzip でなく xz で（GRUB は initrd を丸ごとメモリに読むので、小さいほどいい。Ubuntu の 1.13GB は UEFI で「Out of memory」、
     # BIOS で「the size of initrd is bigger than addr_max」になった）。カーネルは中身の形（xz）を見て展開する（RD_XZ）ので、
     # 名前は .gz のまま（GRUB の項目等を変えずに済む）。カーネルの xz は CRC64 を確かめられないので --check=crc32
-    _is_inst xz-utils +
-    echo "xz -T0 --check=crc32 -c $strage_opt/IMG0.img > /opt/$_new_base.gz"
-    xz -T0 --check=crc32 -c $strage_opt/IMG0.img > /opt/$_new_base.gz
-    _lap "$_new_base.gz"
+    if [ "$RAM_BASE_ONLY" ]; then
+        _base_only $_new_base
+    else
+        _is_inst xz-utils +
+        echo "xz -T0 --check=crc32 -c $strage_opt/IMG0.img > /opt/$_new_base.gz"
+        xz -T0 --check=crc32 -c $strage_opt/IMG0.img > /opt/$_new_base.gz
+        _lap "$_new_base.gz"
+    fi
     echo "rm -f $strage_opt/IMG0.img"
     rm -f $strage_opt/IMG0.img
-    _base_more_or_later $_new_base
+    if [ ! "$RAM_BASE_ONLY" ]; then
+        _base_more_or_later $_new_base
+    fi
     df /
     ls -l /opt/RAM-*
     _ram_loader $_new_module
@@ -1717,6 +1739,81 @@ _bios_initrd_check() { # -u: /opt の RAM の土台が、BIOS の GRUB 2.12 以�
         if [ "$_size" -gt "$_max" ]; then
             echo "-u: $_f: ${_size}B > ${_max}B: BIOS (GRUB 2.12-) can't load it. : $LINENO" >> /tmp/log.$TMP_LABEL
         fi
+    done
+}
+
+_base_cmd() { # 形 $1（bz2・zst・lz4）で縮めるコマンド（標準入力か引数のファイルから標準出力へ）を _cmd に。分からなければ ""
+    case $1 in
+    bz2) _is_inst bzip2 +; _cmd="bzip2 -9 -c" ;;
+    zst) _is_inst zstd +; _cmd="zstd -T0 -19 -q -c" ;;
+    lz4) _is_inst lz4 +; _cmd="lz4 -9 -l -q -c" ;; # カーネルが読めるのは古い形（-l）。「(GRUB)」の項目で使う
+    *) _cmd="" ;;
+    esac
+}
+
+_strage_apart() { # STRAGE が DEBIAN区画とは別の区画としてマウントされていれば真
+    [ "$strage_opt" != /opt ] && [ "$strage_opt" != "$MNT_DEBIAN/opt" ] && mountpoint -q $mnt_strage
+}
+
+_base_only() { # $strage_opt/IMG0.img を RAM_BASE_ONLY の形で /opt/$1.形 に（2026-12-05）。-u で ?GB-rescue.img をこれから
+    # 作る時（U_BASE_MORE_LATER）は、STRAGE に置いて img の後で /opt へ（_base_only_move）
+    local _cmd _dst=/opt _f
+
+    _base_cmd $RAM_BASE_ONLY
+    if [ ! "$_cmd" ]; then
+        echo "-u: RAM_BASE_ONLY: $RAM_BASE_ONLY: unknown. : $LINENO" >> /tmp/log.$TMP_LABEL
+        return
+    fi
+    if [ "$U_BASE_MORE_LATER" ] && _strage_apart; then
+        _dst=$strage_opt
+        U_BASE_MORE_LATER="$U_BASE_MORE_LATER $1"
+    fi
+    _f=$_dst/$1.$RAM_BASE_ONLY
+    rm -f /opt/$1.$RAM_BASE_ONLY $_f
+    echo "$_cmd $strage_opt/IMG0.img > $_f"
+    if ! $_cmd $strage_opt/IMG0.img > $_f || [ ! -s $_f ]; then
+        echo "-u: $_f: failed. : $LINENO" >> /tmp/log.$TMP_LABEL
+        rm -f $_f
+        return
+    fi
+    _lap "$1.$RAM_BASE_ONLY"
+    _base_only_clean $1
+}
+
+_base_only_clean() { # RAM_BASE_ONLY の時、/opt と STRAGE の $1 の他の形（前に作った .gz・.lz4 等）を消す
+    local _c
+
+    for _c in gz bz2 zst lz4
+    do
+        if [ "$_c" != "$RAM_BASE_ONLY" ]; then
+            if [ -f /opt/$1.$_c ] || [ -f $strage_opt/$1.$_c ]; then
+                echo "rm -f /opt/$1.$_c $strage_opt/$1.$_c (RAM_BASE_ONLY=$RAM_BASE_ONLY)"
+            fi
+            rm -f /opt/$1.$_c
+            if [ "$strage_opt" != /opt ]; then
+                rm -f $strage_opt/$1.$_c
+            fi
+        fi
+    done
+}
+
+_base_only_move() { # -u: ?GB-rescue.img の後で、STRAGE で作った土台（_base_only）を /opt へ
+    local _x _f _need_kb _free_kb
+
+    for _x in $U_BASE_MORE_LATER
+    do
+        _f=$strage_opt/$_x.$RAM_BASE_ONLY
+        if [ "$_x" = "-" ] || [ "$strage_opt" = /opt ] || [ ! -f $_f ]; then
+            continue
+        fi
+        _need_kb=`du -k $_f | cut -f1`
+        _free_kb=`df -k /opt | sed -n 2p | awk '{print $4}'`
+        if [ "$_free_kb" -lt $((_need_kb + RAMDISK_MARGIN_KB)) ]; then
+            echo "-u: $_f: not moved to /opt (${_free_kb}KB free < ${_need_kb}KB). : $LINENO" >> /tmp/log.$TMP_LABEL
+            continue
+        fi
+        echo "mv $_f /opt"
+        mv $_f /opt/$_x.$RAM_BASE_ONLY
     done
 }
 
@@ -4597,7 +4694,7 @@ EOF
     _k=0
     for _x in $U_BASE_MORE_LATER
     do
-        if [ "$_x" != "-" ] && [ -f /opt/$_x.gz ]; then
+        if [ "$_x" != "-" ] && [ -f /opt/$_x.gz ] && [ ! "$RAM_BASE_ONLY" ]; then
             for _c in $RAM_BASE_MORE
             do
                 if [ ! -s /opt/$_x.$_c ] || [ /opt/$_x.gz -nt /opt/$_x.$_c ]; then
@@ -4610,12 +4707,16 @@ EOF
     if [ "`df -k /opt | sed -n 2p | awk '{print $4}'`" -lt "$_k" ]; then
         _c=replace
     fi
-    for _x in $U_BASE_MORE_LATER
-    do
-        if [ "$_x" != "-" ]; then
-            _base_more $_x $_c
-        fi
-    done
+    if [ "$RAM_BASE_ONLY" ]; then
+        _base_only_move
+    else
+        for _x in $U_BASE_MORE_LATER
+        do
+            if [ "$_x" != "-" ]; then
+                _base_more $_x $_c
+            fi
+        done
+    fi
     U_BASE_MORE_LATER=""
     _bios_initrd_check
     _nvidia_none_kernel

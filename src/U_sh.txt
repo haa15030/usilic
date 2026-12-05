@@ -7,7 +7,7 @@
 #
 説明#
 ④U.sh は、SSD 等に入れた Debian 13（または Ubuntu）を土台に、メモリの上（RAMDISK）で動くシステムと、それを入れた rescue-USB を作るスクリプトです。
-RAMDISK の大きさ（4GB・8GB 等）ごとにカーネルを作り、BASE（最小限のシステム）の状態を RAM-カーネル名-base.gz として保存します。
+RAMDISK の大きさ（4GB・8GB 等）ごとにカーネルを作り、BASE（最小限のシステム）の状態を RAM-カーネル名-base.lz4 として保存します（RAM_BASE_ONLY。"" なら xz の .gz）。
 GRUB には小さな読み込み用の initramfs（RAM-カーネル名-loader.img）だけを読ませ、土台はその中で /dev/ram0 へ展開します（BIOS の GRUB 2.12 以降は initrd を約 896MiB より下のひと続きの空きにしか置けず、Sandy Bridge の機械等では土台が入りません）。
 GRUB が土台を直に initrd として読む前の形は、「RAM-カーネル名-base (GRUB)」の項目に残します。
 その上に展開するシステム（ホスト）は ?GB-名前.img として保存しておき、起動の時に /etc/rc.local（U.sh -r）が展開します。

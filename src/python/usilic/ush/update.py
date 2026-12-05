@@ -687,7 +687,7 @@ def update_base(env, log, option, ask, out):
         if not system.exists('%s/opt/%s.img' % (env.mnt_debian, rescue)):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
-    from .kernel import base_more, BASE_MORE_CMD, free_kb_of
+    from .kernel import base_more, base_only_move, BASE_MORE_CMD, free_kb_of
     # 全部を.gzと並べる空きが無ければ、どれも置き換える(2026-12-02)
     need_kb = 0
     for base in later:
@@ -699,8 +699,11 @@ def update_base(env, log, option, ask, out):
             if c in BASE_MORE_CMD and (not system.exists(path) or (system.mtime(path) or 0) < (system.mtime(gz) or 0)):
                 need_kb += int((system.output(['du', '-k', gz]).split() or ['0'])[0]) * 2
     replace = free_kb_of(system, '/opt') < need_kb
-    for base in later:
-        base_more(env, log, base, out, lap, replace)
+    if env.conf('RAM_BASE_ONLY', ''):  # 2026-12-05
+        base_only_move(env, log, later, out)
+    else:
+        for base in later:
+            base_more(env, log, base, out, lap, replace)
     bios_initrd_check(env, log, out)
     nvidia_none_kernel(env, out)
     system.run(['rm', '-f', '/opt/current.u'])

@@ -500,12 +500,13 @@ def ram_entry(env, module, loader=False):
                 "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd, o=option)
     base = 'RAM-%s-base' % module
     xz, by_grub = base + ' (xz)', base + ' (GRUB)'
+    have_gz = system.exists('/opt/%s.gz' % base)  # .lz4だけ(RAM_BASE_ONLY)なら「(xz)」は作らない(2026-12-05)
     if loader:
         load = '\tinitrd\t/opt/RAM-%s-loader.img\n' % module + INITRD_CHECK
-        entries = (text(base, load, ' u_base=/opt/%s' % base) + text(xz, load, ' u_base=/opt/%s.gz' % base) +
-                   text(by_grub, lz4))
+        entries = (text(base, load, ' u_base=/opt/%s' % base) +
+                   (text(xz, load, ' u_base=/opt/%s.gz' % base) if have_gz else '') + text(by_grub, lz4))
     else:
-        entries = text(base, lz4) + text(xz, gz)
+        entries = text(base, lz4) + (text(xz, gz) if have_gz else '')
     custom = remove_entries(custom, (base, xz, by_grub))
     if custom and not custom.endswith('\n'):
         custom += '\n'
@@ -531,8 +532,13 @@ def update_base_image(env, log, gb, out, lap, later=None):
     for c in env.conf('RAM_BASE_MORE', '').split():  # .gzを消して.lz4だけを置いた時も(2026-12-02)
         if not system.exists(have) and system.exists('/opt/%s.%s' % (base, c)):
             have = '/opt/%s.%s' % (base, c)
+    only = env.conf('RAM_BASE_ONLY', '')
+    if only:
+        have = '/opt/%s.%s' % (base, only)
     if system.exists(have) and not newest([have] + ([kernel] if kernel else [])).startswith('/opt/linux'):
-        if later is None:
+        if only:
+            base_only_clean(env, base, out)
+        elif later is None:
             base_more(env, log, base, out, lap)
         else:
             _later(env, base, out, later)
@@ -590,18 +596,93 @@ def update_base_image(env, log, gb, out, lap, later=None):
     # gzipでなくxzで(GRUBはinitrdを丸ごとメモリに読むので、小さいほどいい。Ubuntuの1.13GBはUEFIで「Out of memory」、
     # BIOSで「the size of initrd is bigger than addr_max」になった)。カーネルは中身の形(xz)を見て展開する(RD_XZ)ので、
     # 名前は.gzのまま(GRUBの項目等を変えずに済む)。カーネルのxzはCRC64を確かめられないので--check=crc32
-    from .parts import install_if_missing
-    install_if_missing(env, 'xz-utils', out)
-    out('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
-    system.shell('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
-    lap(base + '.gz', out)
+    if only:
+        base_only(env, log, base, img0, out, lap, later)
+    else:
+        from .parts import install_if_missing
+        install_if_missing(env, 'xz-utils', out)
+        out('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
+        system.shell('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
+        lap(base + '.gz', out)
     system.run(['rm', '-f', img0])
-    if later is None:
+    if only:
+        pass
+    elif later is None:
         base_more(env, log, base, out, lap)
     else:
         _later(env, base, out, later)
     out(system.output(['df', '/']).rstrip('\n'))
     ram_entry(env, module, ram_loader(env, log, module, out))
+
+
+def strage_apart(env):
+    """_strage_apart(): STRAGEがDEBIAN区画とは別の区画としてマウントされていればTrue。"""
+    return bool(env.strage and env.strage != env.mnt_debian and env.system.run(['mountpoint', '-q', env.strage])[0] == 0)
+
+
+def base_only(env, log, base, img0, out, lap, later=None):
+    """_base_only(): img0をRAM_BASE_ONLYの形で/opt/base.形に(2026-12-05、直接のユーザー判断: BIOSのGRUBが大きなinitrdを
+    読めない件は読み込み用のinitramfsで無くなったので、.lz4だけで。xzで縮めてから.lz4に直すのに時間がかかっていた)。
+    -uで?GB-rescue.imgをこれから作る時(later)は、STRAGEに置いてimgの後で/optへ(base_only_move())。"""
+    from .parts import install_if_missing
+    system = env.system
+    only = env.conf('RAM_BASE_ONLY', '')
+    if only not in BASE_MORE_CMD:
+        log.add('-u: RAM_BASE_ONLY: %s: unknown.' % only)
+        return
+    package, cmd = BASE_MORE_CMD[only]
+    install_if_missing(env, package, out)
+    dst = '/opt'
+    if later is not None and strage_apart(env):
+        dst = env.opt_dir(env.strage)
+        later.append(base)
+    path = '%s/%s.%s' % (dst, base, only)
+    system.run(['rm', '-f', '/opt/%s.%s' % (base, only), path])
+    out('%s %s > %s' % (cmd, img0, path))
+    if system.shell('%s %s > %s' % (cmd, img0, path))[0] != 0 or not system.exists(path):
+        log.add('-u: %s: failed.' % path)
+        system.run(['rm', '-f', path])
+        return
+    lap(base + '.' + only, out)
+    base_only_clean(env, base, out)
+
+
+def base_only_clean(env, base, out):
+    """_base_only_clean(): RAM_BASE_ONLYの時、/optとSTRAGEのbaseの他の形(前に作った.gz・.lz4等)を消す。"""
+    system = env.system
+    only = env.conf('RAM_BASE_ONLY', '')
+    dirs = ['/opt']
+    if env.strage and env.opt_dir(env.strage) != '/opt':
+        dirs.append(env.opt_dir(env.strage))
+    for c in ('gz',) + tuple(BASE_MORE_CMD):
+        if c == only:
+            continue
+        paths = ['%s/%s.%s' % (d, base, c) for d in dirs]
+        if any(system.exists(p) for p in paths):
+            out('rm -f %s (RAM_BASE_ONLY=%s)' % (' '.join(paths), only))
+            system.run(['rm', '-f'] + paths)
+
+
+def base_only_move(env, log, later, out):
+    """_base_only_move(): -u: ?GB-rescue.imgの後で、STRAGEで作った土台(base_only())を/optへ。"""
+    system = env.system
+    only = env.conf('RAM_BASE_ONLY', '')
+    if not env.strage:
+        return
+    sopt = env.opt_dir(env.strage)
+    if sopt == '/opt':
+        return
+    for base in later:
+        path = '%s/%s.%s' % (sopt, base, only)
+        if not system.exists(path):
+            continue
+        need_kb = _du_kb(system, path)
+        free_kb = free_kb_of(system, '/opt')
+        if free_kb < need_kb + 50000:  # RAMDISK_MARGIN_KB
+            log.add('-u: %s: not moved to /opt (%dKB free < %dKB).' % (path, free_kb, need_kb))
+            continue
+        out('mv %s /opt' % path)
+        system.run(['mv', path, '/opt/%s.%s' % (base, only)])
 
 
 def _later(env, base, out, later):
