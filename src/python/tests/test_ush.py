@@ -386,6 +386,7 @@ class UshTest(unittest.TestCase):
         grub = system.files['/usr/local/sbin/update-grub']                # RAMDISKのupdate-grubはDEBIAN区画の中で(2026-12-05)
         self.assertIn('mnt=/mnt/debian\n', grub)
         self.assertIn('arch-chroot $mnt update-grub', grub)
+        self.assertIn('not run on RAMDISK', system.files['/usr/local/sbin/grub-install'])
 
     def test_r_missing_image_and_ssd(self):
         system = self.save_fake()

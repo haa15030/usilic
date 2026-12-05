@@ -3224,6 +3224,16 @@ fi
 exit $r
 EOF
     chmod 755 /usr/local/sbin/update-grub
+    # grub-install はしない（2026-12-05、直接のユーザー判断:「RAMDISK稼働ではgrub-installを何か（シェルスクリプト等）に置き換えておけば、RAMDISKでは実行不能、とかなんとかメッセージを出して終了でいいいのでは？」）
+    cat > /usr/local/sbin/grub-install <<'EOF'
+#!/bin/sh
+# U.sh -r が RAMDISK の時に置く（/usr/local/sbin/grub-install、再起動すれば無くなる）。RAMDISK の / のまま grub-install すると、
+# EFI 等の GRUB が /dev/ram0 の UUID を探すようになって起動できなくなるので、しない。終わりの値は 0（grub の包みの更新の
+# postinst が失敗にならないように）
+echo "grub-install: not run on RAMDISK (boot from the SSD etc. and run it there)." >&2
+exit 0
+EOF
+    chmod 755 /usr/local/sbin/grub-install
 }
 
 rc_local_only() { # -r)

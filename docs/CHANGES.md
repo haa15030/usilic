@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1510. **-r: RAMDISK では grub-install をしない（メッセージを出して終える /usr/local/sbin/grub-install）**（2026-12-05、直接のユーザー判断）
+   項目1509の続き。ユーザー:「RAMDISK稼働ではgrub-installを何か（シェルスクリプト等）に置き換えておけば、RAMDISKでは実行不能、とかなんとかメッセージを出して終了でいいいのでは？」。RAMDISK の / のまま grub-install すると（grub-efi-amd64 等の更新の postinst でも走る）、EFI 等の GRUB が /dev/ram0 の UUID を探すようになって起動できなくなるおそれがある。
+   _ramdisk_update_grub（Python 版は boot.ramdisk_update_grub()、中身は boot.GRUB_INSTALL）で、update-grub と一緒に /usr/local/sbin/grub-install（755）も置く。「grub-install: not run on RAMDISK (boot from the SSD etc. and run it there).」を標準エラーへ出して、終わりの値は 0（grub の包みの更新の postinst が失敗にならず、dpkg が途中のままにならないように）。テスト: test_r に足した。
+
 1509. **-r: RAMDISK では、update-grub を DEBIAN区画の中で本物の update-grub をするもの（/usr/local/sbin/update-grub）にする**（2026-12-05、直接のユーザー指摘・判断）
    ユーザー:「RAMDISK上でupdate-grubをやると/boot/grub/grub.cfgのrootがRAMDISKのUUIDとなって起動不能となる。それは対処済み？」。対処していなかった（TORAM（tmpfs）の時だけ、何もしない update-grub を置いていた）。止めるか DEBIAN区画で実行するかを尋ね、ユーザーは「DEBIAN区画で実行」を選んだ。
    _ramdisk_update_grub（Python 版は boot.ramdisk_update_grub()、中身は boot.UPDATE_GRUB と同じ）: rc.local（-r）で、RAMDISK（ON_RAMDISK）なら、イメージを展開した後で /usr/local/sbin/update-grub（755、再起動すれば無くなる）を置く。それは、$MNT_DEBIAN がマウントされていなければ fstab の行でマウントし（できなければ止めて 1 で終える）、arch-chroot（BASE_LIST の arch-install-scripts。無ければ /dev・/proc・/sys を bind して chroot）で区画の中の本物の update-grub（引数もそのまま）をして、自分でマウントした時は外す。PATH は /usr/local/sbin が /usr/sbin より先なので、手で打った時も、grub の包みの更新（dpkg の PATH も /usr/local/sbin が先）で走る時もこれになる。
