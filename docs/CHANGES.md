@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1506. **Ubuntu: どの有線（e*）でも DHCP で繋ぐ netplan の設定（/etc/netplan/91-U-ethernet.yaml）を、起動の時と '. U -v' 等で置く**（2026-12-05、直接のユーザー報告）
+   H67M の Ubuntu（4GB-rescue）だけネットに繋がらなかった（Debian では繋がる。Z390UD は Ubuntu でも繋がる）。ip a では enp6s0 が「state DOWN」（qdisc noop、誰も上げていない）、'. U -v' は「netplan apply」の後「Network unreachable.」、nmcli は無い（rescue は NetworkManager が無く networkd）。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う機械（H67M の enp6s0）の有線は networkd が扱わない（Debian の ifupdown・NetworkManager は見つけた有線を扱う）。
+   _netplan_ether（Python 版は desktop.netplan_ether()）: Ubuntu で netplan があれば、`match: name: "e*"`・dhcp4: true・optional: true（繋がっていない有線で起動を待たない）の U-ethernet を $NETPLAN_ETHER（/etc/netplan/91-U-ethernet.yaml、600）に置く（中身が同じなら書かない）。レンダラは書かない（networkd、デスクトップでは 90-U-network-manager.yaml の NetworkManager のまま）。rc.local（-r、_start_rc・boot.start_rc()）の netplan apply の前と、_net_restart（net_restart()）で。実機での確認はまだ。
+
 1505. **-u: RAM の土台は .lz4 だけで作る（xz の .gz を作らない、RAM_BASE_ONLY）**（2026-12-05、直接のユーザー判断）
    ユーザー:「大きさはクリアできたので.lz4のみでいいんじゃない？時間かかるし。」。BIOS の GRUB が大きな initrd を読めない件は、読み込み用の initramfs（項目1501、GRUB は土台を読まない）で無くなった（H67M の BIOS・Z390UD の UEFI とも、項目1504の後で起動した）。これまでは IMG0.img を xz で縮めて .gz を作り、それを xz -dc | lz4 -9 -l で .lz4 に直していた（xz の圧縮と展開の分だけ遅い）。
    新しい設定 RAM_BASE_ONLY="lz4"（bz2・zst・lz4、"" なら前のとおり .gz と RAM_BASE_MORE の形）: _update_base（Python 版は update_base_image()）は IMG0.img から直に `lz4 -9 -l -q -c` で /opt/RAM-*-base.lz4 を作り（_base_only・base_only()）、/opt と STRAGE に残る同じ土台の他の形（前の .gz・STRAGE へ逃がした .gz 等）を消す（_base_only_clean・base_only_clean()。作り直さない時も）。RAM_BASE_MORE の処理（_base_more・_base_more_or_later）は使わない。

@@ -14,9 +14,28 @@ def on_line(env):
     return any('inet ' in l and 'global' in l for l in env.system.output(['ip', 'a']).splitlines())
 
 
+NETPLAN_ETHER_TEXT = ('network:\n  version: 2\n  ethernets:\n    U-ethernet:\n      match:\n        name: "e*"\n'
+                      '      dhcp4: true\n      optional: true\n')
+
+
+def netplan_ether(env, out):
+    """_netplan_ether(): Ubuntu: どの有線(名前がe*)でもDHCPで繋ぐnetplanの設定(NETPLAN_ETHER)を置く。レンダラは他の設定の
+    まま(networkdか、デスクトップではNetworkManager)。optional: 繋がっていない有線で起動を待たない。
+    2026-12-05、直接のユーザー報告: H67M の Ubuntu(4GB-rescue)で enp6s0 が DOWN のままネットに繋がらなかった(Debian では繋がった。Z390UD は Ubuntu でも繋がる)。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない(rescue は NetworkManager が無く networkd)。"""
+    system = env.system
+    if not env.on_ubuntu or not system.isdir('/etc/netplan') or \
+            not system.output(['sh', '-c', 'command -v netplan']).strip():
+        return
+    path = env.conf('NETPLAN_ETHER', '/etc/netplan/91-U-ethernet.yaml') or '/etc/netplan/91-U-ethernet.yaml'
+    if system.read_text(path) != NETPLAN_ETHER_TEXT:
+        out('create %s (e*: dhcp4)' % path)
+        system.write_text(path, NETPLAN_ETHER_TEXT, 0o600)
+
+
 def net_restart(env, out):
     """_net_restart()。"""
     if env.on_ubuntu:
+        netplan_ether(env, out)
         out('netplan apply')
         env.system.run(['netplan', 'apply'])
     else:

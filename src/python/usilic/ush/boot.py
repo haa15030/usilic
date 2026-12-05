@@ -4,7 +4,7 @@
 """
 import os
 
-from .desktop import dot_files, has_desktop, put_usilic
+from .desktop import dot_files, has_desktop, netplan_ether, put_usilic
 from .fs import fs
 from .prepare import enabled_units
 
@@ -31,6 +31,7 @@ def start_rc(env, out, log):
     if env.on_ubuntu and system.output(['sh', '-c', 'command -v netplan']).strip():
         # Ubuntu: イメージのnetplan(デスクトップでは90-U-network-manager.yamlでレンダラがNetworkManager)を反映する。
         # しないと、NetworkManagerを入れたイメージ(GNOME-Live等)で、networkdが持っていたenp5s0のIPアドレスが無くなった
+        netplan_ether(env, out)  # 作った機械と有線の名前が違っても(2026-12-05)
         out('netplan apply')
         system.run(['netplan', 'apply'])
     # 自分自身(rc.local)とディスプレイマネージャは除く。システムのバス(D-Bus)・logind・journaldも再起動しない(再起動すると

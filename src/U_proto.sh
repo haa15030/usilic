@@ -486,6 +486,7 @@ if [ "$ON_UBUNTU" ]; then
     # 端のケースが GNU と違う（「mv /home/.」を断らず /home/home ができた）。U.sh は GNU の動きを前提に書いてある。uutils のままなら ""
     readonly GNU_COREUTILS=y
     readonly NETPLAN_NM=/etc/netplan/90-U-network-manager.yaml
+    readonly NETPLAN_ETHER=/etc/netplan/91-U-ethernet.yaml # どの有線（e*）でも DHCP で（_netplan_ether）
     # Z390UD・RTX3050（GA107）で、nouveau では DP の音が鳴らなかった（Ubuntu 26.10 の live、Debian 13 の 6.12 でも。純正なら鳴った）。
     # 580（ubuntu-drivers の recommended）は 7.3.1+8gb の GNOME で「Failed to apply atomic modeset」の後 nvidia-modeset が
     # 止まり、画面が真っ暗・キーボードも効かなかった（ssh は可）ので、新しい 615 に
@@ -586,8 +587,24 @@ _on_line() { # 現在のネット接続状態（readonly の $ON_LINE は起動�
     ip a | grep 'inet ' | grep global
 }
 
+_netplan_ether() { # Ubuntu: どの有線（名前が e*）でも DHCP で繋ぐ netplan の設定（$NETPLAN_ETHER）を置く。レンダラは他の設定のまま
+    # （networkd か、デスクトップでは NetworkManager）。optional: 繋がっていない有線で起動を待たない
+    # 2026-12-05、直接のユーザー報告: H67M の Ubuntu（4GB-rescue）で enp6s0 が DOWN のままネットに繋がらなかった（Debian では繋がった。Z390UD は Ubuntu でも繋がる）。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない（rescue は NetworkManager が無く networkd）
+    if [ ! "$ON_UBUNTU" ] || [ ! -d /etc/netplan ] || ! command -v netplan > /dev/null 2>&1; then
+        return
+    fi
+    printf 'network:\n  version: 2\n  ethernets:\n    U-ethernet:\n      match:\n        name: "e*"\n      dhcp4: true\n      optional: true\n' > /tmp/netplan.$TMP_LABEL
+    if ! cmp -s /tmp/netplan.$TMP_LABEL $NETPLAN_ETHER; then
+        echo "create $NETPLAN_ETHER (e*: dhcp4)"
+        cat /tmp/netplan.$TMP_LABEL > $NETPLAN_ETHER
+        chmod 600 $NETPLAN_ETHER
+    fi
+    rm -f /tmp/netplan.$TMP_LABEL
+}
+
 _net_restart() {
     if [ "$ON_UBUNTU" ]; then
+	_netplan_ether
 	echo "netplan apply"
 	netplan apply
     else
@@ -3080,6 +3097,7 @@ _start_rc() { # next_host でホストイメージを展開した後、systemd �
     if [ "$ON_UBUNTU" ] && command -v netplan > /dev/null 2>&1; then
         # Ubuntu: イメージの netplan（デスクトップでは 90-U-network-manager.yaml でレンダラが NetworkManager）を反映する。
         # しないと、NetworkManager を入れたイメージ（GNOME-Live 等）で、networkd が持っていた enp5s0 の IP アドレスが無くなった
+        _netplan_ether # 作った機械と有線の名前が違っても（2026-12-05）
         echo "netplan apply"
         netplan apply 2>> /tmp/error.$TMP_LABEL
     fi
