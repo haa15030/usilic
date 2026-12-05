@@ -11,7 +11,7 @@ depends() {
 }
 
 install() {
-    inst_multiple sed mount umount mkdir sleep
+    inst_multiple sed mount umount mkdir sleep ls head readlink
     inst_multiple -o xz lz4 gzip
     inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh
     inst_simple "$moddir/u-base.service" "${systemdsystemunitdir}/u-base.service"

@@ -1343,6 +1343,8 @@ for c in "$base" "$stem.lz4" "$stem.gz"; do
     fi
 done
 if [ ! "$f" ]; then
+    echo "u-base: $dev (`readlink -f $dev`):" # 何があるかを見せる（2026-12-05、見つからなかった時に調べられるように）
+    ls -l $part/opt/ 2>&1 | head -n 20
     umount $part
     stop "$stem(.lz4/.gz): not found in /opt of u_root=$uuid"
 fi
@@ -1378,7 +1380,7 @@ depends() {
 }
 
 install() {
-    inst_multiple sed mount umount mkdir sleep
+    inst_multiple sed mount umount mkdir sleep ls head readlink
     inst_multiple -o xz lz4 gzip
     inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh
     inst_simple "$moddir/u-base.service" "${systemdsystemunitdir}/u-base.service"

@@ -33408,6 +33408,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1503. **-u: u-base.sh で土台が見つからない時は、マウントした区画（u_root=）の /opt の中身を見せる**（2026-12-05、直接のユーザー報告）
+   Z390UD の BIOS 起動で「(xz)」の付かない項目も起動しなかった（.lz4 はあるとのこと）。読み込み用の initramfs の中では調べる手立てが無いので、「not found」の前に、マウントした区画（/dev/disk/by-uuid/〜 と、その実体の /dev/sd〜）と、その /opt の一覧（20行まで）を出す。dracut のモジュール（98u-base）に ls・head・readlink を足す。src/python/usilic/ush/data/u-base.sh・u-base-module-setup.sh と src/U_proto.sh。
+
 1502. **-u: 読み込み用の initramfs（u-base.sh）で、選んだ形の土台が無ければもう一方の形（.lz4・.gz）を展開する**（2026-12-05、直接のユーザー報告）
    Z390UD の BIOS 起動で「RAM-7.3.1+4gb-base (xz)」（u_base=/opt/RAM-7.3.1+4gb-base.gz）を選ぶと、「u-base: /opt/RAM-7.3.1+4gb-base.gz(.lz4/.gz): not found」で止まった（.lz4 はあった）。/opt の空きが足りない時は .lz4 だけを置き .gz を STRAGE へ逃がす（RAM_BASE_MORE、2026-12-02）ので、.gz は無くてよい。u-base.sh は、u_base= の拡張子（.gz・.lz4）を外した名前で、指定どおりの形 → .lz4 → .gz の順に探す（前は $base.lz4・$base.gz で、「(xz)」では .gz.lz4 等を探していた）。見つからない時の知らせも拡張子を外した名前で。src/python/usilic/ush/data/u-base.sh と src/U_proto.sh（_u_base_sh）。u-base.sh が変わったので、次の -u で RAM-*-loader.img は作り直される。
 
