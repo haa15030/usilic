@@ -561,6 +561,15 @@ def update_base(env, log, option, ask, out):
         uefi = system.read_text('/etc/grub.d/30_uefi-firmware')
         if uefi is not None:
             system.write_text('/etc/grub.d/30_uefi-firmware', uefi.replace('OS_INDICATIONS=', '#OS_INDICATIONS='), 0o755)
+    # Ubuntuはos-proberを使う(MBR・UEFIのGRUBはUbuntuのもので、同じSSDのDebianをメニューに出す)
+    # 2026-12-07、直接のユーザー依頼:「ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。」
+    grub = system.read_text('/etc/default/grub')
+    if env.on_ubuntu and grub is not None and not re.search(r'^GRUB_DISABLE_OS_PROBER=false', grub, re.M):
+        out('/etc/default/grub: GRUB_DISABLE_OS_PROBER=false')
+        grub = re.sub(r'^#*GRUB_DISABLE_OS_PROBER=.*\n?', '', grub, flags=re.M)
+        if grub and not grub.endswith('\n'):
+            grub += '\n'
+        system.write_text('/etc/default/grub', grub + 'GRUB_DISABLE_OS_PROBER=false\n')
     fs(env, log, 'umount', '/usr/src')
     fs(env, log, 'mount', strage)
     if 'NONE-KERNEL' not in (system.read_text('/etc/grub.d/40_custom') or ''):

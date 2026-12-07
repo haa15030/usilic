@@ -172,6 +172,7 @@ p3(14G)を選んで [Edit] ＞ 「Format:」<strong>ext4</strong> ＞ 「Mount:�
 <p class="note">※最初の<code>apt</code>の途中で「Failed to disable unit: Unit friendly-recovery.service does not exist」と出るのは害が無い(minimizedには無いサービスを止めようとしているだけ)。</p>
 <p>起動メニューにDebianが出なければ、Ubuntuのrootで <em>grep -n OS_PROBER /etc/default/grub</em> し、<code>GRUB_DISABLE_OS_PROBER=false</code>の行が無ければ:</p>
 <pre class="key"><code>apt-get install -y os-prober &amp;&amp; echo 'GRUB_DISABLE_OS_PROBER=false' &gt;&gt; /etc/default/grub &amp;&amp; update-grub</code></pre>
+<p class="note">※2.のスクリプト(U.shの<code>-u</code>)も、Ubuntuの<code>/etc/default/grub</code>を<code>GRUB_DISABLE_OS_PROBER=false</code>にする。</p>
 <p class="note">※DebianのカーネルをDebianで更新した後は、Ubuntuで <em>update-grub</em> する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。</p>
 <p class="note">※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで <em>ssh-keygen -R &lt;IP&gt;</em> を実行する(ホスト鍵が変わるため)。</p>
 <h4>FreeBSDとSTRAGE</h4>

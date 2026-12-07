@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1518. **U.sh `-u`: Ubuntuの`/etc/default/grub`を`GRUB_DISABLE_OS_PROBER=false`にする(2026-12-07)。** 直接のユーザー依頼("ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。")。
+   - `-u`は初めての時(`GRUB_DEFAULT=saved`でない時)に`GRUB_DISABLE_OS_PROBER`を`true`にしていた。Ubuntuでは、その後で`GRUB_DISABLE_OS_PROBER=`の行(`#`付きも)を消して`GRUB_DISABLE_OS_PROBER=false`を足す(毎回見て、`false`の行があれば何もしない)。128GBのSSDの作り(項目1516)ではMBR・UEFIのGRUBがUbuntuのもので、同じSSDのDebianをos-proberでメニューに出すため。Debianは今まで通り`true`。Python版(`update.py`)も同じ。
+   - docs/BUILD.md: Ubuntuのos-proberの所に、2.のスクリプト(`-u`)も`false`にする、と書いた。
+
 1517. **U.sh: Ubuntuのnetplan(`91-U-ethernet.yaml`)で、名前が`e*`でないUSBの有線LANも、ドライバで合わせてDHCPにする(2026-12-07)。** 直接のユーザー依頼("ASIX AX88179 USB 3.0 Gigabit Ethernetは認識するけどip aで繋がってない。`e*`のみでは不十分なので対応よろしく。")。
    - `_netplan_ether`(Python版は`desktop.netplan_ether`)の設定に、`U-ethernet`(`name: "e*"`)のほかに`U-usb-ethernet`(`driver: [ax88179_178a, cdc_ncm, cdc_ether, r8152, asix]`)を足した。USBの有線LANは、ドライバ(例えば新しいカーネルでAX88179を受け持つことのある`cdc_ncm`)がwwan等として出すと、名前が`ww…`・`usb0`になり`e*`に当たらない。中身が変わるので、次の`-u`等(`_net_restart`)で書き直され、`netplan apply`される。
    - DebianのifupdownでのUSBの`-m`(`_usb_interfaces`の`/en*=en`)はそのまま(ifupdownの型は名前だけ)。

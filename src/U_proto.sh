@@ -4521,6 +4521,13 @@ update_base() { # -u)
             -e s/#GRUB_TERMINAL=console/GRUB_TERMINAL=console/
         sed -i /etc/grub.d/30_uefi-firmware -e 's/OS_INDICATIONS=/#OS_INDICATIONS=/' 2>/dev/null
     fi
+    # Ubuntu は os-prober を使う（MBR・UEFI の GRUB は Ubuntu のもので、同じ SSD の Debian をメニューに出す）
+    # 2026-12-07、直接のユーザー依頼:「ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。」
+    if [ "$ON_UBUNTU" ] && [ ! "`grep '^GRUB_DISABLE_OS_PROBER=false' /etc/default/grub`" ]; then
+        echo "/etc/default/grub: GRUB_DISABLE_OS_PROBER=false"
+        sed -i /etc/default/grub -e '/^#*GRUB_DISABLE_OS_PROBER=/d'
+        echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+    fi
     _fs $LINENO umount /usr/src
     _fs $LINENO mount $mnt_strage
     if [ ! "`fgrep NONE-KERNEL /etc/grub.d/40_custom`" ]; then

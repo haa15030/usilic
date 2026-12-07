@@ -301,6 +301,8 @@ p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [
 apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
 ```
 
+※2.のスクリプト(U.shの`-u`)も、Ubuntuの`/etc/default/grub`を`GRUB_DISABLE_OS_PROBER=false`にする。
+
 ※DebianのカーネルをDebianで更新した後は、Ubuntuで *update-grub* する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。
 
 ※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで *ssh-keygen -R \<IP\>* を実行する(ホスト鍵が変わるため)。
