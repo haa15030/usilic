@@ -140,9 +140,7 @@ Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
 
 ## Linux (Ubuntu/Debian系)
 
-Debian 13とUbuntu(26.10等)を、GUIの無い最低限のインストール(SSHだけ)から始める手順(2026-11-13、FreeBSDと同じ作り。
-2026-11-16にDebian 13.7とUbuntu 26.10を、128GBの外付けSSDを半分ずつ使って入れ、通しで確かめた)。手で進める時は
-「3.〜6.を手で進める」、既にデスクトップのあるUbuntu等でビルドだけするならいちばん下の「ビルドだけ」。
+128GBのSSD 1台に、Debian 13・Ubuntu(26.10等)・FreeBSD・STRAGE(U.shの作業とイメージの保存場所)を14G・14G・10G・残りで入れ、GUIの無い最低限のインストール(SSHだけ)から始める手順。UEFIの機械でもBIOS(CSM)だけの機械でも同じ手順で入れる(2026-11-29にZ390UD(UEFI)の外付けSSD、2026-12-07にZ390UDのCSMで確かめた。H67M(BIOSだけ)の内蔵SSDはこれから)。手で進める時は「3.〜6.を手で進める」、既にデスクトップのあるUbuntu等でビルドだけするならいちばん下の「ビルドだけ」。
 
 手順(1.)の表記の区別(FreeBSDと同じ。インストーラの画面の色に合わせて、設定項目名だけ色を変えてある):
 
@@ -155,13 +153,102 @@ Debian 13とUbuntu(26.10等)を、GUIの無い最低限のインストール(SSH
 
 ### 1. インストーラー
 
-1台のSSDにUbuntuとDebianを並べ、UEFIでもBIOS(CSM)でも起動できるようにする例(片方だけなら、その節だけでよい)。
-UbuntuとDebianはどちらを先に入れてもよい(2026-11-29訂正。以前「Debianを先に入れると、Ubuntuのインストーラは既にあるDebianの区画を『空き』として扱う」と書いたのは誤り。Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがあるが、上の方には区画ごとに出る。記憶装置をたくさんつないだマシンでは見落としやすい)。
-どちらもUEFIで入れ、BIOSでの起動は最後にDebianから足す(下の「BIOS(CSM)でも起動できるようにする」)。
+| 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
+|---|---|---|---|
+| p1 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく) |
+| p2 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく) |
+| p3 | 14G | ubuntu | Ubuntu(ext4) |
+| p4 | 14G | debian | Debian(ext4) |
+| p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
+| p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
+
+- 大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。
+- STRAGEをこのSSDの中に取るのは、U.shのテンプレート(`-d`・`-s`で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。
+- 起動は**UbuntuのGRUB**で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで`/boot/loader`を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため**Debianを先に、Ubuntuを後に**入れる。
+- スワップは作らない。Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
+
+#### 区画を全部切る
+
+UbuntuのUSB(Live、またはU.shの`-m`で作ったもの)で起動し、rootで(**SSDの中身は全部消える**):
+
+```key
+lsblk -o NAME,SIZE,TRAN,MODEL
+```
+
+(入れるSSDの名前を確かめる。以下`sda`の例。NVMeなら`nvme0n1`で、区画は`nvme0n1p1`等)
+
+```key
+sgdisk -Z /dev/sda
+```
+
+```key
+sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:ubuntu -n 4:0:+14G -t 4:8300 -c 4:debian -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+```
+
+```key
+mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
+```
+
+(`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
+
+#### Debian 13(netinstのISO)
+
+UEFIの機械はUEFIのインストーラで、BIOSだけの機械はBIOSのインストーラで入れる(マザーボードの設定でCSMを無効にしておくと、UEFIのインストーラが起動する)。
+
+※**他のディスク(Windowsの内蔵SSD等)にEFIシステム区画がある機械では、UEFIで入れない**。UEFIのインストーラは、入れる先とは別のディスクでも既にあるEFIシステム区画へGRUBを書き、`/boot/efi`もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った)。その時はCSMを有効にしてBIOSのインストーラで入れ、UEFIでの起動は後で足す(下の「BIOSとUEFIの両方で起動できるようにする」)。
+
+ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「利用方法」に**ext4が出ず**先へ進めない。最初に「見つからないファームウェアファイル: rtl_nic/rtl8125b-2.fw」等と聞かれるのも`mini.iso`だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。
+
+<span style="color:#e95420">GNU GRUB</span> ＞ **Install**(BIOSで起動した時は **Graphical install**。テキストのInstallは「Language:」に日本語が無い)
+
+<span style="color:#e95420">Select a language</span> ＞ 「Language:」**Japanese - 日本語**
+
+<span style="color:#e95420">場所の選択</span> ＞ 「国・領土・地域:」**日本**
+
+<span style="color:#e95420">キーボードの設定</span> ＞ 「利用するキーマップ:」**日本語**  
+(スクリプトはこれ(`/etc/default/keyboard`の`XKBLAYOUT="jp"`)を見てjp106にする)
+
+<span style="color:#e95420">ネットワークの設定</span> ＞ 「ホスト名:」`HOST` ＞ 「ドメイン名:」`DOMAIN`(無ければ空)
+
+<span style="color:#e95420">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」**日本** ＞  
+「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞  
+「Debian アーカイブミラーを確認しています」...
+
+<span style="color:#e95420">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
+「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic` ＞ パスワード `U` ＞ 確認 `U`
+
+※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。
+
+<span style="color:#e95420">ディスクのパーティショニング</span> ＞ 「パーティショニングの方法:」**手動** ＞  
+p4(**15.0 GB**、名前`debian`)を選ぶ ＞ 「利用方法:」**ext4 ジャーナリングファイルシステム** ＞  
+「パーティションのフォーマット:」**はい、フォーマットします** ＞ 「マウントポイント:」**/** ＞ **パーティションのセットアップを終了** ＞  
+**パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞  
+「ディスクに変更を書き込みますか?」**はい**
+
+※ほかの区画には触らない(UEFIの時、p1はEFIシステム区画としてそのまま使われる)。
+
+<span style="color:#e95420">ベースシステムをインストールしています</span> ...
+
+<span style="color:#e95420">popularity-contest を設定しています</span> ＞ どちらでもよい
+
+<span style="color:#e95420">ソフトウェアの選択</span> ＞ 「インストールするソフトウェアの選択:」は *Space* で **SSH server** だけ  
+(「Debian デスクトップ環境」「GNOME」等は外す。「標準システムユーティリティ」は付けたままでよい)
+
+BIOSの時は「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」**はい** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
+
+<span style="color:#e95420">インストールの完了</span> ＞ 「システム時間を UTC に設定していますか?」**はい** ＞ [続ける]
+
+**BIOSで入れた時は、Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**(Ubuntuを入れた後でよい)。`grub-pc`(パッケージ)は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
+
+```key
+dpkg-reconfigure grub-pc
+```
+
+「GRUB をインストールするデバイス:」で、*Space* で全部の印を外して[了解] ＞ 「GRUB をどのデバイスにもインストールせずに続けますか?」**はい**。(Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。UEFIで入れた時は`grub-pc`ではなく`grub-efi-amd64`で、UEFIならDebianのGRUBでもFreeBSDを起動できるので、何もしなくてよい)
 
 #### Ubuntu 26.10(Server版のISO)
 
-Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。
+Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。Debianと同じ方(UEFIかBIOS)で起動して入れる。
 
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server**
 
@@ -182,12 +269,10 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
 
-<span style="color:#e95420">Storage configuration</span> ＞ **Realtek_RTL9210_NVME_…**(環境による) の **free space** ＞ [Add GPT Partition] ＞  
-「Size (max 119.240G):」`50G` ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Create] ＞ [Done]
+<span style="color:#e95420">Storage configuration</span> ＞ SSDの行(環境による)で [Use As Boot Device](UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞  
+p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
 
-※空のSSDなら、先にSSDの行を選んで [Use As Boot Device](UEFIの起動に要るEFIシステム区画ができる)。前のインストールの区画が残っていて使い回すなら、その区画を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save]。
-
-※スワップは区画を作らず、Ubuntuが`/swap.img`(ファイル)を作る。Debianからも使える(下の「Ubuntuのスワップファイルを使う」)。
+※Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがある。上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。ほかの区画には触らない。
 
 <span style="color:#e95420">Confirm destructive action</span> ＞ [Continue]
 
@@ -210,58 +295,19 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 
 ※最初の`apt`の途中で「Failed to disable unit: Unit friendly-recovery.service does not exist」と出るのは害が無い(minimizedには無いサービスを止めようとしているだけ)。
 
-#### Debian 13(netinstのISO)
+起動メニューにDebianが出なければ、Ubuntuのrootで *grep -n OS_PROBER /etc/default/grub* し、`GRUB_DISABLE_OS_PROBER=false`の行が無ければ:
 
-UEFIのインストーラが起動するよう、マザーボードの設定でCSMを無効にしておく(CSMが有効だとBIOSのインストーラが起動することがある)。
+```key
+apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
+```
 
-※**他のディスク(Windowsの内蔵SSD等)にEFIシステム区画がある機械では、UEFIで入れない**。UEFIのインストーラは、入れる先とは別のディスクでも既にあるEFIシステム区画へGRUBを書き、`/boot/efi`もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った)。その時はCSMを有効にしてBIOSのインストーラで入れ(BIOS用のGRUBは書く先のディスクを選べる)、UEFIでの起動は後で足す(下の「BIOSで入れたDebianに、UEFIでの起動を足す」)。
-
-ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「利用方法」に**ext4が出ず**先へ進めない。最初に「見つからないファームウェアファイル: rtl_nic/rtl8125b-2.fw」等と聞かれるのも`mini.iso`だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。
-
-<span style="color:#e95420">GNU GRUB</span> ＞ **Install**
-
-<span style="color:#e95420">Select a language</span> ＞ 「Language:」**Japanese - 日本語**
-
-<span style="color:#e95420">場所の選択</span> ＞ 「国・領土・地域:」**日本**
-
-<span style="color:#e95420">キーボードの設定</span> ＞ 「利用するキーマップ:」**日本語**  
-(スクリプトはこれ(`/etc/default/keyboard`の`XKBLAYOUT="jp"`)を見てjp106にする)
-
-<span style="color:#e95420">ネットワークの設定</span> ＞ 「ホスト名:」`HOST` ＞ 「ドメイン名:」`DOMAIN`(無ければ空)
-
-<span style="color:#e95420">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」**日本** ＞  
-「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞  
-「Debian アーカイブミラーを確認しています」...
-
-<span style="color:#e95420">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
-「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic` ＞ パスワード `U` ＞ 確認 `U`
-
-※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。
-
-<span style="color:#e95420">ディスクのパーティショニング</span> ＞ 「パーティショニングの方法:」**手動** ＞  
-**SCSI1 (0,0,0) (sda) - 128.0 GB Realtek RTL9210 NVME**(環境による) の **73.2 GB 空き領域** ＞  
-**新しいパーティションの作成** ＞ 「新しいパーティションのサイズ:」`53.2 GB` ＞ **先頭** ＞  
-(利用方法 ext4・マウントポイント / のまま) **パーティションのセットアップを終了** ＞  
-**20.0 GB 空き領域** ＞ **新しいパーティションの作成** ＞ `20.0 GB` ＞ **先頭** ＞  
-**利用方法: ext4 ジャーナリングファイルシステム** ＞ **スワップ領域** ＞ **パーティションのセットアップを終了** ＞  
-**パーティショニングの終了とディスクへの変更の書き込み** ＞ 「ディスクに変更を書き込みますか?」**はい**
-
-※Ubuntuの区画(ext4)とEFIシステム区画には触らない(EFIシステム区画はそのまま共用される)。
-
-※スワップの区画を作らずにUbuntuの`/swap.img`を使うなら、空き領域を全部`/`にし、「スワップ領域が選択されていません」には **いいえ**(戻らない)。インストールの後で下の「Ubuntuのスワップファイルを使う」。
-
-<span style="color:#e95420">ベースシステムをインストールしています</span> ...
-
-<span style="color:#e95420">popularity-contest を設定しています</span> ＞ どちらでもよい
-
-<span style="color:#e95420">ソフトウェアの選択</span> ＞ 「インストールするソフトウェアの選択:」は *Space* で **SSH server** だけ  
-(「Debian デスクトップ環境」「GNOME」等は外す。「標準システムユーティリティ」は付けたままでよい)
-
-<span style="color:#e95420">インストールの完了</span> ＞ 「システム時間を UTC に設定していますか?」**はい** ＞ [続ける]
-
-※Ubuntuは、Debianの起動メニュー(GRUB)に「Ubuntu」として出る。出なければ下の「BIOS(CSM)でも起動できるようにする」の1.。
+※DebianのカーネルをDebianで更新した後は、Ubuntuで *update-grub* する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。
 
 ※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで *ssh-keygen -R \<IP\>* を実行する(ホスト鍵が変わるため)。
+
+#### FreeBSDとSTRAGE
+
+下の「FreeBSD」の1.で、p5に`zroot`、p6に`storage`(STRAGE)をZFSで作って入れる。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの *. U -u* をすると入る(U.shの`GRUB_CUSTOM`)。U.shでは、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
 
 ### 2. 3.〜6.をスクリプトで進める
 
@@ -405,299 +451,35 @@ lightdmのログイン画面でログインし、Xfceに入る。
 - 音声: パネルに音量のアイコンが無ければ、パネルを右クリック ＞ パネル ＞ 新しいアイテムの追加 ＞ 「PulseAudio プラグイン」。出力先(マザーボードの内蔵・HDMI)は、そのアイコンかpavucontrol(アプリケーション ＞ マルチメディア ＞ PulseAudio 音量調節)で切り換える。再生中の音もそのまま付いてくる。
 - アプリケーション ＞ アクセサリー ＞ usilic で起動する。
 
-### BIOS(CSM)でも起動できるようにする(Debianから)
+### BIOSとUEFIの両方で起動できるようにする
 
-UEFIで入れたDebianに、BIOS用のGRUBを足す。BIOSで起動した時もDebianの起動メニュー(UEFIと同じ`/boot/grub/grub.cfg`)が出て、そこからUbuntuも選べる。Debianにrootでログインし(*sudo -i*):
+SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(EFIシステム区画)とp2(biosboot)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:
 
-1\. 起動メニューにUbuntuが出るようにする(インストーラが他のOSを見つけた時は済んでいる):
-
-```key
-grep -n OS_PROBER /etc/default/grub
-```
-
-`GRUB_DISABLE_OS_PROBER=false`の行が無ければ:
+**UEFIで入れた時に、BIOSの起動を足す**(2026-12-07、Z390UDの外付けSSDで確かめた):
 
 ```key
-apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
+apt-get install -y grub-pc-bin && grub-install --target=i386-pc /dev/sda
 ```
 
-2\. SSDの名前を確かめる(以下`sda`の例。USBの外付けなら`TRAN`が`usb`):
-
-```key
-lsblk -o NAME,SIZE,TRAN,PARTTYPENAME,MOUNTPOINTS
-```
-
-3\. GPTのSSDでBIOSのGRUBを起動するには、中身を置く1MBほどの「BIOS boot」区画が要る。区画の一覧で`BIOS boot`(コードEF02)を探す:
-
-```key
-apt-get install -y gdisk grub-pc-bin
-```
-
-```key
-sgdisk -p /dev/sda
-```
-
-無ければ、先頭の区画の前の隙間(セクタ34〜2047、どのインストーラも区画を2048から始めるので空いている)に作る:
-
-```key
-sgdisk -a 1 -n 0:34:2047 -t 0:ef02 -c 0:biosgrub /dev/sda
-```
-
-4\. BIOS用のGRUBをSSDの先頭(MBR)とBIOS boot区画へ書く:
-
-```key
-grub-install --target=i386-pc /dev/sda
-```
-
-「Installation finished. No error reported.」と出ればよい。マザーボードの設定でCSMを有効にし(UEFIのブートを無効にできるならそうして)起動を確かめる。
-
-※`grub-pc`(パッケージ)ではなく`grub-pc-bin`なのは、`grub-pc`はUEFIの`grub-efi-amd64`と同時に入れられない(入れるとUEFI側が外れる)ため。`grub-pc-bin`はBIOS用のファイルだけで、UEFIの方はそのまま。
-
-※`grub-efi-amd64`が更新されてもBIOS側は書き直されないので、GRUBの大きな更新の後は4.をもう一度実行しておく(起動メニューの`grub.cfg`は共用なので、カーネルの更新だけなら要らない)。
+「Installation finished. No error reported.」と出ればよい。マザーボードの設定でCSMを有効にし、起動を確かめる。`grub-pc`(パッケージ)ではなく`grub-pc-bin`なのは、`grub-pc`はUEFIの`grub-efi-amd64`と同時に入れられない(入れるとUEFI側が外れる)ため。`grub-pc-bin`はBIOS用のファイルだけで、UEFIの方はそのまま。その代わり、GRUBが更新されてもBIOS側は書き直されないので、GRUBの大きな更新の後はもう一度実行しておく(起動メニューの`/boot/grub/grub.cfg`は共用なので、カーネルの更新だけなら要らない)。
 
 ※BIOSで「起動できるディスクが無い」と言われたら、そのマザーボードは保護MBRの起動フラグを見ている: *parted /dev/sda disk_set pmbr_boot on*。これでUEFIで起動しなくなる機械があるので、その時は`off`に戻す。
 
-※他のマシンにつないでUEFIで起動するには、SSDのEFIシステム区画の`EFI/BOOT/BOOTX64.EFI`(機械に登録の無いディスクを起動する時の決まった場所)が要る。Debianのを置く:
+**BIOSで入れた時に、UEFIの起動を足す**。`--removable`で`EFI/BOOT/BOOTX64.EFI`(機械に登録の無いディスクを起動する時の決まった場所)に置くので、他の機械につないでも起動できる。`--no-nvram`で、機械の起動の設定(NVRAM)には触らない:
 
 ```key
-echo 'grub-efi-amd64 grub2/force_efi_extra_removable boolean true' | debconf-set-selections && dpkg-reconfigure -f noninteractive grub-efi-amd64
-```
-
-### BIOSで入れたDebianに、UEFIでの起動を足す
-
-上の※のとおりDebianをBIOS(CSM)のインストーラで入れた時、UEFIでも起動できるようにする。インストーラを使わず`grub-install`に書く先を自分で指定するので、他のディスクのEFIシステム区画には触らない(src/U.shの`-m`がUSBメモリに書くのと同じやり方)。
-
-**入れる時に用意しておくもの**(Debianだけを入れるディスクの場合):
-
-- **EFIシステム区画にする100MBほどの空き**。BIOSのインストーラはEFIシステム区画を作れないので、先頭(か最後)を空けておき、後で作る。
-- ディスクがGPTなら、**BIOS boot区画**(1MB)。パーティショニングで、先頭の小さな空き領域に「利用方法:」**BIOS ブート領域** で作る。作り忘れても、後で上の「BIOS(CSM)でも起動できるようにする」の3.で先頭の隙間に作れる(無いとBIOS用のGRUBはディスクの中に置く場所が無い)。空のディスクにBIOSのインストーラで入れると区画表はMBR(msdos)になり、その時は要らない。
-
-UbuntuとSSDを共用していてEFIシステム区画が既にある時は、Ubuntuの起動メニュー(UEFI)からDebianも起動できるので、これは要らない。その区画の`EFI/BOOT/BOOTX64.EFI`は(UbuntuやWindowsの)ものなので、下の`--removable`で上書きしない。
-
-Debianにrootでログインし(*sudo -i*):
-
-1\. ディスクの名前と区画表の種類(`PTTYPE`が`gpt`か`dos`)を確かめる(以下`sda`の例):
-
-```key
-lsblk -o NAME,SIZE,TRAN,PTTYPE,PARTTYPENAME,MOUNTPOINTS
-```
-
-2\. 空けておいた所にEFIシステム区画を作る。GPTなら(`sgdisk -p`の最後の「Total free space」と区画の並びで空きを確かめ、`-n 0:開始:終了`を合わせる。下は空いている先頭の100MBの例):
-
-```key
-apt-get install -y gdisk dosfstools grub-efi-amd64-bin
-```
-
-```key
-sgdisk -p /dev/sda
-```
-
-```key
-sgdisk -n 0:2048:+100M -t 0:ef00 -c 0:EFI /dev/sda && partprobe /dev/sda
-```
-
-MBR(`dos`)なら *fdisk /dev/sda* で *n*(空きに100MB) ＞ *t*(その区画) ＞ `ef` ＞ *w*。
-
-3\. FAT32にして、仮の場所へつなぐ(`/etc/fstab`には書かない。`/boot/efi`にするとGRUBの更新がこちらを書き換えようとする):
-
-```key
-mkfs.vfat -F 32 -n EFI /dev/sda1
+apt-get install -y grub-efi-amd64-bin
 ```
 
 ```key
 mkdir -p /mnt/esp && mount /dev/sda1 /mnt/esp
 ```
 
-(`sda1`は2.で作った区画)
-
-4\. UEFI用のGRUBを書く。`--removable`で`EFI/BOOT/BOOTX64.EFI`(機械に登録の無いディスクを起動する時の決まった場所)に置くので、他の機械につないでも起動できる。`--no-nvram`で、機械の起動の設定(NVRAM)には触らない(BIOSで起動している今はもともと触れない):
-
 ```key
-grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot
+grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot && umount /mnt/esp
 ```
 
-```key
-umount /mnt/esp
-```
-
-「Installation finished. No error reported.」と出ればよい。マザーボードの設定でCSMを無効にし、UEFIで起動を確かめる(起動メニューの`/boot/grub/grub.cfg`はBIOSと共用)。
-
-※`grub-efi-amd64`(パッケージ)ではなく`grub-efi-amd64-bin`なのは、`grub-efi-amd64`はBIOSの`grub-pc`と同時に入れられない(入れるとBIOS側が外れる)ため。
-
-※`grub-pc`が更新されてもUEFI側は書き直されないので、GRUBの大きな更新の後は3.の`mount`と4.をもう一度実行しておく(カーネルの更新だけなら要らない)。
-
-※セキュアブートには対応しない(署名の無いGRUB)。UEFIの設定でセキュアブートを切っておく。
-
-### Ubuntuのスワップファイルを使う(Debianから)
-
-UbuntuはSSDの区画ではなく`/swap.img`(Ubuntuの`/`の中のファイル)をスワップにしている。Debianからも、Ubuntuの区画を`/mnt/ubuntu`へつないで同じファイルを使える(同時に動くことは無いので、2つのOSで共用して困らない。休止状態(ハイバネート)を使わない場合)。Debianのrootで:
-
-1\. Ubuntuの区画を探す(`ext4`で、Debianの`/`ではない方。`LABEL`か大きさで見分ける):
-
-```key
-lsblk -o NAME,SIZE,FSTYPE,UUID,MOUNTPOINTS
-```
-
-2\. `/etc/fstab`へ足す(`UUID`は1.のUbuntuの区画の値。`nofail`は、Ubuntuの区画が無くてもDebianの起動を止めないため):
-
-```key
-mkdir -p /mnt/ubuntu
-```
-
-```key
-echo 'UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx /mnt/ubuntu ext4 defaults,nofail 0 2' >> /etc/fstab
-```
-
-```key
-echo '/mnt/ubuntu/swap.img none swap sw,nofail 0 0' >> /etc/fstab
-```
-
-3\. つないで有効にする(次からは起動の時に自動で):
-
-```key
-systemctl daemon-reload && mount /mnt/ubuntu && swapon -a && swapon --show
-```
-
-※Debianにもスワップの区画を作ったなら、`swapon --show`に両方が出る(両方使われる)。区画を外すなら、`/etc/fstab`の`swap`の区画の行を消す。
-
-※Ubuntuの`/swap.img`の大きさはUbuntuのインストーラが決める(`swapon --show`の`SIZE`)。逆にUbuntuからDebianのスワップの区画を使うこともでき、その時はUbuntuの`/etc/fstab`へ`UUID=(スワップの区画) none swap sw,nofail 0 0`を足し、`/swap.img`の行を消してファイルも消す。
-
-### BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07)
-
-UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD)。2026-11-29にZ390UDの外付けSSDで「14+14+80(storage)+残り(FreeBSD)」にした時の作り(区画を先にLinuxで全部切る、FreeBSDとSTRAGEはZFS)を、BIOSの起動と「FreeBSD 10G・STRAGEに残り」に合わせたもの。
-
-| 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
-|---|---|---|---|
-| p1 | 512M | EFI | EFIシステム区画(BIOSでは使わない。後でUEFIの機械につなぐ時のため) |
-| p2 | 1M | biosboot | BIOS用のGRUBの置き場所 |
-| p3 | 14G | ubuntu | Ubuntu(ext4) |
-| p4 | 14G | debian | Debian(ext4) |
-| p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
-| p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
-
-大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。
-
-起動は**UbuntuのGRUB**(SSDの先頭、MBRとbiosboot)で、そのメニューからDebianとFreeBSDも選ぶ。DebianのGRUB(13は2.12)はFreeBSDのZFSを読めず「No known filesystem detected」になるが、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDの外付けSSDをCSMで起動して確かめた)。そのため**Debianを先に、Ubuntuを後に**入れて、MBRをUbuntuのGRUBにする。
-
-※スワップは作らない。Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
-
-**1\. 区画を全部切る**: UbuntuのUSB(Live、またはU.shの`-m`で作ったもの)で起動し、rootで(**SSDの中身は全部消える**):
-
-```key
-lsblk -o NAME,SIZE,TRAN,MODEL
-```
-
-(内蔵SSDの名前を確かめる。以下`sda`の例)
-
-```key
-sgdisk -Z /dev/sda
-```
-
-```key
-sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:ubuntu -n 4:0:+14G -t 4:8300 -c 4:debian -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
-```
-
-```key
-mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
-```
-
-(`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
-
-**2\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
-
-- BIOSで起動したインストーラの起動メニューは **Graphical install** を選ぶ(テキストのInstallは「Language:」に日本語が無い)。
-- <span style="color:#e95420">ディスクのパーティショニング</span>: p4(15.0 GB)を選んで「利用方法:」**ext4 ジャーナリングファイルシステム** ＞ 「パーティションのフォーマット:」**はい、フォーマットします** ＞ 「マウントポイント:」**/** ＞ **パーティションのセットアップを終了** ＞ **パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞ **はい**。ほかの区画には触らない。
-- 「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は **はい** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
-
-**3\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span style="color:#e95420">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使い、MBRにUbuntuのGRUBを書く) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]。ほかの区画には触らない。
-
-入れた後、起動メニューにDebianが出なければ、Ubuntuのrootで:
-
-```key
-grep -n OS_PROBER /etc/default/grub
-```
-
-`GRUB_DISABLE_OS_PROBER=false`の行が無ければ:
-
-```key
-apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
-```
-
-**Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**: Debianのパッケージ`grub-pc`は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
-
-```key
-dpkg-reconfigure grub-pc
-```
-
-「GRUB をインストールするデバイス:」で、*Space* で全部の印を外して[了解] ＞ 「GRUB をどのデバイスにもインストールせずに続けますか?」**はい**。(Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが作る)
-
-**4\. FreeBSD**: 下の「FreeBSD」の「1.の別法」のとおり(インストーラにsshで入り、[Packages]、<span style="color:#0097a7">Partitioning</span>は[Shell])。内蔵のSATAのSSDなので、quirk(2.)とTRIMを止める2行は要らない。**Auto (ZFS)・Auto (UFS)は選ばない**(SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える。[Shell]ならbsdinstallは起動の仕組みを書かない)。*gpart show -l ada0* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから、プールを作る所を次にする:
-
-```key
-zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
-zfs create -o mountpoint=none zroot/ROOT
-zfs create -o mountpoint=/ zroot/ROOT/default
-zfs create -o mountpoint=/home zroot/home
-zfs create -o mountpoint=/tmp -o setuid=off zroot/tmp
-zfs create -o mountpoint=/var -o canmount=off zroot/var
-zfs create zroot/var/log
-zfs create zroot/var/tmp
-zpool set bootfs=zroot/ROOT/default zroot
-zpool create -f -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=legacy storage /dev/gpt/storage
-zfs create storage/data
-zfs create storage/fbsd-src
-zfs create storage/fbsd-ports
-zfs create storage/fbsd-obj
-mkdir -p /mnt/boot/zfs
-zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
-: > /tmp/bsdinstall_etc/fstab
-zfs list -o name,mountpoint
-```
-
-(`/usr/src`・`/usr/ports`・`/usr/obj`はstorageの方に置くので、zrootには作らない。storageのデータセットは全部`mountpoint=legacy`で、マウントする場所をOSごとに決める。**`zpool upgrade`はしない**(Linuxから読めなくなり、GRUBも読めなくなるかもしれない))
-
-その後は「1.の別法」の4.と同じ。ただし`/mnt/boot/loader.conf`へ足すのは`zfs_load="YES"`だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):
-
-```key
-echo 'zfs_load="YES"' >> /mnt/boot/loader.conf
-sysrc -R /mnt zfs_enable=YES
-```
-
-[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Ubuntuで起動して5.へ。
-
-**5\. GRUBにFreeBSDを足す**: UbuntuでU.shの *. U -u* をすれば、40_customに次の項目が入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば、UEFIで起動した時は`/EFI/freebsd/loader.efi`があれば出る)。`-u`の前に試すなら、GRUBのメニューで *c* を押してコマンド行で:
-
-```key
-insmod part_gpt
-insmod zfs
-search --no-floppy --set=root --label zroot
-kfreebsd /ROOT/default/@/boot/loader
-boot
-```
-
-(GRUBのキーはUS配列。JP106では`_`はShift+「-」、`=`は「^」のキー、`@`はShift+「2」。`/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。FreeBSDの起動メニュー(Beastie)が出て起動すればよい。
-
-**6\. FreeBSDでstorageをつなぐ**: FreeBSDのrootで(Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは`noauto`にして、起動の最後に`-f`で読み込む):
-
-```key
-mkdir -p /usr/src /usr/ports /usr/obj /storage
-cat >> /etc/fstab <<'EOF'
-storage/fbsd-src    /usr/src    zfs  rw,noauto  0 0
-storage/fbsd-ports  /usr/ports  zfs  rw,noauto  0 0
-storage/fbsd-obj    /usr/obj    zfs  rw,noauto  0 0
-storage/data        /storage    zfs  rw,noauto  0 0
-EOF
-cat >> /etc/rc.local <<'EOF'
-zpool list storage > /dev/null 2>&1 || zpool import -f -N storage
-for m in /usr/src /usr/ports /usr/obj /storage; do mount $m; done
-EOF
-sh /etc/rc.local
-df -h /usr/src /storage
-```
-
-その後は各節の2.(スクリプト)へ。LinuxのU.shでは、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
-
-※DebianのカーネルをDebianで更新した後は、Ubuntuで *update-grub* する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。
+(`/etc/fstab`には書かない。`/boot/efi`にするとGRUBの更新がこちらを書き換えようとする)。マザーボードの設定でCSMを無効にし、UEFIで起動を確かめる。`grub-efi-amd64`(パッケージ)ではなく`grub-efi-amd64-bin`なのは、BIOSの`grub-pc`と同時に入れられないため。GRUBの大きな更新の後は、`mount`と`grub-install`をもう一度実行しておく。セキュアブートには対応しない(署名の無いGRUB)ので、UEFIの設定でセキュアブートを切っておく。
 
 ### 注意点(Linux)
 
@@ -742,6 +524,30 @@ NVIDIAのGPUを使う例で書いている。AMD・Intelは「3. GPUのドライ
 
 ### 1. インストーラー
 
+Linuxの1.で切った128GBのSSDの、p5(`fbsdroot`)に`zroot`、p6(`storage`)にSTRAGEのプール`storage`を、ZFSで作って入れる。*zpool create*・*zfs create*のような長いコマンドを本体の画面で打ち続けるのは打ち間違いのもとなので、**インストーラにsshで入り、このページ(BUILD.html)からコピペする**。2.以降も同じsshからコピペで進めるとよい(画面を写真に撮らずに、出力をそのまま貼れる)。
+
+**Auto (ZFS)・Auto (UFS)は選ばない**(SSD全体を使ったり、BIOSの機械では先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、UbuntuのGRUBが消える)。<span style="color:#0097a7">Partitioning</span>を[Shell]にすれば、bsdinstallは区画にも起動の仕組みにも触らない。
+
+1\. インストーラにsshで入れるようにする。<span style="color:#0097a7">Welcome</span>で[Shell]を選び(またはどこかの[Shell]で):
+
+```key
+ifconfig -l
+dhclient re0
+mkdir /tmp/etc
+cp -Rp /etc/ /tmp/etc
+mount_nullfs /tmp/etc /etc
+passwd
+echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
+service sshd onestart
+ifconfig re0 | grep 'inet '
+```
+
+(`re0`は *ifconfig -l* に出た名前に。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`|`はShift+「]}」のキー、`_`はShift+「-=」のキー。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
+
+※SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、ここでUSBのquirkを足してケースを抜き差しする(下の「注意点」のRTL9210の所。**ここからは再起動しない**、quirkが消える)。
+
+2\. インストーラを進める。
+
 <span style="color:#0097a7">Welcome</span> ＞ [Install]
 
 <span style="color:#0097a7">Keymap Selection</span> ＞ 「Japanese 106」を *Space* で選ぶ ＞  
@@ -750,28 +556,51 @@ NVIDIAのGPUを使う例で書いている。AMD・Intelは「3. GPUのドライ
 
 <span style="color:#0097a7">Set Hostname</span> ＞ `HOST` [OK]
 
-<span style="color:#0097a7">Select Installation type</span> ＞ [Distribution Sets] (従来のtarball、portsとは無関係)
-
-<span style="color:#0097a7">Distribution Select</span> ＞ 「src」を選ぶ ＞ [OK]
+<span style="color:#0097a7">Select Installation type</span> ＞ [Packages](16.0-CURRENTの時。下の注意点を参照。15.x等は[Distribution Sets]で、<span style="color:#0097a7">Distribution Select</span>は何も足さずに[OK])  
+(「src」も選ぶ。2.のスクリプトがportsからドライバを組み立てる時に要る。下の[Shell]でstorageの`fbsd-src`を`/mnt/usr/src`につなぐので、そちらへ入る)
 
 <span style="color:#0097a7">Network Installation</span> ＞ [OK]
 
-<span style="color:#0097a7">Network Configuration</span> ＞ **rge0 RTL8125** (環境による) ＞ [Auto]
+<span style="color:#0097a7">Network Configuration</span> ＞ **re0 RTL8111**等(環境による) ＞ [Auto]
 
-<span style="color:#0097a7">Partitioning</span> ＞ **Auto (ZFS) Guided Root-on-ZFS** ＞ [OK]
+<span style="color:#0097a7">Partitioning</span> ＞ [Shell]。*gpart show -l ada0* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから(SATAのSSDは`ada0`、NVMeは`nda0`、USBは`da1`等)、sshで:
 
-<span style="color:#0097a7">ZFS Configuration</span> ＞ 「zroot」 ＞ [OK] ＞  
-**>>> Install Proceed with Installation** [Select] ＞  
-**stripe Stripe - No Redundancy** [OK] ＞  
-**nda0 Patriot M.2 P300 128GB**（環境による）を選ぶ [OK] ＞ [YES]
+```key
+zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
+zfs create -o mountpoint=none zroot/ROOT
+zfs create -o mountpoint=/ zroot/ROOT/default
+zfs create -o mountpoint=/home zroot/home
+zfs create -o mountpoint=/tmp -o setuid=off zroot/tmp
+zfs create -o mountpoint=/var -o canmount=off zroot/var
+zfs create zroot/var/log
+zfs create zroot/var/tmp
+zpool set bootfs=zroot/ROOT/default zroot
+zpool create -f -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=legacy storage /dev/gpt/storage
+zfs create storage/data
+zfs create storage/fbsd-src
+zfs create storage/fbsd-ports
+zfs create storage/fbsd-obj
+mkdir -p /mnt/boot/zfs
+zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
+mkdir -p /mnt/usr/src
+mount -t zfs storage/fbsd-src /mnt/usr/src
+: > /tmp/bsdinstall_etc/fstab
+zfs list -o name,mountpoint
+```
+
+- `compatibility=openzfs-2.3-linux`は、Linux(とUbuntuのGRUB)からも読めるようにするため。**`zpool upgrade`はしない**(Linuxから読めなくなり、GRUBも読めなくなるかもしれない。`zpool status`が「使っていない機能がある」と言うのは放っておく)。
+- `/usr/src`・`/usr/ports`・`/usr/obj`はstorageの方に置くので、zrootには作らない(nvidiaのドライバ等をportsから組み立てる時の場所も、10GのzrootではなくSTRAGEになる)。storageのデータセットは全部`mountpoint=legacy`で、マウントする場所をOSごとに決める(プールに書いたマウント先は、どのOSでも同じになってしまうため)。
+- 前に作ったプールが残っていれば、*zpool create* の代わりに *zpool import -f -o altroot=/mnt zroot* で、*zfs create* は要らない。
+
+本体の画面で *exit* すると、ダウンロードと展開に進む。
+
+※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
 
 <span style="color:#0097a7">Fetching Distribution</span> ...
 
 <span style="color:#0097a7">Archive Extraction</span> ...
-
-<span style="color:#0097a7">Boot Configuration</span> ＞ [Yes]
 
 <span style="color:#0097a7">Set root password</span> ＞ Password ＞ Repeat password ＞ [OK]
 
@@ -833,84 +662,13 @@ Add another user? (yes/no) [no]:
 <span style="color:#0097a7">Final Configuration</span> ＞  
 **Finish Apply configuration and exit installer** ＞ [Select]
 
-<span style="color:#0097a7">Manual Configuration</span> ＞ [No]
-
-<span style="color:#0097a7">Complete</span> ＞ [Reboot]
-
-※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで *ssh-keygen -R \<IP\>* を実行する(ホスト鍵が変わるため)。
-
-### 1.の別法: 外付けSSDの1区画にZFSで、sshとコピペで入れる(2026-11-28)
-
-Linux等と共用の外付けSSD(RTL9210のケース、`da1`の6番目の区画`da1p6`の例)へ、[Partitioning]の[Shell]でZFSを作って入れる。*zpool create*・*zfs create*のような長いコマンドを本体の画面で打ち続けるのは打ち間違いのもとなので、**インストーラにsshで入り、このページ(BUILD.html)からコピペする**。2.以降も同じsshからコピペで進めるとよい(画面を写真に撮らずに、出力をそのまま貼れる)。
-
-1\. インストーラにsshで入れるようにする。<span style="color:#0097a7">Welcome</span>で[Shell]を選び(またはどこかの[Shell]で):
+3\. <span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**)。UEFIの起動のため、`loader.efi`をEFIシステム区画(p1)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):
 
 ```key
-ifconfig -l
-dhclient re0
-mkdir /tmp/etc
-cp -Rp /etc/ /tmp/etc
-mount_nullfs /tmp/etc /etc
-passwd
-echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
-service sshd onestart
-ifconfig re0 | grep 'inet '
-```
-
-(`re0`は *ifconfig -l* に出た名前に。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`|`はShift+「]}」のキー、`_`はShift+「-=」のキー。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
-
-2\. RTL9210が読み込みの途中で落ちないよう、quirkを足して、ケースを抜き差しする(下の注意点を参照。sshはケースが落ちても切れない):
-
-```key
-usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE
-usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_TEST_UNIT_READY
-usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_PREVENT_ALLOW
-usbconfig add_dev_quirk_vplh 0x0bda 0x9210 0 0xffff UQ_MSC_NO_START_STOP
-```
-
-抜き差しした後、*dmesg | tail* で`quirks = `が`0x0`でなければよい(インストーラでは`0x2`等、入れた後のシステムでは`0xc005`等。値は環境で変わる)。**ここからは再起動しない**(quirkが消える)。
-
-3\. インストーラを[Install]から進め、<span style="color:#0097a7">Select Installation type</span>は[Packages](16.0-CURRENTの時。下の注意点を参照)、<span style="color:#0097a7">Partitioning</span>は[Shell]。区画を *gpart show da1* で確かめてから、sshで:
-
-```key
-sysctl vfs.zfs.vdev.trim_on_init=0
-sysctl kern.cam.da.1.delete_method=DISABLE
-zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/da1p6
-zfs create -o mountpoint=none zroot/ROOT
-zfs create -o mountpoint=/ zroot/ROOT/default
-zfs create -o mountpoint=/home zroot/home
-zfs create -o mountpoint=/tmp -o setuid=off zroot/tmp
-zfs create -o mountpoint=/usr -o canmount=off zroot/usr
-zfs create zroot/usr/src
-zfs create zroot/usr/ports
-zfs create -o mountpoint=/var -o canmount=off zroot/var
-zfs create zroot/var/log
-zfs create zroot/var/tmp
-zpool set bootfs=zroot/ROOT/default zroot
-mkdir -p /mnt/boot/zfs /mnt/boot/efi
-zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
-: > /tmp/bsdinstall_etc/fstab
-zfs list -r zroot
-```
-
-(`da1p6`・`da.1`はその時の名前に。最初の2行は、作る時に区画全体をTRIMしてケースが落ちるのを避ける。`compatibility=openzfs-2.3-linux`はLinuxからも読めるようにするため。前に作ったプールが残っていれば *zpool create* の代わりに *zpool import -f -o altroot=/mnt zroot* で、*zfs create* は要らない)。本体の画面で *exit* すると、ダウンロードと展開に進む。
-
-※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。
-
-4\. その後は1.と同じ(パスワード・時刻・ユーザー等)。<span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**):
-
-```key
-cat >> /mnt/boot/loader.conf <<'EOF'
-zfs_load="YES"
-kern.cam.boot_delay="10000"
-hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
-hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
-hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
-hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
-EOF
+echo 'zfs_load="YES"' >> /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 mkdir -p /tmp/efi
-mount -t msdosfs /dev/da1p1 /tmp/efi
+mount -t msdosfs /dev/gpt/EFI /tmp/efi
 mkdir -p /tmp/efi/EFI/freebsd
 cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
 umount /tmp/efi
@@ -918,35 +676,51 @@ cat /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable
 ```
 
-(`da1p1`はEFIシステム区画。ほかのOSと共用でよい。最後の2行で、書けたかを確かめる)。本体の画面で<span style="color:#0097a7">Manual Configuration</span>は[No]、[Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
-
-ファームウェアの起動メニューには`EFI/freebsd`を写しただけでは出ない(2026-11-29)。メニューに出るのはマザーボードのNVRAMに登録した項目(Ubuntu・Debianはインストーラが *efibootmgr* で登録する)と各ディスクの`\EFI\BOOT\BOOTX64.EFI`だけで、[Partitioning]を[Shell]にするとbsdinstallは登録しないため。入れたFreeBSDがGRUB等から(UEFIで)起動したら、rootで登録する:
-
-```key
-mkdir -p /boot/efi
-mount -t msdosfs /dev/da1p1 /boot/efi
-efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD
-efibootmgr -v
-umount /boot/efi
-```
-
-(*efibootmgr -v* の一覧に`FreeBSD`が出れば、次からファームウェアの起動メニュー(Gigabyteなら *F12*)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利。U.shの *. U -u* をすれば同じ項目が入る。**手で40_customに足したものは次の`-u`で消える**):
-
-```key
-cat >> /etc/grub.d/40_custom <<'EOF'
-if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
-    menuentry 'FreeBSD' {
-        search --no-floppy --set=root --file /EFI/freebsd/loader.efi
-        chainloader /EFI/freebsd/loader.efi
-    }
-fi
-EOF
-update-grub
-```
+(最後の2行で、書けたかを確かめる。USBのケースでつないでいる時は、`kern.cam.boot_delay="10000"`とquirkの4行も`/mnt/boot/loader.conf`へ(下の「注意点」))。本体の画面で<span style="color:#0097a7">Manual Configuration</span>は[No]、<span style="color:#0097a7">Complete</span> ＞ [Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
 
 ※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで *ssh-keygen -R IPアドレス* を実行してから入り直す(初めの「Are you sure you want to continue connecting」は *yes*)。
 
-起動したら *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているか、*dmesg | grep 'umass.\*quirks'* で`0xc005`かを確かめる。
+4\. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの *. U -u* をすると入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば`/boot/loader`を、UEFIで起動した時は`/EFI/freebsd/loader.efi`があればそれを起動する項目が出る)。`-u`の前は、UbuntuのGRUBのメニューで *c* を押し、コマンド行で:
+
+BIOSの時(2026-12-07、Z390UDのCSMで確かめた):
+
+```key
+insmod part_gpt
+insmod zfs
+search --no-floppy --set=root --label zroot
+kfreebsd /ROOT/default/@/boot/loader
+boot
+```
+
+UEFIの時:
+
+```key
+search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+chainloader /EFI/freebsd/loader.efi
+boot
+```
+
+(GRUBのキーはUS配列。JP106では`_`はShift+「-」、`=`は「^」のキー、`@`はShift+「2」。`/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。FreeBSDの起動メニュー(Beastie)が出て起動すればよい。
+
+※UEFIでは、ファームウェアの起動メニュー(Gigabyteなら *F12*)にFreeBSDを出すこともできる。`EFI/freebsd`を写しただけでは出ない(メニューに出るのはNVRAMに登録した項目と各ディスクの`\EFI\BOOT\BOOTX64.EFI`だけ)ので、UEFIで起動したFreeBSDのrootで *mkdir -p /boot/efi && mount -t msdosfs /dev/gpt/EFI /boot/efi && efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD && efibootmgr -v && umount /boot/efi*(Z390UDで確かめた)。
+
+起動したら、rootで *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているかを確かめ、storageをつなぐ。Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは`noauto`にして、起動の最後に`-f`で読み込む:
+
+```key
+mkdir -p /usr/src /usr/ports /usr/obj /storage
+cat >> /etc/fstab <<'EOF'
+storage/fbsd-src    /usr/src    zfs  rw,noauto  0 0
+storage/fbsd-ports  /usr/ports  zfs  rw,noauto  0 0
+storage/fbsd-obj    /usr/obj    zfs  rw,noauto  0 0
+storage/data        /storage    zfs  rw,noauto  0 0
+EOF
+cat >> /etc/rc.local <<'EOF'
+zpool list storage > /dev/null 2>&1 || zpool import -f -N storage
+for m in /usr/src /usr/ports /usr/obj /storage; do mount $m; done
+EOF
+sh /etc/rc.local
+df -h /usr/src /storage
+```
 
 ### 2.〜8.をスクリプトで進める(2026-11-07)
 
