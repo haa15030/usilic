@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1521. **doc/HELP.1: 書き換えた原稿(`~/git/PastEnd/HELP.txt`)から作り直した。項目1520のは古い`~/HELP.txt`(11月9日)から作られていた(2026-12-07)。** 直接のユーザー依頼("今度はどう？")。
+   - Makefileの`HELP_TXT`の既定は`~/HELP.txt`(11月9日のまま)で、ユーザーのスクリプトは12月7日の原稿を`~/git/PastEnd/HELP.txt`に書いていた。なので`make help-man`は古い原稿から作っていて、名前の行の`usilic -  EPUB`(空白2つ)もその古い原稿のもの。`make help-man HELP_TXT=~/git/PastEnd/HELP.txt`で作り直した(`~/.local/lib/usilic`にも入った)。HELP_en.1は変わらず。
+   - 変わった所: 名前の行の空白が1つに、機能限定のSHELLの説明が「^I の補完と ^O^C の COPY は使えます」付きでHELP.epubの節へ移った、^J^Eのnarou2epub・usilic-webの本棚の説明が新しい原稿の通りに等。
+
 1520. **doc/HELP.1・doc/HELP_en.1: ユーザーが書き換えたHELPの原稿から`make help-man`で作り直した(2026-12-07)。** 直接のユーザー依頼("make help-manしたのでコミットして。")。
    - 日本語: 名前の行を「EPUBビューアー兼ページャー兼ファイルマネージャー」に、SHELLのプロンプトを「画面右下と同じ usilic-1.5b」に、^Ojに「次回の起動にも引き継ぐ」、^[[・^[]・^[{・^[}の広げる・狭めるを入れ替え、^[←↑等のEPUBの余白のキーを足した等(ユーザーの原稿の通り)。
    - 英語(HELP_en.1)は原稿は前のまま(ユーザー:「_enはまだ」)で、`usilic -n`の出力の変わった分だけ。
