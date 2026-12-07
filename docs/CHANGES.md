@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1523. **^Je・^J^E: 「?言葉」で「小説家になろう」の作品を探し、一覧(NAROU)から選んでEPUBにする(C++・Python)(2026-12-07)。** 直接のユーザー依頼("サイトへ行かずに作品No.を知る方法ってあったっけ？"に、なろう小説APIで探す機能を作れると答えたのへ"作ってみて。")。
+   - narou2epub.py: `-s 言葉`を足した(`-n`は`-s`の無い時だけ要る)。なろう小説API(`api.syosetu.com/novelapi/api/`)と、なろう18禁小説API(`novel18api`)で`word=言葉`を総合評価の高い順(`order=hyoka`)に各100件まで探し、1作品1行「作品のURL<TAB>題名<TAB>作者<TAB>話数」を標準出力へ。包みの`narou2epub`は`-s`の時、`USILIC`の中でも作ったEPUBを親へ渡す処理をしない。
+   - C++(`searchNarouWorks()`): `openEpubPromptSpecial()`で「?」(全角の「？」も)に続く言葉を受け、usilicrcのURL節のEpubに`-s 言葉`を足して動かし(待つ間は「Searching...」)、ListBrowserに「題名 / 作者 (話数)」で並べる(モード名NAROU、usilic-webの本棚と同じ作り)。選ぶ(*Enter*・2回のクリック)と`runNarouToEpub()`、^Gで元の画面へ。見つからなければ「No works: 言葉」(^J^Eからならそのプロンプトへ戻す)。
+   - Python版(`search_narou_works()`)も同じ(`show_list`のNAROU)。
+   - HELP: src/HELP_.txtの^Jeの段落の後に、「?」で探せる旨の1文を足した(ユーザーの原稿への取り込み待ち)。
+
 1522. **docs/BUILD.md: 128GBのSSDの手順を、H67Mで入れたユーザーの気づいた点に合わせた(区画はp3がDebian・p4がUbuntu、区画切りはsshで、DebianはBIOSのEnglish)(2026-12-07)。** 直接のユーザー報告("気づいた点。"、Ubuntu: rootになる方法が書いてない・`su -`はパスワードを聞かれ`sudo su -`なら要らない・区画設定の行が長過ぎなのでssh経由、`apt install ssh -y`→「現在インストールされているローカルバージョンを保持」・`passwd ubuntu`・`ip a`・別のマシンから`ssh ubuntu@IP`・BUILD.htmlからコピペ・`/dev/sda`を間違えると内容が飛ぶ注意。Debian: UEFIだとWindows等の既存のEFI区画にGRUBが入るのでBIOS一択、グラフィックモードでもJapaneseが出ないのでEnglish。"debianを先にインストールするので区画順はdebian、ubuntuでよくない？")。
    - 区画を全部切る: `sudo -i`でrootに、`apt-get install -y ssh`(設定ファイルはローカルの版を保持)・`passwd ubuntu`・`ip -4 addr`で、別のマシンから`ssh ubuntu@<IP>`してBUILD.htmlからコピペする流れに。`lsblk`の後に、`/dev/sda`を間違えるとそのディスクが全部消えるという注意と、見分け方(大きさ・TRAN・MODEL)を太字で。
    - 区画の順: p3を`debian`、p4を`ubuntu`に(入れる順と同じ)。`sgdisk`の行・表・Debianの「p3(15.0 GB)」・Ubuntuの「p4(14G、名前`ubuntu`)」。

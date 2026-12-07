@@ -40,7 +40,8 @@ fi
 case "$1" in -*) ;; *) set -- -n "$@" ;; esac
 # usilicのSHELL(USILICが立っている、^Jtで打った時も)の中なら、作り終えたら最後のEPUBを`usilic`で親のusilicへ
 # 渡して開く(2026-10-11)。途中の経過は標準エラーなのでそのままSHELLに見える。
-if [ -n "$USILIC" ] && [ "$1" != "-h" ] && [ "$1" != "--help" ]; then
+# -s(作品を探す)は一覧を出すだけ。
+if [ -n "$USILIC" ] && [ "$1" != "-h" ] && [ "$1" != "--help" ] && [ "$1" != "-s" ]; then
   out=$("$python" "$here/narou2epub.py" "$@") || exit $?
   printf '%s\n' "$out"
   last=$(printf '%s\n' "$out" | tail -n 1)

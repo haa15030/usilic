@@ -1979,6 +1979,10 @@ class Application:
     def open_epub_prompt_special(self, text):
         """作品番号・URL(C++のopenEpubPromptSpecial())。扱ったらその結果、パスならNone。"""
         text = text.strip()
+        # 「?言葉」: なろうの作品を探す(search_narou_works())
+        search = re.fullmatch(r'[?？]\s*(\S.*)', text)
+        if search:
+            return self.search_narou_works(search.group(1).strip())
         # Archive of Our Ownの作品・章のURLは作品のURLにそろえてnarou2epubへ(サイトのEPUBを落とす、C++と同じ)
         ao3 = re.fullmatch(r'https?://(www\.)?archiveofourown\.org/(collections/[^/\s]+/)?works/([0-9]+)(/\S*)?', text)
         if ao3:
@@ -4947,6 +4951,44 @@ class Application:
                                        on_done=lambda out: self.after_narou2epub(out))
         self.shell_epub_list_retry_text = retry  # ^J^Eから: SHELLの^Gでその^J^Eのプロンプトへ(C++の項目1251)
         return started
+
+    def search_narou_works(self, word):
+        """「?言葉」(C++のsearchNarouWorks()、2026-12-07): narou2epub -s(なろう小説API・なろう18禁小説API)で題名・
+        あらすじ・作者名等に言葉を含む作品を探して「題名 / 作者 (話数)」の一覧(NAROU)に並べ、選ぶと作品の番号を入れた時と
+        同じくnarou2epubでEPUBにして開く。"""
+        handler = dict(self.configuration.url_handler_list()).get('Epub')
+        if not handler:
+            self.show_transient_notice('No Epub in URL (usilicrc)')
+            return True
+        argv = [os.path.expanduser(handler[0])] + list(handler[1:]) + ['-s', word]
+        self.show_transient_notice('Searching...')
+        self.redraw()
+        self.notice = None
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, errors='replace')
+            ok = result.returncode == 0
+            output = result.stdout
+        except OSError:
+            ok, output = False, ''
+        urls = {}
+        labels = []
+        for line in output.splitlines():
+            fields = line.rstrip('\r').split('\t')
+            if len(fields) < 4 or not fields[0].startswith('https://'):
+                continue
+            label = '%s / %s (%s)' % (fields[1], fields[2], fields[3])
+            if label in urls:
+                continue
+            urls[label] = fields[0]
+            labels.append(label)
+        if not ok or not labels:
+            notice = ('No works: ' if ok else 'Cannot search: ') + word
+            if self.epub_list_retry_text is not None:
+                return self.reopen_epub_list_prompt(self.epub_list_retry_text, notice)
+            self.show_transient_notice(notice)
+            return True
+        return self.show_list(labels, 'NAROU', lambda item: self.run_narou2epub(urls[item]) if item in urls else False,
+                              False)
 
     def after_narou2epub(self, output):
         path = output[-1].strip() if output else ''

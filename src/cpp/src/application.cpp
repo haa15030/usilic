@@ -7612,6 +7612,16 @@ bool Application::openSelectedListEntryImpl() {
     if (!fetchUsilicWebBook(webShelfBase_, name)) activeView().redraw();
     return true;
   }
+  if (narouSearchShowing()) {  // 探した作品(searchNarouWorks()参照)
+    int idx = listBrowserView_.cursorIndex();
+    std::string url = idx >= 0 && idx < static_cast<int>(narouSearchUrls_.size()) ? narouSearchUrls_[idx] : std::string();
+    narouSearchActive_ = false;
+    currentMode_ = narouSearchReturnMode_;
+    activeView().redraw();
+    for (const auto &handler : configuration_.urlHandlers())
+      if (handler.name == "Epub" && !url.empty()) return runNarouToEpub(handler, url);
+    return true;
+  }
   if (tabCompletionContext_) return returnFromTabCompletionList(/*selected=*/true);
   if (promptHistoryContext_) {
     // まず「元の」下層のモードを復元し(プロンプトは、それらが始まった
@@ -8770,6 +8780,68 @@ void Application::addUsilicWebTextBooks(std::vector<std::string> &items, bool so
   if (sorted) std::sort(items.begin(), items.end());
 }
 
+// 2026-12-07、直接のユーザー依頼("作ってみて。"、サイトへ行かずに作品No.を知る方法として、なろう小説APIで題名等から
+// 作品を探す): ^Je・^J^Eに「?言葉」を入れると、narou2epub -s(なろう小説API・なろう18禁小説API)で題名・あらすじ・作者名
+// 等に言葉を含む作品を探してListBrowserに「題名 / 作者 (話数)」で並べ(なろうは総合評価の高い順、続いて18禁)、選ぶと
+// 作品の番号を入れた時と同じくnarou2epubでEPUBにして開く。^Gで元の画面へ。
+bool Application::searchNarouWorks(const std::string &word) {
+  const Configuration::UrlHandler *epub = nullptr;
+  for (const auto &handler : configuration_.urlHandlers())
+    if (handler.name == "Epub") epub = &handler;
+  if (!epub) {
+    showTransientNotice(activeView(), "No Epub in URL (usilicrc)");
+    return true;
+  }
+  if (epub->argv.empty() || !programOnPath(epub->argv[0])) {
+    showTransientNotice(activeView(), (epub->argv.empty() ? std::string("Epub") : epub->argv[0]) + ": command not found");
+    return true;
+  }
+  drawPromptLabel(PromptKind::EpubLoad, /*positionText=*/"", "Searching...");
+  display_.flush();
+  std::vector<std::string> argv = epub->argv;
+  argv.push_back("-s");
+  argv.push_back(word);
+  ChildProcess::Result result = ChildProcess::run(argv);
+  std::vector<std::string> labels, urls;
+  std::istringstream lines(result.output);
+  for (std::string line; std::getline(lines, line);) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::vector<std::string> fields;
+    for (std::size_t start = 0;;) {
+      std::size_t tab = line.find('\t', start);
+      fields.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+      if (tab == std::string::npos) break;
+      start = tab + 1;
+    }
+    if (fields.size() < 4 || fields[0].rfind("https://", 0) != 0) continue;
+    labels.push_back(fields[1] + " / " + fields[2] + " (" + fields[3] + ")");
+    urls.push_back(fields[0]);
+  }
+  if (!result.ok || labels.empty()) {
+    std::string notice = result.ok ? "No works: " + word : "Cannot search: " + word;
+    if (epubListRetryText_) return reopenEpubListPrompt(*epubListRetryText_, notice);
+    activeView().redraw();
+    showTransientNotice(activeView(), notice);
+    return true;
+  }
+  if (!narouSearchShowing()) narouSearchReturnMode_ = currentMode_ == ApplicationMode::ListBrowser ? ApplicationMode::Directory : currentMode_;
+  narouSearchLabels_ = labels;
+  narouSearchUrls_ = urls;
+  narouSearchActive_ = true;
+  listBrowserChronological_ = false;
+  listBrowserView_.setCursorAtModeLineTrailingEnd(false);
+  listBrowserMode_.show(narouSearchLabels_);
+  listBrowserView_.setCursorIndex(0);
+  currentMode_ = ApplicationMode::ListBrowser;
+  listBrowserView_.redraw();
+  return true;
+}
+
+bool Application::narouSearchShowing() const {
+  return narouSearchActive_ && currentMode_ == ApplicationMode::ListBrowser &&
+         listBrowserMode_.items() == narouSearchLabels_;
+}
+
 bool Application::webShelfShowing() const {
   return webShelfActive_ && currentMode_ == ApplicationMode::ListBrowser && listBrowserMode_.items() == webShelfNames_;
 }
@@ -8908,7 +8980,10 @@ bool Application::openEpubPromptSpecial(const std::string &text) {
   // ^Owの今の対処に関わらずnarou2epubで(サイトのEPUBを落とす、作品のURLにそろえる)。
   static const std::regex kAo3Url(
       R"(^\s*https?://(www\.)?archiveofourown\.org/(collections/[^/\s]+/)?works/([0-9]+)(/\S*)?\s*$)", std::regex::icase);
+  // 「?言葉」: なろうの作品を探す(searchNarouWorks()参照)。
+  static const std::regex kNarouSearch(R"(^\s*[?？]\s*(\S.*?)\s*$)");
   std::smatch match;
+  if (std::regex_match(text, match, kNarouSearch)) return searchNarouWorks(match[1].str());
   if (std::regex_match(text, match, kAo3Url)) {
     for (const auto &handler : configuration_.urlHandlers())
       if (handler.name == "Epub") return runNarouToEpub(handler, "https://archiveofourown.org/works/" + match[3].str());
@@ -11198,6 +11273,7 @@ bool Application::startPartList() {
 std::string Application::listBrowserCategoryLabel() const {
   if (fontListShowing()) return "FONT";
   if (webShelfShowing()) return "WEB";
+  if (narouSearchShowing()) return "NAROU";
   if (promptHistoryContext_ && promptHistoryContext_->epubOnly) return "EPUB";
   if (promptHistoryContext_ && promptHistoryContext_->archiveOnly) return "ARC";
   if (promptHistoryContext_ && promptHistoryContext_->partOnly) return "PART";
@@ -12226,6 +12302,12 @@ bool Application::returnFromListBrowser() {
   if (webShelfShowing()) {  // usilic-webの本棚(openUsilicWeb()参照)
     webShelfActive_ = false;
     currentMode_ = webShelfReturnMode_;
+    activeView().redraw();
+    return true;
+  }
+  if (narouSearchShowing()) {  // 探した作品(searchNarouWorks()参照)
+    narouSearchActive_ = false;
+    currentMode_ = narouSearchReturnMode_;
     activeView().redraw();
     return true;
   }
@@ -22086,7 +22168,7 @@ bool Application::handleMouseClickImpl(int row, int column) {
   }
   // 2026-10-07追加、直接のユーザー依頼("フォント一覧からはクリックでも選択可能に"): ^J^Fのフォント一覧も
   // Directory等と同じ「1回目で選択、2回目でそのフォントに」。決めるのはEnterと同じ経路。
-  if (fontListShowing() || webShelfShowing()) {
+  if (fontListShowing() || webShelfShowing() || narouSearchShowing()) {
     int idx = listBrowserView_.lineIndexAtRow(row);
     if (idx < 0) return false;
     if (idx == listBrowserView_.cursorIndex()) return openSelectedListEntry();

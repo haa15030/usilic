@@ -3059,6 +3059,14 @@ class Application {
   std::string webShelfBase_;
   std::vector<std::string> webShelfNames_;
   ApplicationMode webShelfReturnMode_ = ApplicationMode::Directory;
+  // ^Je・^J^Eの「?言葉」で探した「小説家になろう」の作品の一覧(searchNarouWorks()参照)。narouSearchShowing()は
+  // webShelfShowing()と同じく、一覧が今のListBrowserの中身である間だけ真。
+  bool searchNarouWorks(const std::string &word);
+  bool narouSearchShowing() const;
+  bool narouSearchActive_ = false;
+  std::vector<std::string> narouSearchLabels_;
+  std::vector<std::string> narouSearchUrls_;
+  ApplicationMode narouSearchReturnMode_ = ApplicationMode::Directory;
   bool archiveListPending_ = false;  // ^J^A: 次のstartPromptHistoryRecall()をアーカイブだけにする
   bool partListPending_ = false;  // ^J^P: 次のstartPromptHistoryRecall()を「"文字列"」付き(PART)だけにする
   bool executeOpenWorkList();       // K-97

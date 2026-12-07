@@ -1076,6 +1076,25 @@ def ao3ToEpub(url, outputDirectory):
   print(path)
   return path
 
+# usilic: 作品を探す(-s、2026-12-07、直接のユーザー依頼"作ってみて。"(サイトへ行かずに作品No.を知る方法))。
+# 「小説家になろう」の公開の検索の仕組み(なろう小説API・なろう18禁小説API)で、題名・あらすじ・作者名等に`word`を含む
+# 作品を探し、1作品1行「作品のURL<TAB>題名<TAB>作者<TAB>話数」を標準出力へ書く(なろうは総合評価の高い順、続いて18禁)。
+NAROU_APIS = ((r"https://api.syosetu.com/novelapi/api/", NOVEL_SITE),
+              (r"https://api.syosetu.com/novel18api/api/", NOVEL18_SITE))
+
+def searchNarou(word, limit=100):
+  import json
+  for api, site in NAROU_APIS:
+    response = requests.get(api, params={"out": "json", "of": "t-n-w-ga", "lim": limit, "order": "hyoka", "word": word},
+                            headers={"User-Agent": USER_AGENT()}, timeout=30)
+    response.raise_for_status()
+    for work in json.loads(response.text)[1:]:  # 先頭は{"allcount": 件数}
+      clean = lambda s: re.sub(r"[\t\r\n]+", " ", str(s or "")).strip()
+      ncode = clean(work.get("ncode")).lower()
+      if ncode:
+        builtins.print(site + ncode + "/\t" + clean(work.get("title")) + "\t" + clean(work.get("writer")) + "\t" +
+                       clean(work.get("general_all_no")), flush=True)
+
 if __name__ == '__main__':
     # usilic: 出力先(-o)、URLも受け付ける、作業用の一時ディレクトリ、最後にEPUBのパスを標準出力へ。
     parser = ArgumentParser(description=r"EPUB3になろう(usilic narou2epub)")
@@ -1083,9 +1102,16 @@ if __name__ == '__main__':
                         "or a Kakuyomu work ID or https://kakuyomu.jp/works/<ID>, "
                         "or an Aozora Bunko card https://www.aozora.gr.jp/cards/<person>/card<no>.html, "
                         "or an Archive of Our Own work https://archiveofourown.org/works/<no> (its own EPUB download)",
-                        nargs='+', required=True)
+                        nargs='+')
+    parser.add_argument("-s", "--search", type=str, help="search Narou (and Nocturne etc.) works by WORD; prints "
+                        "URL<TAB>title<TAB>writer<TAB>episodes per line")
     parser.add_argument("-o", "--output", type=str, help="output directory (default: ~/.local/usilic-web/texts)")
     args = parser.parse_args()
+    if args.search:
+      searchNarou(args.search)
+      sys.exit(0)
+    if not args.ncode:
+      parser.error("the following arguments are required: -n/--ncode")
 
     # 既定は~/.local/usilic-web/texts(2026-11-09、直接のユーザー依頼"なろうの保存先~/.usilic/data/を~/.local/usilic-web/
     # text/に統合"。macOS・Windowsではusilic-webの本棚そのもの(src/web/config.php)なので、作った本がブラウザの本棚にも
