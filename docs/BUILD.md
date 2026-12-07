@@ -562,6 +562,108 @@ systemctl daemon-reload && mount /mnt/ubuntu && swapon -a && swapon --show
 
 ※Ubuntuの`/swap.img`の大きさはUbuntuのインストーラが決める(`swapon --show`の`SIZE`)。逆にUbuntuからDebianのスワップの区画を使うこともでき、その時はUbuntuの`/etc/fstab`へ`UUID=(スワップの区画) none swap sw,nofail 0 0`を足し、`/swap.img`の行を消してファイルも消す。
 
+### BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07、未確認)
+
+UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD、Ubuntu 14G・Debian 14G・FreeBSD 10G・STRAGEに残り)。でき上がりの区画(Linuxでの名前):
+
+| 区画 | 大きさ | 中身 | 作るもの |
+|---|---|---|---|
+| sda1 | 1MB | BIOS boot(BIOS用のGRUBの置き場所) | Ubuntuのインストーラ |
+| sda2 | 14G | Ubuntu(ext4) | Ubuntuのインストーラ |
+| sda3 | 14G | Debian(ext4) | Debianのインストーラ |
+| sda4 | 10G | FreeBSD(UFS) | FreeBSDのインストーラの[Shell] |
+| sda5 | 残り | STRAGE(ext4) | Debianで`sgdisk` |
+
+起動はDebianのGRUB(SSDの先頭、MBR)。そのメニューからUbuntuとFreeBSDも選ぶ。順番は、Ubuntu → Debian → FreeBSD → STRAGE → GRUBにFreeBSDを足す。
+
+**1\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。違うのは<span style="color:#e95420">Storage configuration</span>だけ: SSDの行(**ATA …**等、環境による)を選んで [Use As Boot Device](BIOSで起動している時は、1MBのBIOS boot区画ができる。EFIシステム区画はできない) ＞ **free space** ＞ [Add GPT Partition] ＞ 「Size」`14G` ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Create] ＞ [Done]。残りは空いたままにする。
+
+※スワップはUbuntuの`/swap.img`(`/`の中)。14Gの中から取られるので、入れた後で *swapon --show* の`SIZE`を見ておく。
+
+**2\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
+
+- BIOSで起動したインストーラの起動メニューは **Graphical install** を選ぶ(テキストのInstallは「Language:」に日本語が無い)。
+- <span style="color:#e95420">ディスクのパーティショニング</span>: Ubuntuの後の **空き領域** ＞ **新しいパーティションの作成** ＞ `14 GB` ＞ **先頭** ＞(ext4・/ のまま) **パーティションのセットアップを終了** ＞ **パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞ **はい**。残りの空き領域には触らない。BIOS boot区画とUbuntuの区画にも触らない。
+- 「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は **はい** ＞ SSD(`/dev/sda`等)。Ubuntuが書いたGRUBを置き換え、Debianの起動メニューにUbuntuが出る。
+
+入れた後、DebianでもUbuntuの`/swap.img`を使うなら、上の「Ubuntuのスワップファイルを使う」。
+
+**3\. FreeBSD**: 下の「FreeBSD」の1.のとおり。ただし<span style="color:#0097a7">Partitioning</span>は[Shell]にして、FreeBSDの区画だけを自分で作る(**Auto (ZFS)・Auto (UFS)を選ぶと、SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える**。[Shell]ならbsdinstallは起動の仕組みを書かない)。長いので、下の「1.の別法」の1.のとおりインストーラにsshで入り、コピペするのがよい:
+
+```key
+gpart show ada0
+```
+
+(SATAのSSDは`ada0`。Debianの区画の後に空きがあるのを確かめる)
+
+```key
+gpart add -t freebsd-ufs -a 1m -s 10G -l freebsd ada0
+newfs -U /dev/gpt/freebsd
+mount /dev/gpt/freebsd /mnt
+echo '/dev/gpt/freebsd / ufs rw 1 1' > /tmp/bsdinstall_etc/fstab
+gpart show -l ada0
+```
+
+(`-l freebsd`はGPTの区画の名前。`/dev/gpt/freebsd`で区画の番号に関係無く指せる)。本体の画面で *exit* すると、ダウンロードと展開に進む。ZFSでなくUFSにするのは、BIOS用のGRUBがFreeBSDの新しいZFSを読めないため(GRUBからFreeBSDの`/boot/loader`を直接読み込んで起動する)。
+
+その後は1.と同じ(パスワード・時刻・ユーザー等)。<span style="color:#0097a7">Manual Configuration</span>は[Yes]にして(そこは入れたシステムの中):
+
+```key
+echo 'vfs.root.mountfrom="ufs:/dev/gpt/freebsd"' >> /boot/loader.conf
+```
+
+*exit* して[Reboot]。この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して4.・5.へ進む。
+
+**4\. STRAGE**: Debianのrootで、残りを全部1つの区画にしてext4にする:
+
+```key
+apt-get install -y gdisk
+```
+
+```key
+sgdisk -p /dev/sda
+```
+
+```key
+sgdisk -n 0:0:0 -t 0:8300 -c 0:STRAGE /dev/sda && partprobe /dev/sda
+```
+
+```key
+lsblk -o NAME,SIZE,PARTLABEL,FSTYPE /dev/sda
+```
+
+(`STRAGE`の区画が`sda5`なら)
+
+```key
+mkfs.ext4 -L STRAGE /dev/sda5
+```
+
+U.shで使う時は *. U -a* でこの区画を選ぶ。
+
+**5\. GRUBにFreeBSDを足す**: Debianのrootで、FreeBSDの区画(`sda4`)のGRUBから見た番号(UUID)を調べて、起動メニューに足す:
+
+```key
+grub-probe --target=fs_uuid --device /dev/sda4
+```
+
+(16桁の英数字が出る。出なければ区画の名前を *lsblk* で確かめる)。その値を下の`xxxxxxxxxxxxxxxx`の所に入れて:
+
+```key
+cat >> /etc/grub.d/40_custom <<'EOF'
+menuentry 'FreeBSD' {
+    insmod part_gpt
+    insmod ufs2
+    search --no-floppy --set=root --fs-uuid xxxxxxxxxxxxxxxx
+    kfreebsd /boot/loader
+}
+EOF
+update-grub
+```
+
+再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。その後は各節の2.(スクリプト)へ。
+
+※UbuntuのカーネルをUbuntuで更新した後は、Debianで *update-grub* する(Debianの起動メニューのUbuntuの項目は、Debianで`update-grub`した時のカーネルの名前を指しているため)。
+
 ### 注意点(Linux)
 
 - **音声**: 音声のサーバーはPipeWire(`pipewire-pulse`がPulseAudioの役)。マザーボードの内蔵もHDMIもALSAの装置として自動で並び、mpv・mplayerは何も設定しなくてもそこへ出す。FreeBSDのような`hw.snd.default_unit`やアプリごとの設定、audioグループは要らない(systemd-logindがログインした人に権限を渡す)。
