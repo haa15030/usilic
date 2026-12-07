@@ -564,103 +564,123 @@ systemctl daemon-reload && mount /mnt/ubuntu && swapon -a && swapon --show
 
 ### BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07、未確認)
 
-UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD、Ubuntu 14G・Debian 14G・FreeBSD 10G・STRAGEに残り)。でき上がりの区画(Linuxでの名前):
+UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD)。2026-11-29にZ390UDの外付けSSDで「14+14+80(storage)+残り(FreeBSD)」にした時の作り(区画を先にLinuxで全部切る、FreeBSDとSTRAGEはZFS)を、BIOSの起動と「FreeBSD 10G・STRAGEに残り」に合わせたもの。
 
-| 区画 | 大きさ | 中身 | 作るもの |
+| 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
 |---|---|---|---|
-| sda1 | 1MB | BIOS boot(BIOS用のGRUBの置き場所) | Ubuntuのインストーラ |
-| sda2 | 14G | Ubuntu(ext4) | Ubuntuのインストーラ |
-| sda3 | 14G | Debian(ext4) | Debianのインストーラ |
-| sda4 | 10G | FreeBSD(UFS) | FreeBSDのインストーラの[Shell] |
-| sda5 | 残り | STRAGE(ext4) | Debianで`sgdisk` |
+| p1 | 512M | EFI | EFIシステム区画(BIOSでは使わない。後でUEFIの機械につなぐ時のため) |
+| p2 | 1M | biosboot | BIOS用のGRUBの置き場所 |
+| p3 | 14G | ubuntu | Ubuntu(ext4) |
+| p4 | 14G | debian | Debian(ext4) |
+| p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
+| p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
 
-起動はDebianのGRUB(SSDの先頭、MBR)。そのメニューからUbuntuとFreeBSDも選ぶ。順番は、Ubuntu → Debian → FreeBSD → STRAGE → GRUBにFreeBSDを足す。
+大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。起動はDebianのGRUB(SSDの先頭、MBRとbiosboot)で、そのメニューからUbuntuとFreeBSDも選ぶ。
 
-**1\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。違うのは<span style="color:#e95420">Storage configuration</span>だけ: SSDの行(**ATA …**等、環境による)を選んで [Use As Boot Device](BIOSで起動している時は、1MBのBIOS boot区画ができる。EFIシステム区画はできない) ＞ **free space** ＞ [Add GPT Partition] ＞ 「Size」`14G` ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Create] ＞ [Done]。残りは空いたままにする。
+※スワップは作らない。Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
 
-※スワップはUbuntuの`/swap.img`(`/`の中)。14Gの中から取られるので、入れた後で *swapon --show* の`SIZE`を見ておく。
+**1\. 区画を全部切る**: UbuntuのUSB(Live、またはU.shの`-m`で作ったもの)で起動し、rootで(**SSDの中身は全部消える**):
 
-**2\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
+```key
+lsblk -o NAME,SIZE,TRAN,MODEL
+```
+
+(内蔵SSDの名前を確かめる。以下`sda`の例)
+
+```key
+sgdisk -Z /dev/sda
+```
+
+```key
+sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:ubuntu -n 4:0:+14G -t 4:8300 -c 4:debian -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+```
+
+```key
+mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
+```
+
+(`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
+
+**2\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span style="color:#e95420">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使う) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]。ほかの区画には触らない。
+
+**3\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
 
 - BIOSで起動したインストーラの起動メニューは **Graphical install** を選ぶ(テキストのInstallは「Language:」に日本語が無い)。
-- <span style="color:#e95420">ディスクのパーティショニング</span>: Ubuntuの後の **空き領域** ＞ **新しいパーティションの作成** ＞ `14 GB` ＞ **先頭** ＞(ext4・/ のまま) **パーティションのセットアップを終了** ＞ **パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞ **はい**。残りの空き領域には触らない。BIOS boot区画とUbuntuの区画にも触らない。
+- <span style="color:#e95420">ディスクのパーティショニング</span>: p4(15.0 GB)を選んで「利用方法:」**ext4 ジャーナリングファイルシステム** ＞ 「パーティションのフォーマット:」**はい、フォーマットします** ＞ 「マウントポイント:」**/** ＞ **パーティションのセットアップを終了** ＞ **パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞ **はい**。ほかの区画には触らない。
 - 「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は **はい** ＞ SSD(`/dev/sda`等)。Ubuntuが書いたGRUBを置き換え、Debianの起動メニューにUbuntuが出る。
 
-入れた後、DebianでもUbuntuの`/swap.img`を使うなら、上の「Ubuntuのスワップファイルを使う」。
-
-**3\. FreeBSD**: 下の「FreeBSD」の1.のとおり。ただし<span style="color:#0097a7">Partitioning</span>は[Shell]にして、FreeBSDの区画だけを自分で作る(**Auto (ZFS)・Auto (UFS)を選ぶと、SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える**。[Shell]ならbsdinstallは起動の仕組みを書かない)。長いので、下の「1.の別法」の1.のとおりインストーラにsshで入り、コピペするのがよい:
+**4\. FreeBSD**: 下の「FreeBSD」の「1.の別法」のとおり(インストーラにsshで入り、[Packages]、<span style="color:#0097a7">Partitioning</span>は[Shell])。内蔵のSATAのSSDなので、quirk(2.)とTRIMを止める2行は要らない。**Auto (ZFS)・Auto (UFS)は選ばない**(SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える。[Shell]ならbsdinstallは起動の仕組みを書かない)。*gpart show -l ada0* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから、プールを作る所を次にする:
 
 ```key
-gpart show ada0
+zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux,grub2 -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
+zfs create -o mountpoint=none zroot/ROOT
+zfs create -o mountpoint=/ zroot/ROOT/default
+zfs create -o mountpoint=/home zroot/home
+zfs create -o mountpoint=/tmp -o setuid=off zroot/tmp
+zfs create -o mountpoint=/var -o canmount=off zroot/var
+zfs create zroot/var/log
+zfs create zroot/var/tmp
+zpool set bootfs=zroot/ROOT/default zroot
+zpool create -f -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=legacy storage /dev/gpt/storage
+zfs create storage/data
+zfs create storage/fbsd-src
+zfs create storage/fbsd-ports
+zfs create storage/fbsd-obj
+mkdir -p /mnt/boot/zfs
+zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
+: > /tmp/bsdinstall_etc/fstab
+zfs list -o name,mountpoint
 ```
 
-(SATAのSSDは`ada0`。Debianの区画の後に空きがあるのを確かめる)
+(`zroot`の`compatibility`に`grub2`を足すのは、BIOS用のGRUBがこのプールを読んでFreeBSDの`/boot/loader`を起動するため。GRUBが読めない新しい機能を使わないプールになる。`/usr/src`・`/usr/ports`・`/usr/obj`はstorageの方に置くので、zrootには作らない。storageのデータセットは全部`mountpoint=legacy`で、マウントする場所をOSごとに決める)
+
+その後は「1.の別法」の4.と同じ。ただし`/mnt/boot/loader.conf`へ足すのは次の2行だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):
 
 ```key
-gpart add -t freebsd-ufs -a 1m -s 10G -l freebsd ada0
-newfs -U /dev/gpt/freebsd
-mount /dev/gpt/freebsd /mnt
-echo '/dev/gpt/freebsd / ufs rw 1 1' > /tmp/bsdinstall_etc/fstab
-gpart show -l ada0
+cat >> /mnt/boot/loader.conf <<'EOF'
+zfs_load="YES"
+vfs.root.mountfrom="zfs:zroot/ROOT/default"
+EOF
+sysrc -R /mnt zfs_enable=YES
 ```
 
-(`-l freebsd`はGPTの区画の名前。`/dev/gpt/freebsd`で区画の番号に関係無く指せる)。本体の画面で *exit* すると、ダウンロードと展開に進む。ZFSでなくUFSにするのは、BIOS用のGRUBがFreeBSDの新しいZFSを読めないため(GRUBからFreeBSDの`/boot/loader`を直接読み込んで起動する)。
+[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して5.へ。
 
-その後は1.と同じ(パスワード・時刻・ユーザー等)。<span style="color:#0097a7">Manual Configuration</span>は[Yes]にして(そこは入れたシステムの中):
-
-```key
-echo 'vfs.root.mountfrom="ufs:/dev/gpt/freebsd"' >> /boot/loader.conf
-```
-
-*exit* して[Reboot]。この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して4.・5.へ進む。
-
-**4\. STRAGE**: Debianのrootで、残りを全部1つの区画にしてext4にする:
-
-```key
-apt-get install -y gdisk
-```
-
-```key
-sgdisk -p /dev/sda
-```
-
-```key
-sgdisk -n 0:0:0 -t 0:8300 -c 0:STRAGE /dev/sda && partprobe /dev/sda
-```
-
-```key
-lsblk -o NAME,SIZE,PARTLABEL,FSTYPE /dev/sda
-```
-
-(`STRAGE`の区画が`sda5`なら)
-
-```key
-mkfs.ext4 -L STRAGE /dev/sda5
-```
-
-U.shで使う時は *. U -a* でこの区画を選ぶ。
-
-**5\. GRUBにFreeBSDを足す**: Debianのrootで、FreeBSDの区画(`sda4`)のGRUBから見た番号(UUID)を調べて、起動メニューに足す:
-
-```key
-grub-probe --target=fs_uuid --device /dev/sda4
-```
-
-(16桁の英数字が出る。出なければ区画の名前を *lsblk* で確かめる)。その値を下の`xxxxxxxxxxxxxxxx`の所に入れて:
+**5\. GRUBにFreeBSDを足す**: Debianのrootで:
 
 ```key
 cat >> /etc/grub.d/40_custom <<'EOF'
 menuentry 'FreeBSD' {
     insmod part_gpt
-    insmod ufs2
-    search --no-floppy --set=root --fs-uuid xxxxxxxxxxxxxxxx
-    kfreebsd /boot/loader
+    insmod zfs
+    search --no-floppy --set=root --label zroot
+    kfreebsd /ROOT/default/@/boot/loader
 }
 EOF
 update-grub
 ```
 
-再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。その後は各節の2.(スクリプト)へ。
+(`/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。
+
+**6\. FreeBSDでstorageをつなぐ**: FreeBSDのrootで(Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは`noauto`にして、起動の最後に`-f`で読み込む):
+
+```key
+mkdir -p /usr/src /usr/ports /usr/obj /storage
+cat >> /etc/fstab <<'EOF'
+storage/fbsd-src    /usr/src    zfs  rw,noauto  0 0
+storage/fbsd-ports  /usr/ports  zfs  rw,noauto  0 0
+storage/fbsd-obj    /usr/obj    zfs  rw,noauto  0 0
+storage/data        /storage    zfs  rw,noauto  0 0
+EOF
+cat >> /etc/rc.local <<'EOF'
+zpool list storage > /dev/null 2>&1 || zpool import -f -N storage
+for m in /usr/src /usr/ports /usr/obj /storage; do mount $m; done
+EOF
+sh /etc/rc.local
+df -h /usr/src /storage
+```
+
+その後は各節の2.(スクリプト)へ。LinuxのU.shでは、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
 
 ※UbuntuのカーネルをUbuntuで更新した後は、Debianで *update-grub* する(Debianの起動メニューのUbuntuの項目は、Debianで`update-grub`した時のカーネルの名前を指しているため)。
 
