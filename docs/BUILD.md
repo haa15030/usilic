@@ -193,7 +193,18 @@ passwd ubuntu
 ip -4 addr
 ```
 
-(`inet`のIPアドレスを見る)。別のマシンから *ssh ubuntu@\<IP\>* で入り(パスワードは今決めたもの)、*sudo -i* でrootになる。以下はこのページからコピペする:
+(`inet`のIPアドレスを見る)。別のマシンから *ssh ubuntu@\<IP\>* で入り(パスワードは今決めたもの)、*sudo -i* でrootになる。
+※Server版のISOのUSBで起動した時は、Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする(2026-12-07に確かめた)。インストーラの画面の[Help] ＞ **Enter shell** で、上の`apt-get install -y ssh`の後に:
+
+```key
+passwd root
+echo 'PermitRootLogin yes' > /etc/ssh/sshd_config.d/root.conf
+systemctl restart ssh
+```
+
+(`passwd root`でrootのパスワードを決める。sshは元の設定ではrootのパスワードでのログインを受け付けない)。`ip -4 addr`でIPアドレスを見て、別のマシンから *ssh root@\<IP\>* で入る。
+
+以下はこのページからコピペする:
 
 ```key
 lsblk -o NAME,SIZE,TRAN,MODEL

@@ -112,7 +112,12 @@ make usilic</code></pre>
 <pre class="key"><code>passwd ubuntu</code></pre>
 <p>(LiveのUSBのユーザー<code>ubuntu</code>に、sshで入るためのパスワードを決める)</p>
 <pre class="key"><code>ip -4 addr</code></pre>
-<p>(<code>inet</code>のIPアドレスを見る)。別のマシンから <em>ssh ubuntu@&lt;IP&gt;</em> で入り(パスワードは今決めたもの)、<em>sudo -i</em> でrootになる。以下はこのページからコピペする:</p>
+<p>(<code>inet</code>のIPアドレスを見る)。別のマシンから <em>ssh ubuntu@&lt;IP&gt;</em> で入り(パスワードは今決めたもの)、<em>sudo -i</em> でrootになる。※Server版のISOのUSBで起動した時は、Liveにユーザー<code>ubuntu</code>が無いので、rootで直接入れるようにする(2026-12-07に確かめた)。インストーラの画面の[Help] ＞ <strong>Enter shell</strong> で、上の<code>apt-get install -y ssh</code>の後に:</p>
+<pre class="key"><code>passwd root
+echo 'PermitRootLogin yes' &gt; /etc/ssh/sshd_config.d/root.conf
+systemctl restart ssh</code></pre>
+<p>(<code>passwd root</code>でrootのパスワードを決める。sshは元の設定ではrootのパスワードでのログインを受け付けない)。<code>ip -4 addr</code>でIPアドレスを見て、別のマシンから <em>ssh root@&lt;IP&gt;</em> で入る。</p>
+<p>以下はこのページからコピペする:</p>
 <pre class="key"><code>lsblk -o NAME,SIZE,TRAN,MODEL</code></pre>
 <p><strong>入れるSSDの名前をここで必ず確かめる。以下の<code>/dev/sda</code>を間違えると、そのディスク(Windowsの内蔵SSD・USBのメモリ等)の中身が全部消える</strong>。大きさ(128GBなら<code>119.2G</code>等)・TRAN(<code>sata</code>・<code>usb</code>・<code>nvme</code>)・MODELで見分ける。<code>sda</code>でなければ、下の3つの行の<code>/dev/sda</code>をその名前に直してから実行する(NVMeなら<code>nvme0n1</code>で、区画は<code>nvme0n1p1</code>等)。</p>
 <pre class="key"><code>sgdisk -Z /dev/sda</code></pre>

@@ -33408,6 +33408,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1524. **docs/BUILD.md: 区画を切る時にServer版のISOのUSBで起動した場合の、rootでsshに入る手順を足した(2026-12-07)。** 直接のユーザー依頼("ubuntu-server、ssh はインストールできた。rootでログインするには？"に3つの方法を答えたのへ"serverにはubuntuアカウントが無いので1と3はNG。2.はOK。")。
+   - Server版のLiveにはユーザー`ubuntu`が無く、`passwd ubuntu`→`ssh ubuntu@<IP>`が使えない。[Help]＞Enter shellで`apt-get install -y ssh`の後、`passwd root`、`/etc/ssh/sshd_config.d/root.conf`に`PermitRootLogin yes`、`systemctl restart ssh`として、`ssh root@<IP>`で入る(ユーザーが確かめた)。
+
 1523. **^Je・^J^E: 「?言葉」で「小説家になろう」の作品を探し、一覧(NAROU)から選んでEPUBにする(C++・Python)(2026-12-07)。** 直接のユーザー依頼("サイトへ行かずに作品No.を知る方法ってあったっけ？"に、なろう小説APIで探す機能を作れると答えたのへ"作ってみて。")。
    - narou2epub.py: `-s 言葉`を足した(`-n`は`-s`の無い時だけ要る)。なろう小説API(`api.syosetu.com/novelapi/api/`)と、なろう18禁小説API(`novel18api`)で`word=言葉`を総合評価の高い順(`order=hyoka`)に各100件まで探し、1作品1行「作品のURL<TAB>題名<TAB>作者<TAB>話数」を標準出力へ。包みの`narou2epub`は`-s`の時、`USILIC`の中でも作ったEPUBを親へ渡す処理をしない。
    - C++(`searchNarouWorks()`): `openEpubPromptSpecial()`で「?」(全角の「？」も)に続く言葉を受け、usilicrcのURL節のEpubに`-s 言葉`を足して動かし(待つ間は「Searching...」)、ListBrowserに「題名 / 作者 (話数)」で並べる(モード名NAROU、usilic-webの本棚と同じ作り)。選ぶ(*Enter*・2回のクリック)と`runNarouToEpub()`、^Gで元の画面へ。見つからなければ「No works: 言葉」(^J^Eからならそのプロンプトへ戻す)。
