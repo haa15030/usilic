@@ -314,14 +314,19 @@ vfs.root.mountfrom="zfs:zroot/ROOT/default"
 EOF
 sysrc -R /mnt zfs_enable=YES</code></pre>
 <p>[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して5.へ。</p>
-<p><strong>5. GRUBにFreeBSDを足す</strong>: Debianのrootで:</p>
+<p><strong>5. GRUBにFreeBSDを足す</strong>: U.shの <em>. U -u</em> をすれば、40_customに次の項目が入る(U.shの<code>GRUB_CUSTOM</code>。BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があれば出る)。<code>-u</code>の前に試すなら、Debianのrootで(<strong>手で40_customに足したものは次の<code>-u</code>で消える</strong>):</p>
 <pre class="key"><code>cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
-menuentry 'FreeBSD' {
-    insmod part_gpt
-    insmod zfs
-    search --no-floppy --set=root --label zroot
-    kfreebsd /ROOT/default/@/boot/loader
-}
+if [ "$grub_platform" != "efi" ]; then
+	insmod part_gpt
+	insmod zfs
+	if search --no-floppy --set=u_zfs --label zroot; then
+		menuentry 'FreeBSD' {
+			insmod zfs
+			search --no-floppy --set=root --label zroot
+			kfreebsd /ROOT/default/@/boot/loader
+		}
+	fi
+fi
 EOF
 update-grub</code></pre>
 <p>(<code>/ROOT/default/@/boot/loader</code>は、GRUBでの「データセット<code>zroot/ROOT/default</code>の中の<code>/boot/loader</code>」の書き方)。再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。</p>
@@ -488,7 +493,7 @@ mount -t msdosfs /dev/da1p1 /boot/efi
 efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD
 efibootmgr -v
 umount /boot/efi</code></pre>
-<p>(<em>efibootmgr -v</em> の一覧に<code>FreeBSD</code>が出れば、次からファームウェアの起動メニュー(Gigabyteなら <em>F12</em>)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利):</p>
+<p>(<em>efibootmgr -v</em> の一覧に<code>FreeBSD</code>が出れば、次からファームウェアの起動メニュー(Gigabyteなら <em>F12</em>)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利。U.shの <em>. U -u</em> をすれば同じ項目が入る。<strong>手で40_customに足したものは次の<code>-u</code>で消える</strong>):</p>
 <pre class="key"><code>cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
 if search --no-floppy --set=root --file /EFI/freebsd/loader.efi; then
     menuentry 'FreeBSD' {

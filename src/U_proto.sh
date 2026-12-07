@@ -310,6 +310,8 @@ EOF
 # 'sudo fatlabel /dev/nvme1n1p1 MOJAVE'[Enter]
 # 'sudo fatlabel /dev/nvme2n1p1 WIN11'[Enter]
 # GRUBをUEFIで起動した時（.efi を chainload できる時）に、そのラベルの区画がある項目だけ出る。
+# FreeBSD（2026-12-07、docs/BUILD.md）: UEFIでは ESP の /EFI/freebsd/loader.efi を chainload、BIOS では ZFS のプール zroot
+# （compatibility に grub2 を入れて作ったもの）の /boot/loader を kfreebsd で。手で 40_custom に足すと次の -u で消えるのでここに。
 # 項目に savedefault は付けない（付けると GRUB_DEFAULT=saved で次から既定がその項目になり、時間切れでまた OpenCore・Windows へ行く）。
 # 選んだOSが機械の起動順（UEFIの BootOrder）の先頭を自分に書き換える時は、そちらで止める:
 #   Windows: 管理者のコマンドプロンプトで 'bcdedit /set {fwbootmgr} displayorder {bootmgr} /addlast'
@@ -336,6 +338,22 @@ if [ \"\$grub_platform\" = \"efi\" ]; then
 		menuentry 'Windows 11' {
 			search --no-floppy --set=root --label WIN11
 			chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+		}
+	fi
+	if search --no-floppy --set=u_esp --file /EFI/freebsd/loader.efi; then
+		menuentry 'FreeBSD' {
+			search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+			chainloader /EFI/freebsd/loader.efi
+		}
+	fi
+else
+	insmod part_gpt
+	insmod zfs
+	if search --no-floppy --set=u_zfs --label zroot; then
+		menuentry 'FreeBSD' {
+			insmod zfs
+			search --no-floppy --set=root --label zroot
+			kfreebsd /ROOT/default/@/boot/loader
 		}
 	fi
 fi

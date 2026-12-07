@@ -646,16 +646,21 @@ sysrc -R /mnt zfs_enable=YES
 
 [Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して5.へ。
 
-**5\. GRUBにFreeBSDを足す**: Debianのrootで:
+**5\. GRUBにFreeBSDを足す**: U.shの *. U -u* をすれば、40_customに次の項目が入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば、UEFIで起動した時は`/EFI/freebsd/loader.efi`があれば出る)。`-u`の前に試すなら、Debianのrootで(**手で40_customに足したものは次の`-u`で消える**):
 
 ```key
 cat >> /etc/grub.d/40_custom <<'EOF'
-menuentry 'FreeBSD' {
-    insmod part_gpt
-    insmod zfs
-    search --no-floppy --set=root --label zroot
-    kfreebsd /ROOT/default/@/boot/loader
-}
+if [ "$grub_platform" != "efi" ]; then
+	insmod part_gpt
+	insmod zfs
+	if search --no-floppy --set=u_zfs --label zroot; then
+		menuentry 'FreeBSD' {
+			insmod zfs
+			search --no-floppy --set=root --label zroot
+			kfreebsd /ROOT/default/@/boot/loader
+		}
+	fi
+fi
 EOF
 update-grub
 ```
@@ -915,7 +920,7 @@ efibootmgr -v
 umount /boot/efi
 ```
 
-(*efibootmgr -v* の一覧に`FreeBSD`が出れば、次からファームウェアの起動メニュー(Gigabyteなら *F12*)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利):
+(*efibootmgr -v* の一覧に`FreeBSD`が出れば、次からファームウェアの起動メニュー(Gigabyteなら *F12*)に出る。Z390UDで確かめた)。それまでの起動は、同じSSDのUbuntu(またはDebian)で起動し、rootでGRUBに足す(登録した後も、GRUBのメニューから選べて便利。U.shの *. U -u* をすれば同じ項目が入る。**手で40_customに足したものは次の`-u`で消える**):
 
 ```key
 cat >> /etc/grub.d/40_custom <<'EOF'
