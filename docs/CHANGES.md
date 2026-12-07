@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1522. **docs/BUILD.md: 128GBのSSDの手順を、H67Mで入れたユーザーの気づいた点に合わせた(区画はp3がDebian・p4がUbuntu、区画切りはsshで、DebianはBIOSのEnglish)(2026-12-07)。** 直接のユーザー報告("気づいた点。"、Ubuntu: rootになる方法が書いてない・`su -`はパスワードを聞かれ`sudo su -`なら要らない・区画設定の行が長過ぎなのでssh経由、`apt install ssh -y`→「現在インストールされているローカルバージョンを保持」・`passwd ubuntu`・`ip a`・別のマシンから`ssh ubuntu@IP`・BUILD.htmlからコピペ・`/dev/sda`を間違えると内容が飛ぶ注意。Debian: UEFIだとWindows等の既存のEFI区画にGRUBが入るのでBIOS一択、グラフィックモードでもJapaneseが出ないのでEnglish。"debianを先にインストールするので区画順はdebian、ubuntuでよくない？")。
+   - 区画を全部切る: `sudo -i`でrootに、`apt-get install -y ssh`(設定ファイルはローカルの版を保持)・`passwd ubuntu`・`ip -4 addr`で、別のマシンから`ssh ubuntu@<IP>`してBUILD.htmlからコピペする流れに。`lsblk`の後に、`/dev/sda`を間違えるとそのディスクが全部消えるという注意と、見分け方(大きさ・TRAN・MODEL)を太字で。
+   - 区画の順: p3を`debian`、p4を`ubuntu`に(入れる順と同じ)。`sgdisk`の行・表・Debianの「p3(15.0 GB)」・Ubuntuの「p4(14G、名前`ubuntu`)」。
+   - Debian: BIOS(CSM)で入れる一択に(CSMの無い機械だけ、ほかのディスクを外してUEFI)。インストーラはEnglishで、画面の名前を英語に書き直した(Select your location→other→Asia→Japan、Configure locales→en_US.UTF-8等)。日本語のロケールと時刻は2.のスクリプト。`dpkg-reconfigure grub-pc`もBIOSの時だけでなく常に。注意点の「Graphical installなら日本語を選べる」も直した。
+
 1521. **doc/HELP.1: 書き換えた原稿(`~/git/PastEnd/HELP.txt`)から作り直した。項目1520のは古い`~/HELP.txt`(11月9日)から作られていた(2026-12-07)。** 直接のユーザー依頼("今度はどう？")。
    - Makefileの`HELP_TXT`の既定は`~/HELP.txt`(11月9日のまま)で、ユーザーのスクリプトは12月7日の原稿を`~/git/PastEnd/HELP.txt`に書いていた。なので`make help-man`は古い原稿から作っていて、名前の行の`usilic -  EPUB`(空白2つ)もその古い原稿のもの。`make help-man HELP_TXT=~/git/PastEnd/HELP.txt`で作り直した(`~/.local/lib/usilic`にも入った)。HELP_en.1は変わらず。
    - 変わった所: 名前の行の空白が1つに、機能限定のSHELLの説明が「^I の補完と ^O^C の COPY は使えます」付きでHELP.epubの節へ移った、^J^Eのnarou2epub・usilic-webの本棚の説明が新しい原稿の通りに等。

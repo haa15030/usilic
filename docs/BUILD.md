@@ -157,32 +157,56 @@ Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
 |---|---|---|---|
 | p1 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく) |
 | p2 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく) |
-| p3 | 14G | ubuntu | Ubuntu(ext4) |
-| p4 | 14G | debian | Debian(ext4) |
+| p3 | 14G | debian | Debian(ext4) |
+| p4 | 14G | ubuntu | Ubuntu(ext4) |
 | p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
 | p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
 
 - 大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。
 - STRAGEをこのSSDの中に取るのは、U.shのテンプレート(`-d`・`-s`で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。
-- 起動は**UbuntuのGRUB**で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで`/boot/loader`を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため**Debianを先に、Ubuntuを後に**入れる。
+- 起動は**UbuntuのGRUB**で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで`/boot/loader`を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため**Debianを先に、Ubuntuを後に**入れる(区画もその順にp3・p4)。
 - スワップは作らない。Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
 
 #### 区画を全部切る
 
-UbuntuのUSB(Live、またはU.shの`-m`で作ったもの)で起動し、rootで(**SSDの中身は全部消える**):
+UbuntuのUSB(DesktopのISOの「Try Ubuntu」、またはU.shの`-m`で作ったもの)で起動する。`sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。端末を開いて:
+
+```key
+sudo -i
+```
+
+(`su -`はrootのパスワードを聞かれるが、LiveのUSBのrootにはパスワードが無い。`sudo -i`(または *sudo su -*)ならパスワードは要らない)
+
+```key
+apt-get install -y ssh
+```
+
+(「…の新しいバージョンが利用可能です」等と設定ファイルのことを聞かれたら、**現在インストールされているローカルバージョンを保持**)
+
+```key
+passwd ubuntu
+```
+
+(LiveのUSBのユーザー`ubuntu`に、sshで入るためのパスワードを決める)
+
+```key
+ip -4 addr
+```
+
+(`inet`のIPアドレスを見る)。別のマシンから *ssh ubuntu@\<IP\>* で入り(パスワードは今決めたもの)、*sudo -i* でrootになる。以下はこのページからコピペする:
 
 ```key
 lsblk -o NAME,SIZE,TRAN,MODEL
 ```
 
-(入れるSSDの名前を確かめる。以下`sda`の例。NVMeなら`nvme0n1`で、区画は`nvme0n1p1`等)
+**入れるSSDの名前をここで必ず確かめる。以下の`/dev/sda`を間違えると、そのディスク(Windowsの内蔵SSD・USBのメモリ等)の中身が全部消える**。大きさ(128GBなら`119.2G`等)・TRAN(`sata`・`usb`・`nvme`)・MODELで見分ける。`sda`でなければ、下の3つの行の`/dev/sda`をその名前に直してから実行する(NVMeなら`nvme0n1`で、区画は`nvme0n1p1`等)。
 
 ```key
 sgdisk -Z /dev/sda
 ```
 
 ```key
-sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:ubuntu -n 4:0:+14G -t 4:8300 -c 4:debian -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
 ```
 
 ```key
@@ -193,62 +217,63 @@ mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
 
 #### Debian 13(netinstのISO)
 
-UEFIの機械はUEFIのインストーラで、BIOSだけの機械はBIOSのインストーラで入れる(マザーボードの設定でCSMを無効にしておくと、UEFIのインストーラが起動する)。
+**BIOS(CSM)で起動して入れる**(マザーボードの設定でCSMを有効にし、USBの起動メニューで「UEFI:」の付かない方を選ぶ)。UEFIのインストーラは、入れる先とは別のディスク(Windowsの内蔵SSD等)でも既にあるEFIシステム区画へGRUBを書き、`/boot/efi`もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った。2026-12-07も同じ)。UEFIでの起動は、後でUbuntuから足す(下の「BIOSとUEFIの両方で起動できるようにする」)。CSMの無い機械では、ほかのディスクを外してからUEFIで入れる。
 
-※**他のディスク(Windowsの内蔵SSD等)にEFIシステム区画がある機械では、UEFIで入れない**。UEFIのインストーラは、入れる先とは別のディスクでも既にあるEFIシステム区画へGRUBを書き、`/boot/efi`もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った)。その時はCSMを有効にしてBIOSのインストーラで入れ、UEFIでの起動は後で足す(下の「BIOSとUEFIの両方で起動できるようにする」)。
+ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「Use as:」に**ext4が出ず**先へ進めない。最初に「Missing firmware files: rtl_nic/rtl8125b-2.fw」等と聞かれるのも`mini.iso`だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。
 
-ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「利用方法」に**ext4が出ず**先へ進めない。最初に「見つからないファームウェアファイル: rtl_nic/rtl8125b-2.fw」等と聞かれるのも`mini.iso`だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。
+インストーラは**English**で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M)。日本語のロケール・時刻は2.のスクリプトが設定する。
 
-<span style="color:#e95420">GNU GRUB</span> ＞ **Install**(BIOSで起動した時は **Graphical install**。テキストのInstallは「Language:」に日本語が無い)
+<span style="color:#e95420">GNU GRUB</span> ＞ **Graphical install**
 
-<span style="color:#e95420">Select a language</span> ＞ 「Language:」**Japanese - 日本語**
+<span style="color:#e95420">Select a language</span> ＞ 「Language:」**English**
 
-<span style="color:#e95420">場所の選択</span> ＞ 「国・領土・地域:」**日本**
+<span style="color:#e95420">Select your location</span> ＞ **other** ＞ **Asia** ＞ **Japan**
 
-<span style="color:#e95420">キーボードの設定</span> ＞ 「利用するキーマップ:」**日本語**  
+<span style="color:#e95420">Configure locales</span> ＞ 「Country to base default locale settings on:」**United States - en_US.UTF-8**
+
+<span style="color:#e95420">Configure the keyboard</span> ＞ 「Keymap to use:」**Japanese**  
 (スクリプトはこれ(`/etc/default/keyboard`の`XKBLAYOUT="jp"`)を見てjp106にする)
 
-<span style="color:#e95420">ネットワークの設定</span> ＞ 「ホスト名:」`HOST` ＞ 「ドメイン名:」`DOMAIN`(無ければ空)
+<span style="color:#e95420">Configure the network</span> ＞ 「Hostname:」`HOST` ＞ 「Domain name:」`DOMAIN`(無ければ空)
 
-<span style="color:#e95420">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」**日本** ＞  
-「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞  
-「Debian アーカイブミラーを確認しています」...
+<span style="color:#e95420">Choose a mirror of the Debian archive</span> ＞ 「Debian archive mirror country:」**Japan** ＞  
+「Debian archive mirror:」**deb.debian.org** ＞ 「HTTP proxy information (blank for none):」＞ [Continue]
 
-<span style="color:#e95420">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
-「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic` ＞ パスワード `U` ＞ 確認 `U`
+<span style="color:#e95420">Set up users and passwords</span> ＞ 「Root password:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
+「Full name for the new user:」`Yu Silic` ＞ 「Username for your account:」`usilic` ＞ 「Choose a password for the new user:」`U` ＞ 確認 `U`
 
 ※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。
 
-<span style="color:#e95420">ディスクのパーティショニング</span> ＞ 「パーティショニングの方法:」**手動** ＞  
-p4(**15.0 GB**、名前`debian`)を選ぶ ＞ 「利用方法:」**ext4 ジャーナリングファイルシステム** ＞  
-「パーティションのフォーマット:」**はい、フォーマットします** ＞ 「マウントポイント:」**/** ＞ **パーティションのセットアップを終了** ＞  
-**パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞  
-「ディスクに変更を書き込みますか?」**はい**
+<span style="color:#e95420">Partition disks</span> ＞ 「Partitioning method:」**Manual** ＞  
+p3(**15.0 GB**、名前`debian`)を選ぶ ＞ 「Use as:」**Ext4 journaling file system** ＞  
+「Format the partition:」**yes, format it** ＞ 「Mount point:」**/** ＞ **Done setting up the partition** ＞  
+**Finish partitioning and write changes to disk** ＞ 「You have not selected any partitions for use as swap space. Do you want to return to the partitioning menu?」**No** ＞  
+「Write the changes to disks?」**Yes**
 
-※ほかの区画には触らない(UEFIの時、p1はEFIシステム区画としてそのまま使われる)。
+※ほかの区画には触らない。
 
-<span style="color:#e95420">ベースシステムをインストールしています</span> ...
+<span style="color:#e95420">Install the base system</span> ...
 
-<span style="color:#e95420">popularity-contest を設定しています</span> ＞ どちらでもよい
+<span style="color:#e95420">Configuring popularity-contest</span> ＞ どちらでもよい
 
-<span style="color:#e95420">ソフトウェアの選択</span> ＞ 「インストールするソフトウェアの選択:」は *Space* で **SSH server** だけ  
-(「Debian デスクトップ環境」「GNOME」等は外す。「標準システムユーティリティ」は付けたままでよい)
+<span style="color:#e95420">Software selection</span> ＞ 「Choose software to install:」は *Space* で **SSH server** だけ  
+(「Debian desktop environment」「GNOME」等は外す。「standard system utilities」は付けたままでよい)
 
-BIOSの時は「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」**はい** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
+<span style="color:#e95420">Install the GRUB boot loader</span> ＞ 「Install the GRUB boot loader to your primary drive?」**Yes** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
 
-<span style="color:#e95420">インストールの完了</span> ＞ 「システム時間を UTC に設定していますか?」**はい** ＞ [続ける]
+<span style="color:#e95420">Finish the installation</span> ＞ 「Is the system clock set to UTC?」**Yes** ＞ [Continue]
 
-**BIOSで入れた時は、Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**(Ubuntuを入れた後でよい)。`grub-pc`(パッケージ)は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
+**Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**(Ubuntuを入れた後でよい)。`grub-pc`(パッケージ)は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
 
 ```key
 dpkg-reconfigure grub-pc
 ```
 
-「GRUB をインストールするデバイス:」で、*Space* で全部の印を外して[了解] ＞ 「GRUB をどのデバイスにもインストールせずに続けますか?」**はい**。(Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。UEFIで入れた時は`grub-pc`ではなく`grub-efi-amd64`で、UEFIならDebianのGRUBでもFreeBSDを起動できるので、何もしなくてよい)
+「GRUB install devices:」で、*Space* で全部の印を外して[Ok] ＞ 「Continue without installing GRUB?」**Yes**。(Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。CSMの無い機械でUEFIで入れた時は`grub-pc`ではなく`grub-efi-amd64`で、UEFIならDebianのGRUBでもFreeBSDを起動できるので、何もしなくてよい)
 
 #### Ubuntu 26.10(Server版のISO)
 
-Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。Debianと同じ方(UEFIかBIOS)で起動して入れる。
+Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。Debianと同じBIOS(CSM)で起動して入れる(CSMの無い機械でDebianをUEFIで入れた時はUEFIで)。
 
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server**
 
@@ -270,7 +295,7 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
 
 <span style="color:#e95420">Storage configuration</span> ＞ SSDの行(環境による)で [Use As Boot Device](UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞  
-p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
+p4(14G、名前`ubuntu`)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
 
 ※Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがある。上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。ほかの区画には触らない。
 
@@ -488,7 +513,7 @@ grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot
 - **音声**: 音声のサーバーはPipeWire(`pipewire-pulse`がPulseAudioの役)。マザーボードの内蔵もHDMIもALSAの装置として自動で並び、mpv・mplayerは何も設定しなくてもそこへ出す。FreeBSDのような`hw.snd.default_unit`やアプリごとの設定、audioグループは要らない(systemd-logindがログインした人に権限を渡す)。
 - **HDMIが出力先に出ない**: 音源のカードの構成が「アナログ出力」だけになっている。pavucontrolの「設定」タブで、そのカードの構成を「Digital Stereo (HDMI) Output」等にする。NVIDIA・AMDのGPUのHDMIは、マザーボードの音源とは別のカードとして並ぶ。
 - **NVIDIAとセキュアブート**: UEFIのセキュアブートが有効だと、DKMSでビルドしたNVIDIAのモジュールは署名を登録(MOK)するまで読み込まれない。インストールの途中か再起動の時に青い「Perform MOK management」の画面が出たら、「Enroll MOK」を選び、インストールの時に決めたパスワードを入れる。分からなければ、UEFIの設定でセキュアブートを切る。
-- **インストーラをEnglishで進めた時**(BIOSで起動したDebianのテキストのインストーラは「Language:」に日本語が無い。日本語の文字を出せない画面のため。起動メニューの **Graphical install** なら日本語を選べる): メニューやusilicのHELPが英語になるのは、システムの言語(`/etc/default/locale`)が`en_US.UTF-8`のままだから。rootで *update-locale LANG=ja_JP.UTF-8* して、ログインし直す(スクリプトは済ませてある)。時刻は *timedatectl set-timezone Asia/Tokyo*。既にFcitx 5を一度起動していたら、Mozcは6.のとおり手で足す。
+- **インストーラをEnglishで進めた時**(BIOSで起動したDebianのインストーラは、テキストのInstallでも **Graphical install** でも「Language:」に日本語が出なかった(2026-12-07、H67M)。1.はEnglishで進める): メニューやusilicのHELPが英語になるのは、システムの言語(`/etc/default/locale`)が`en_US.UTF-8`のままだから。rootで *update-locale LANG=ja_JP.UTF-8* して、ログインし直す(スクリプトは済ませてある)。時刻は *timedatectl set-timezone Asia/Tokyo*。既にFcitx 5を一度起動していたら、Mozcは6.のとおり手で足す。
 - **Ubuntuでホスト名(`mpi`等)が引けない**: Debianは`/etc/resolv.conf`にDHCPのドメイン(`domain …`)が入り、`ssh mpi`・`scp … mpi:`がルーターのDNSで`mpi.ドメイン`として引ける。UbuntuのServer版はsystemd-networkdがDHCPのドメインを使わない設定なので(`/etc/resolv.conf`が`nameserver 127.0.0.53`と`search .`)、IPアドレスを打つしかなかった。スクリプトは`/etc/systemd/networkd.conf.d/usilic.conf`に`[DHCPv4]`の`UseDomains=yes`を置く(再起動の後で`resolvectl domain`にドメインが出る)。手でするなら同じファイルを作って再起動。
 - **小説のEPUB(`narou2epub`)で「ensurepip is not available」**: Debian・Ubuntuは、Pythonのvenvに`python3-venv`が要る(スクリプトは入れてある)。手で *sudo apt-get install python3-venv* した後は、そのままもう一度実行すればよい(作りかけのvenvは作り直す)。
 - **Ubuntuのfirefox**: aptの`firefox`はsnapを入れる中継ぎのパッケージ。minimizedでsnapdが無い時は *apt-get install -y snapd* してから。
