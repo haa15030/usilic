@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1517. **U.sh: Ubuntuのnetplan(`91-U-ethernet.yaml`)で、名前が`e*`でないUSBの有線LANも、ドライバで合わせてDHCPにする(2026-12-07)。** 直接のユーザー依頼("ASIX AX88179 USB 3.0 Gigabit Ethernetは認識するけどip aで繋がってない。`e*`のみでは不十分なので対応よろしく。")。
+   - `_netplan_ether`(Python版は`desktop.netplan_ether`)の設定に、`U-ethernet`(`name: "e*"`)のほかに`U-usb-ethernet`(`driver: [ax88179_178a, cdc_ncm, cdc_ether, r8152, asix]`)を足した。USBの有線LANは、ドライバ(例えば新しいカーネルでAX88179を受け持つことのある`cdc_ncm`)がwwan等として出すと、名前が`ww…`・`usb0`になり`e*`に当たらない。中身が変わるので、次の`-u`等(`_net_restart`)で書き直され、`netplan apply`される。
+   - DebianのifupdownでのUSBの`-m`(`_usb_interfaces`の`/en*=en`)はそのまま(ifupdownの型は名前だけ)。
+
 1516. **docs/BUILD.md: Linux・FreeBSDのインストールを「128GBのSSDに14・14・10・STRAGE」の手順だけにした(BIOS・UEFI共通)(2026-12-07)。** 直接のユーザー依頼("今はTEMPLATEの保存先がSTRAGEとなっているためubuntuとdebianを半々にするとSTRAGEエリアを外に求めなくてはならなくなる。なのでマニュアルではBIOS/UEFI問わず14,14,10,STRAGEを128G-SSDへインストール手順のみにしてほしい。")。
    - Linuxの1.: 前の「UbuntuとDebianを半分ずつ(50G・53.2G+スワップ20G)、UEFIで入れてBIOSは後でDebianから足す」をやめ、項目1515の節(区画をUbuntuのUSBで`sgdisk`で全部切る→Debian→Ubuntu、MBRはUbuntuのGRUB)をLinuxの1.そのものにした。インストーラの画面ごとの手順は残し、区画の所だけp4・p3を選ぶ形に。BIOSの時のDebianの`dpkg-reconfigure grub-pc`、os-prober、UEFIの時のEFIシステム区画の注意もここへ。
    - 「BIOS(CSM)でも起動できるようにする(Debianから)」「BIOSで入れたDebianに、UEFIでの起動を足す」「Ubuntuのスワップファイルを使う」「BIOSだけの機械で…」の4節を消し、Ubuntuから`grub-pc-bin`・`grub-efi-amd64-bin`で足す「BIOSとUEFIの両方で起動できるようにする」1節にした(p1・p2は最初から作るので区画の作業は無い)。

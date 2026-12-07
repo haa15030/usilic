@@ -15,20 +15,23 @@ def on_line(env):
 
 
 NETPLAN_ETHER_TEXT = ('network:\n  version: 2\n  ethernets:\n    U-ethernet:\n      match:\n        name: "e*"\n'
+                      '      dhcp4: true\n      optional: true\n'
+                      '    U-usb-ethernet:\n      match:\n        driver: [ax88179_178a, cdc_ncm, cdc_ether, r8152, asix]\n'
                       '      dhcp4: true\n      optional: true\n')
 
 
 def netplan_ether(env, out):
     """_netplan_ether(): Ubuntu: どの有線(名前がe*)でもDHCPで繋ぐnetplanの設定(NETPLAN_ETHER)を置く。レンダラは他の設定の
     まま(networkdか、デスクトップではNetworkManager)。optional: 繋がっていない有線で起動を待たない。
-    2026-12-05、直接のユーザー報告: H67M の Ubuntu(4GB-rescue)で enp6s0 が DOWN のままネットに繋がらなかった(Debian では繋がった。Z390UD は Ubuntu でも繋がる)。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない(rescue は NetworkManager が無く networkd)。"""
+    2026-12-05、直接のユーザー報告: H67M の Ubuntu(4GB-rescue)で enp6s0 が DOWN のままネットに繋がらなかった(Debian では繋がった。Z390UD は Ubuntu でも繋がる)。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない(rescue は NetworkManager が無く networkd)。
+    2026-12-07、直接のユーザー依頼:「ASIX AX88179 USB 3.0 Gigabit Ethernetは認識するけどip aで繋がってない。`e*`のみでは不十分なので対応よろしく。」USBの有線LANは名前がeで始まるとは限らない(ドライバがwwan等として出すとww…・usb0)ので、ドライバでも合わせる(U-usb-ethernet)。"""
     system = env.system
     if not env.on_ubuntu or not system.isdir('/etc/netplan') or \
             not system.output(['sh', '-c', 'command -v netplan']).strip():
         return
     path = env.conf('NETPLAN_ETHER', '/etc/netplan/91-U-ethernet.yaml') or '/etc/netplan/91-U-ethernet.yaml'
     if system.read_text(path) != NETPLAN_ETHER_TEXT:
-        out('create %s (e*: dhcp4)' % path)
+        out('create %s (e*, USB: dhcp4)' % path)
         system.write_text(path, NETPLAN_ETHER_TEXT, 0o600)
 
 
