@@ -301,7 +301,12 @@ deb: $(BUILD_DIR)/usilic
 # `packaging/usilic.icns`(2026-08-30、ユーザー自身が用意した1024x1024
 # のusilic.pngから`sips`+`iconutil`で生成、直接のユーザー依頼)は
 # Contents/Resources/へコピーし、Info.plist自身のCFBundleIconFile
-# キーがそれを指す。Darwin-only in practice (an .app bundle is a
+# キーがそれを指す。
+# (2026-12-07、直接のユーザー報告: Sequoiaのdockで他と形が違う)四角いままの絵だと、Tahoeは自分で角丸の
+# 板に乗せるがSequoiaはそのまま出すので、`packaging/mac_icon.swift`でmacOSの決まりの形(1024の中に824の
+# 角丸+影)にしてから作り直した: swift packaging/mac_icon.swift packaging/usilic_icon_1024.png sq1024.png 40
+# → sipsで各大きさ→iconutil -c icns。Windowsの.ico・Linuxの.pngは四角のまま。
+# Darwin-only in practice (an .app bundle is a
 # macOS-specific concept) but the rule itself is just file copying, so
 # left unguarded rather than wrapped in another ifeq.
 APP_BUNDLE = $(BUILD_DIR)/usilic.app

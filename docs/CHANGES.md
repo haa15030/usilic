@@ -33408,6 +33408,8 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1511. **macOS: usilic.icnsをmacOSのアイコンの形(角丸+影)にした(2026-12-07)。** 直接のユーザー報告: dockのアイコンが、Tahoeでは他と同化しているのにSequoiaでは違う。元の絵(`usilic_icon_1024.png`)は白い四角いっぱいに顔を描いたもので、Tahoeは決まりの形でないアイコンを自分で角丸の板に乗せるが、Sequoiaはそのまま出すため、角の尖った大きな四角になっていた。`src/cpp/packaging/mac_icon.swift`(AppKit)で1024の中に824の角丸(半径185)・下に薄い影・顔は内側へ40縮めて収め、sips+iconutilで`usilic.icns`を作り直した(ユーザーが両方のmacで確認済み)。Windowsの`.ico`・Linuxの`.png`は四角のまま(Linuxはデスクトップによって形の扱いが違うかもしれないので要検証、とユーザー)。
+
 1510. **-r: RAMDISK では grub-install をしない（メッセージを出して終える /usr/local/sbin/grub-install）**（2026-12-05、直接のユーザー判断）
    項目1509の続き。ユーザー:「RAMDISK稼働ではgrub-installを何か（シェルスクリプト等）に置き換えておけば、RAMDISKでは実行不能、とかなんとかメッセージを出して終了でいいいのでは？」。RAMDISK の / のまま grub-install すると（grub-efi-amd64 等の更新の postinst でも走る）、EFI 等の GRUB が /dev/ram0 の UUID を探すようになって起動できなくなるおそれがある。
    _ramdisk_update_grub（Python 版は boot.ramdisk_update_grub()、中身は boot.GRUB_INSTALL）で、update-grub と一緒に /usr/local/sbin/grub-install（755）も置く。「grub-install: not run on RAMDISK (boot from the SSD etc. and run it there).」を標準エラーへ出して、終わりの値は 0（grub の包みの更新の postinst が失敗にならず、dpkg が途中のままにならないように）。テスト: test_r に足した。
