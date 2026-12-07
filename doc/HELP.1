@@ -1,4 +1,4 @@
-.TH USILIC 1 "2026\[u002D]10\[u002D]31" "usilic 1.5b" "ユー\f[JPM]ザ\f[R]ーコマン\f[JPM]ド\f[R]"
+.TH USILIC 1 "2026\[u002D]12\[u002D]07" "usilic 1.5b" "ユー\f[JPM]ザ\f[R]ーコマン\f[JPM]ド\f[R]"
 .\" usilic -n: -m(usilic自身の表示)と同じ見た目にするための前置き
 .nr PO 0
 .po 0
@@ -14,6 +14,8 @@
 .ds usilic-note
 .ds usilic-i
 .ds usilic-ie
+.ds usilic-a
+.ds usilic-ae
 .ta T 8n
 .char - \[u002D]
 .char ' \[u0027]
@@ -29,7 +31,7 @@
 名称
 .br
 .in 4n
-usilic - \f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]ャー兼ファイルマネー\f[JPM]ジ\f[R]ャー
+usilic -  \fBEPUB\fR \f[JPM]ビ\f[R]ューアー兼\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]ャー兼ファイルマネー\f[JPM]ジ\f[R]ャー
 .in 0
 .sp
 概要
@@ -46,7 +48,7 @@ usilic [-c|-g] [-f font] [-s usec ...] [-d dot ...]
 usilicは、標準入力およ\f[JPM]び\f[R]通常ファイルを引数として起動した場合は\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]ャー、\f[JPM]デ\f[R]ィレクトリ引数\f[JPM]で\f[R]はファイルマネー\f[JPM]ジ\f[R]ャーとして機能します。起動後は、^I（control を押しな\f[JPM]が\f[R]ら "I"）\f[JPM]で\f[R]表示される \fBINFO\fR 画面の1行目（「OS 名 : コマン\f[JPM]ド\f[R]ライン」）\f[JPM]で\f[R]引数を確認\f[JPM]で\f[R]きます\f[JPM]が\f[R]、一番最初の起動\f[JPM]で\f[R]は、引数に関わりなく \fBHELP\fR モー\f[JPM]ド\f[R]の\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]ャー\f[JPM]で\f[R]起動します。必要な\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムのインストール\f[JPM]が\f[R]あれ\f[JPM]ば\f[R]、その間は \fBSHELL\fR に切り替わり、終わると \fBHELP\fR に戻ります（インストールの間は文字の入力・^H・^M 以外のキーは効か\f[JPM]ず\f[R]、異常時は ^[^[^M \f[JPM]で\f[R]終了します）。
 .br
 .sp
-\fBHELP\fR からは ^[s・^J.・^J,・^Js（インストールの後は章の一覧の ^G も）\f[JPM]で\f[R]機能限定の \fBSHELL\fR（\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]トは \fBUSILIC\fR、ls 等のコマン\f[JPM]ド\f[R]のみ）へ移り、^G \f[JPM]で\f[R] \fBHELP\fR へ戻ります。一度 q \f[JPM]で\f[R]終了し、もう一度起動すると usilic 本来の画面になります。次回以降も -H \f[JPM]で\f[R]起動するか、または起動後の ^T^H \f[JPM]で\f[R] \fBHELP\fR、-K または ^T^K \f[JPM]で\f[R] \fBKEY\fR（す\f[JPM]べ\f[R]てのキーアサイン）\f[JPM]が\f[R]別ウィン\f[JPM]ド\f[R]ウ\f[JPM]で\f[R]開くの\f[JPM]で\f[R]、主な機能と用法を参照しな\f[JPM]が\f[R]ら操作してみてく\f[JPM]だ\f[R]さい。
+\fBHELP\fR からは ^[s・^J.・^J,・^Js（インストールの後は章の一覧の ^G も）\f[JPM]で\f[R]機能限定の \fBSHELL\fR（\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]トは画面右下と同\f[JPM]じ\f[R] usilic-1.5b、ls 等のコマン\f[JPM]ド\f[R]のみ）へ移り、^G \f[JPM]で\f[R] \fBHELP\fR へ戻ります。一度 q \f[JPM]で\f[R]終了し、もう一度起動すると usilic 本来の画面になります。次回以降も -H \f[JPM]で\f[R]起動するか、または起動後の ^T^H \f[JPM]で\f[R] \fBHELP\fR、-K または ^T^K \f[JPM]で\f[R] \fBKEY\fR（す\f[JPM]べ\f[R]てのキーアサイン）\f[JPM]が\f[R]別ウィン\f[JPM]ド\f[R]ウ\f[JPM]で\f[R]開くの\f[JPM]で\f[R]、主な機能と用法を参照しな\f[JPM]が\f[R]ら操作してみてく\f[JPM]だ\f[R]さい。
 .br
 .sp
 マウス\f[JPM]が\f[R]使える端末なら、画面\f[JPM]ド\f[R]ラッ\f[JPM]グ\f[R]およ\f[JPM]び\f[R]ホイールによるスクロール\f[JPM]が\f[R]使えます。さらに左右のカーソルキー\f[JPM]で\f[R]自動スクロール\f[JPM]が\f[R]始まり、それ以後は上下のカーソルキー\f[JPM]で\f[R]速度調整\f[JPM]が\f[R]可能\f[JPM]で\f[R]す。
@@ -207,27 +209,52 @@ mode-line : ステータス表示（画面最下行）
 .in 4n
 .in 19n
 .ti 4n
-          ^Oj：日本語/英語を切り換え
+          ^Oj：日本語/英語を切り換え（次回の起動にも引き継\f[JPM]ぐ\f[R]）
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[[：行間を１\f[JPM]ド\f[R]ット広\f[JPM]げ\f[R]る（GUI）
+          ^[[：行間を１\f[JPM]ド\f[R]ット狭める（GUI）
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[]：行間を１\f[JPM]ド\f[R]ット狭める（GUI）
+          ^[]：行間を１\f[JPM]ド\f[R]ット広\f[JPM]げ\f[R]る（GUI）
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[{：字間を１\f[JPM]ド\f[R]ット広\f[JPM]げ\f[R]る（GUI）
+          ^[{：字間を１\f[JPM]ド\f[R]ット狭める（GUI）
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[}：字間を１\f[JPM]ド\f[R]ット狭める（GUI）
+          ^[}：字間を１\f[JPM]ド\f[R]ット広\f[JPM]げ\f[R]る（GUI）
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[←↑：左の余白を１桁広\f[JPM]げ\f[R]る（横書きの \fBEPUB\fR、→ は右）
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[←↓：左の余白を１桁狭める（横書きの \fBEPUB\fR、→ は右）
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[↑↑：上の余白を１行広\f[JPM]げ\f[R]る（縦書きの \fBEPUB\fR、↓ は下）
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[↑↓：上の余白を１行狭める（縦書きの \fBEPUB\fR、↓ は下）
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+          ^[0：行間・字間・余白をまとめて既定に戻す（GUI、もう一度\f[JPM]で\f[R]元に戻る）
 .in 0
 .in 4n
 .in 19n
@@ -241,7 +268,7 @@ mode-line : ステータス表示（画面最下行）
 .in 0
 .sp
 .in 8n
-通常ファイル \*[usilic-i]$PREFIX\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]HELP.epub\*[usilic-ie]（\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]HELP.epub\*[usilic-ie] 等）を \fBEPUB\fR \f[JPM]で\f[R]表示します。-g（GUI）オ\f[JPM]プ\f[R]ションまたはアイコンからの起動以外\f[JPM]で\f[R]は、フォントの種類・サイ\f[JPM]ズ\f[R]・行間・字間等の変更機能は使えません。Windows \f[JPM]で\f[R]は GUI \f[JPM]で\f[R]しか起動\f[JPM]で\f[R]きないの\f[JPM]で\f[R]問題ありません\f[JPM]が\f[R]、それ以外の環境\f[JPM]で\f[R]は、必要に応\f[JPM]じ\f[R] ^Og（CUI / GUI 切り換えト\f[JPM]グ\f[R]ルキー）または -g オ\f[JPM]プ\f[R]ション\f[JPM]で\f[R]起動し直してく\f[JPM]だ\f[R]さい。
+通常ファイル \*[usilic-i]$PREFIX\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]HELP.epub\*[usilic-ie]（\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]HELP.epub\*[usilic-ie] 等）を \fBEPUB\fR \f[JPM]で\f[R]表示します。-g（GUI）オ\f[JPM]プ\f[R]ションまたはアイコンからの起動以外\f[JPM]で\f[R]は、フォントの種類・サイ\f[JPM]ズ\f[R]・行間・字間等の変更機能は使えません。Windows の usilic.exe は GUI \f[JPM]で\f[R]起動するの\f[JPM]で\f[R]問題ありません\f[JPM]が\f[R]、それ以外（Windows の CUI 用の usilic-c.exe を含む）\f[JPM]で\f[R]は、必要に応\f[JPM]じ\f[R] ^Og（CUI / GUI 切り換えト\f[JPM]グ\f[R]ルキー）または -g オ\f[JPM]プ\f[R]ション\f[JPM]で\f[R]起動し直してく\f[JPM]だ\f[R]さい。
 .br
 .sp
 \fBHELP\fR 本文\f[JPM]で\f[R] ^G（またはマウスの右クリック）\f[JPM]で\f[R]は章のリストへ移動します。これは .epub フォーマット内の \*[usilic-i]nav.xhtml\*[usilic-ie]（EPUB3 仕様には必須）に準\f[JPM]じ\f[R]た目次ファイル\f[JPM]で\f[R]す\f[JPM]が\f[R]、\*[usilic-i]HELP.epub\*[usilic-ie] のように目次の無いテキスト\f[JPM]で\f[R]は、末尾にタ\f[JPM]ブ\f[R]コー\f[JPM]ド\f[R]\f[JPM]が\f[R]付加された行を章タイトルとして扱っているの\f[JPM]で\f[R] ^O^J^S^Q^I$^M（末尾\f[JPM]が\f[R]タ\f[JPM]ブ\f[R]コー\f[JPM]ド\f[R]\f[JPM]で\f[R]終わる行を \fBEGREP\fR \f[JPM]で\f[R]検索した結果一覧を表示）と入力すれ\f[JPM]ば\f[R]同\f[JPM]じ\f[R]リストになります。ちなみに ^Jp^Q^I$^M（\fBHELP\fR 画面を \fBPART\fR \f[JPM]で\f[R]分割）\f[JPM]で\f[R]も見た目同\f[JPM]じ\f[R]一覧\f[JPM]が\f[R]表示されます\f[JPM]が\f[R]、マニュアルは通読仕様のほう\f[JPM]が\f[R]わかりやすいため \fBHELP\fR \f[JPM]で\f[R]は採用していません。た\f[JPM]だ\f[R]し ; / : キー\f[JPM]で\f[R] 前 / 次の章へ移動する点は同\f[JPM]じ\f[R]\f[JPM]で\f[R]、\*[usilic-i]HELP.epub\*[usilic-ie] を含め、\f[JPM]ど\f[R]の \fBEPUB\fR \f[JPM]で\f[R]も機能します。
@@ -250,13 +277,13 @@ mode-line : ステータス表示（画面最下行）
 \fBHELP\fR 画面\f[JPM]で\f[R]の ^Os は連続およ\f[JPM]び\f[R]章毎（画面には単一の章のみ表示）仕様\f[JPM]で\f[R]スクロールモー\f[JPM]ド\f[R]を切り換えます。
 .br
 .sp
-^[[ / ^[] を押すと \fILINE-HEIGHT\fR、^[{ / ^[} \f[JPM]で\f[R]は \fILETTER-SPACING\fR を変更することにより、それ\f[JPM]ぞ\f[R]れ行間およ\f[JPM]び\f[R]字間（半角１字の幅）を増減します（日本語の字間はその２倍）。次回の起動にも引き継\f[JPM]ぎ\f[R]ます。
+^[] / ^[[ を押すと行間、^[} / ^[{ \f[JPM]で\f[R]は字間（半角１字の幅）を増減します（日本語の字間はその２倍）。縦書き\f[JPM]で\f[R]も ^[] / ^[[ は行間（列と列の間、１回\f[JPM]で\f[R]２\f[JPM]ド\f[R]ット）、^[} / ^[{ は字間（字と字の間）\f[JPM]で\f[R]す。次回の起動にも引き継\f[JPM]ぎ\f[R]ます。^[ の後に ← / → を押してから ↑ / ↓ を押すと横書きの左 / 右の余白（桁）、^[ の後に ↑ / ↓ を押してから\f[JPM]で\f[R]は縦書きの上 / 下の余白（行）を増 / 減します（既定は余白無し、次回の起動にも引き継\f[JPM]ぎ\f[R]ます）。^[0 を押すと、行間・字間・余白をまとめて既定に戻し、もう一度押すと元に戻ります（GUI のみ）。
 .br
 .sp
-^Ot を押すと、明朝体と\f[JPM]ゴ\f[R]シック体を切り換えます。明朝体になるのは、\fBEPUB\fR \f[JPM]で\f[R]は CSS \f[JPM]で\f[R]明朝体の指定\f[JPM]が\f[R]ある字、それ以外の画面\f[JPM]で\f[R]は全角の字（和文）\f[JPM]で\f[R]、半角の字は等幅のフォントのまま\f[JPM]で\f[R]す。次回の起動にも引き継\f[JPM]ぎ\f[R]ます。
+^Ot を押すと、明朝体と\f[JPM]ゴ\f[R]シック体を切り換えます（既定は -g \f[JPM]が\f[R]\f[JPM]ゴ\f[R]シック体、アイコンからの起動\f[JPM]が\f[R]明朝体）。明朝体になるのは、\fBEPUB\fR \f[JPM]で\f[R]は CSS \f[JPM]で\f[R]明朝体の指定\f[JPM]が\f[R]ある字、それ以外の画面\f[JPM]で\f[R]は全角の字（和文）\f[JPM]で\f[R]、半角の字は等幅のフォントのまま\f[JPM]で\f[R]す。-g とアイコンからの起動\f[JPM]で\f[R]別々に、次回の起動にも引き継\f[JPM]ぎ\f[R]ます。
 .br
 .sp
-^J^F \f[JPM]で\f[R]は fc-list \f[JPM]で\f[R]見つかった \fBFONT\fR（等幅）およ\f[JPM]び\f[R] \fISANS-SERIF\fR / \fISERIF\fR（日本語の入ったもの）の一覧を表示します（今のフォントは下線表示）。端末から起動した場合は \fBFONT\fR の先頭に「端末のフォント」\f[JPM]が\f[R]あり、選\f[JPM]ぶ\f[R]と \fIFONT\fR を空にして端末のフォントに戻します。^M または左クリック\f[JPM]で\f[R]選\f[JPM]ぶ\f[R]とその場\f[JPM]で\f[R]切り替わり、\fIFONT\fR 設定に書き込みます。
+^J^F \f[JPM]で\f[R]は fc-list \f[JPM]で\f[R]見つかった \fBFONT\fR（等幅）およ\f[JPM]び\f[R] \fISANS-SERIF\fR / \fISERIF\fR（日本語の入ったもの）の一覧を表示します（今のフォントは下線表示）。端末から起動した場合は \fBFONT\fR の先頭に「端末のフォント」\f[JPM]が\f[R]あり、選\f[JPM]ぶ\f[R]と端末のフォントに戻します。-g の既定は端末のフォント\f[JPM]で\f[R]、^J^F \f[JPM]で\f[R]選ん\f[JPM]だ\f[R]フォント\f[JPM]が\f[R]あれ\f[JPM]ば\f[R]次回の起動にも引き継\f[JPM]ぎ\f[R]ます。macOS の \fISANS-SERIF\fR の既定は、-g \f[JPM]が\f[R]ヒラ\f[JPM]ギ\f[R]ノ角\f[JPM]ゴ\f[R]シック W5、アイコンからの起動\f[JPM]が\f[R] W3 \f[JPM]で\f[R]す。^J^F \f[JPM]で\f[R]選ん\f[JPM]だ\f[R]フォントは -g とアイコンからの起動\f[JPM]で\f[R]別々に覚えます。た\f[JPM]だ\f[R]し文字色・背景色は共通\f[JPM]で\f[R]、-g \f[JPM]で\f[R]起動した時の色\f[JPM]が\f[R]アイコンからの起動にも反映されます。^M または左クリック\f[JPM]で\f[R]選\f[JPM]ぶ\f[R]とその場\f[JPM]で\f[R]切り替わり、次回の起動にも引き継\f[JPM]ぎ\f[R]ます。
 .br
 .sp
 \*[usilic-i]HELP.epub\*[usilic-ie] \f[JPM]で\f[R]は、主に \*[usilic-i]usilicrc\*[usilic-ie] 内の設定項目の名前の後ろに付く青い番号（[1] 等）\f[JPM]が\f[R]注釈へのリンクとなっており、^M（またはクリック）\f[JPM]で\f[R]飛\f[JPM]び\f[R]、^G（またはマウスの右クリック）\f[JPM]で\f[R]元の位置へ戻ります。
@@ -324,10 +351,10 @@ mode-line : ステータス表示（画面最下行）
 .in 0
 .sp
 .in 8n
-「小説家になろう」・姉妹サイト「小説を読もう！」・18禁「ノクターンノ\f[JPM]ベ\f[R]ル\f[JPM]ズ\f[R]」の作品番号（N1234AB 等）や作品の URL（https://ncode.syosetu.com/n1234ab/ 等）・「カクヨム」の作品 ID（数字\f[JPM]だ\f[R]け）や作品の URL（https://kakuyomu.jp/works/作品ID）・「青空文庫」の図書カー\f[JPM]ド\f[R]の URL（https://www.aozora.gr.jp/cards/人物番号/card作品番号.html）・「Archive of Our Own」の作品の URL（https://archiveofourown.org/works/作品番号）を入れると \fInarou2epub\fR \f[JPM]で\f[R] \fBEPUB\fR にして開き（\fIURL\fR の Epub \f[JPM]が\f[R]必要）、http(s) の URL を入れると本文中の Web リンクと同\f[JPM]じ\f[R]く ^Ow の今のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]処理します。^J^E の一覧にも .epub 以外のファイルは表示されません\f[JPM]が\f[R]、usilic-web（src/web/README 参照）の URL は例外\f[JPM]で\f[R]、^Je に入れたものは ^J^E の一覧にも載り、http://localhost/usilic-web/ は最初から載っています。「小説家になろう」・「ノクターンノ\f[JPM]ベ\f[R]ル\f[JPM]ズ\f[R]」・「カクヨム」・「青空文庫」・「Archive of Our Own」の入口の URL も最初から載っていて、選\f[JPM]ぶ\f[R]と ^Ow の今のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]開きます（Epub の時は\f[JPM]ブ\f[R]ラウ\f[JPM]ザ\f[R]等\f[JPM]で\f[R]開きます）。
+「小説家になろう」・姉妹サイト「小説を読もう！」・18禁「ノクターンノ\f[JPM]ベ\f[R]ル\f[JPM]ズ\f[R]」の作品番号（N1234AB 等）や作品の URL（https://ncode.syosetu.com/n1234ab/ 等）・「カクヨム」の作品 ID（数字\f[JPM]だ\f[R]け）や作品の URL（https://kakuyomu.jp/works/作品ID）・「青空文庫」の図書カー\f[JPM]ド\f[R]の URL（https://www.aozora.gr.jp/cards/人物番号/card作品番号.html）・「Archive of Our Own」の作品の URL（https://archiveofourown.org/works/作品番号）を入れると \fInarou2epub\fR \f[JPM]で\f[R] \fBEPUB\fR にして \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ に保存して開き（\fIURL\fR の Epub \f[JPM]が\f[R]必要。\fBSHELL\fR \f[JPM]で\f[R]動くの\f[JPM]で\f[R]経過\f[JPM]が\f[R]見えます）、http(s) の URL を入れると本文中の Web リンクと同\f[JPM]じ\f[R]く ^Ow の今のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]処理します（\*[usilic-a usilic-ls:<i>~</i>/<i>.local</i>/<i>usilic-web</i>/<i>texts</i>/]\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/\*[usilic-ae] には既定本も置いてあります。主な用法は後述の\*[usilic-a ファイル管理]ファイル管理\*[usilic-ae]を参照してく\f[JPM]だ\f[R]さい）。^J^E の一覧にも .epub 以外のファイルは表示されません\f[JPM]が\f[R]、usilic-web（src/web/README 参照）の URL は例外\f[JPM]で\f[R]、^Je に入れたものは ^J^E の一覧にも載り、http://localhost/usilic-web/ は最初から載っています。\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ の .epub（\fInarou2epub\fR \f[JPM]で\f[R]作った本・usilic-web の本棚から落とした本）は、開いたこと\f[JPM]が\f[R]無くても ^J^E の一覧に載ります。「小説家になろう」・「ノクターンノ\f[JPM]ベ\f[R]ル\f[JPM]ズ\f[R]」・「カクヨム」・「青空文庫」・「Archive of Our Own」の入口の URL も最初から載っていて、選\f[JPM]ぶ\f[R]と ^Ow の今のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]開きます（Epub の時は\f[JPM]ブ\f[R]ラウ\f[JPM]ザ\f[R]等\f[JPM]で\f[R]開きます）。
 .br
 .sp
-^Ow \f[JPM]で\f[R]は今のモー\f[JPM]ド\f[R]\f[JPM]が\f[R] Epub ならサー\f[JPM]バ\f[R]ーの本棚の一覧を表示し、選ん\f[JPM]だ\f[R]本を \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ へ\f[JPM]ダ\f[R]ウンロー\f[JPM]ド\f[R]してから開きます。localhost \f[JPM]で\f[R]既にそこにあれ\f[JPM]ば\f[R]そこから、それ以外のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]は\f[JPM]ブ\f[R]ラウ\f[JPM]ザ\f[R]等\f[JPM]で\f[R]開きます。
+usilic-web の URL（http://localhost/usilic-web/ 等）を開く時の動きは、^Ow の今のモー\f[JPM]ド\f[R]\f[JPM]で\f[R]変わります。Epub なら、サー\f[JPM]バ\f[R]ーの本棚の一覧を表示し、選ん\f[JPM]だ\f[R]本を開きます（本の URL なら一覧を出さ\f[JPM]ず\f[R]にその本を）。サー\f[JPM]バ\f[R]ー\f[JPM]が\f[R]別のマシンの時と、localhost \f[JPM]で\f[R]も Linux・FreeBSD 等の時（サー\f[JPM]バ\f[R]ーの本の置き場\f[JPM]が\f[R] /srv/usilic-web/texts/）は、本棚の本を \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ へ\f[JPM]ダ\f[R]ウンロー\f[JPM]ド\f[R]してから開きます（\fInarou2epub\fR は本文をサイトから取ってきて \fBEPUB\fR を作ります\f[JPM]が\f[R]、こちらはサー\f[JPM]バ\f[R]ーに既にある本を写す\f[JPM]だ\f[R]け\f[JPM]で\f[R]す）。macOS・Windows の localhost のサー\f[JPM]バ\f[R]ーは本を \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ に置いているの\f[JPM]で\f[R]、\f[JPM]ダ\f[R]ウンロー\f[JPM]ド\f[R]せ\f[JPM]ず\f[R]にそのまま開きます。Open 等の Epub 以外のモー\f[JPM]ド\f[R]なら、本文中の Web リンクと同\f[JPM]じ\f[R]くそのモー\f[JPM]ド\f[R]\f[JPM]で\f[R]処理します（Open なら\f[JPM]ブ\f[R]ラウ\f[JPM]ザ\f[R]\f[JPM]で\f[R]開きます）。
 .br
 .sp
 Web のリンク（http 等）は \fIURL\fR 設定に従って処理し、^Ow を押すた\f[JPM]び\f[R]に下記のモー\f[JPM]ド\f[R]に切り換えて名称を mode-line に表示します（い\f[JPM]ず\f[R]れかのキー\f[JPM]で\f[R]消えます）。既定は「Open」\f[JPM]で\f[R]、処理\f[JPM]が\f[R]終わると既定に戻ります。
@@ -369,7 +396,7 @@ Look : クイックルック\f[JPM]で\f[R]開く（macOS のみ）
 .in 14n
 .in 21n
 .ti 14n
-Epub : 「小説家になろう」・「カクヨム」・「青空文庫」・「Archive of Our Own」の作品のリンクなら、\fInarou2epub\fR \f[JPM]で\f[R]読ん\f[JPM]で\f[R]いる本と同\f[JPM]じ\f[R]\f[JPM]デ\f[R]ィレクトリに \fBEPUB\fR を作って開く（\fBSHELL\fR \f[JPM]で\f[R]動くの\f[JPM]で\f[R]経過\f[JPM]が\f[R]見え、^G \f[JPM]で\f[R]戻れます）。
+Epub : 「小説家になろう」・「カクヨム」・「青空文庫」・「Archive of Our Own」の作品のリンクなら、\fInarou2epub\fR \f[JPM]で\f[R] \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]usilic-web\*[usilic-ie]/\*[usilic-i]texts\*[usilic-ie]/ に \fBEPUB\fR を作って開く（\fBSHELL\fR \f[JPM]で\f[R]動くの\f[JPM]で\f[R]経過\f[JPM]が\f[R]見え、^G \f[JPM]で\f[R]戻れます）。
 .in 0
 .sp
 .in 19n
@@ -480,11 +507,11 @@ file 引数（"usilic file"^M）または引数無しの標準入力経由（"us
 .in 0
 .in 19n
 .ti 0n
-\*[usilic-tab]	       ^␣：現在行にマークを置く
+\*[usilic-tab]	       ^@：現在行にマークを置く
 .in 0
 .in 19n
 .ti 0n
-\*[usilic-tab]	     ^U^␣：マークを遡って移動
+\*[usilic-tab]	     ^U^@：マークを遡って移動
 .in 0
 .in 19n
 .ti 0n
@@ -552,7 +579,7 @@ file 引数（"usilic file"^M）または引数無しの標準入力経由（"us
 .in 0
 .sp
 .in 8n
-^X^X \f[JPM]で\f[R]戻る先（マーク）は、^␣ \f[JPM]で\f[R]置くほか、^[< / ^[>、\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]送り、^S による検索の開始、スクロール\f[JPM]バ\f[R]ーのクリック、リンク\f[JPM]で\f[R]移動する前の行、に自動\f[JPM]で\f[R]置かれ、最大 16 個ま\f[JPM]で\f[R]記録されます。^X^X は最新のマークと現在行を入れ替え、^U^␣ は押すた\f[JPM]び\f[R]に新しいマークから順に遡って移動します。\fB(ls)\fR 等の選択のある一覧\f[JPM]で\f[R]は、^␣ は従来\f[JPM]ど\f[R]おり選択になります。
+^X^X \f[JPM]で\f[R]戻る先（マーク）は、^@ \f[JPM]で\f[R]置くほか、^[< / ^[>、\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]送り、^S による検索の開始、スクロール\f[JPM]バ\f[R]ーのクリック、リンク\f[JPM]で\f[R]移動する前の行、に自動\f[JPM]で\f[R]置かれ、最大 16 個ま\f[JPM]で\f[R]記録されます。^X^X は最新のマークと現在行を入れ替え、^U^@ は押すた\f[JPM]び\f[R]に新しいマークから順に遡って移動します。\fB(ls)\fR 等の選択のある一覧\f[JPM]で\f[R]は、^@ は従来\f[JPM]ど\f[R]おり選択になります。
 .in 0
 .sp
 .in 8n
@@ -720,7 +747,7 @@ GUI \f[JPM]で\f[R]は、画像ファイル（.jpg .jpeg .png .gif .bmp、GIF �
    ^O^M：ファイルを１行\f[JPM]ず\f[R]つ読み込む
 .in 0
 .in 19n
-このキー\f[JPM]で\f[R] file を選択した時は、行単位入力\f[JPM]で\f[R]表示分ま\f[JPM]で\f[R]読み込みます（巨大な file やアーカイ\f[JPM]ブ\f[R]の内容一覧向け）。アクセス履歴には残りません。\fBLOCATE\fR、\fBDU\fR、\fBFILE\fR、\fBUSILIC\fR の一覧\f[JPM]で\f[R]も同\f[JPM]じ\f[R]ように使えます。
+このキー\f[JPM]で\f[R] file を選択した時は、行単位入力\f[JPM]で\f[R]表示分ま\f[JPM]で\f[R]読み込みます（巨大な file やアーカイ\f[JPM]ブ\f[R]の内容一覧向け）。\fIFILTER\fR 設定のある file（.xz 等）は、その\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムの出力を表示分ま\f[JPM]で\f[R]読み込みます。アクセス履歴には残りません。\fBLOCATE\fR、\fBDU\fR、\fBFILE\fR、\fBUSILIC\fR の一覧\f[JPM]で\f[R]も同\f[JPM]じ\f[R]ように使えます。
 .in 0
 .sp
 .in 10n
@@ -729,7 +756,7 @@ GUI \f[JPM]で\f[R]は、画像ファイル（.jpg .jpeg .png .gif .bmp、GIF �
    ^[^M：制御コー\f[JPM]ド\f[R]をそのまま可視化
 .in 0
 .in 19n
-0x7f およ\f[JPM]び\f[R] 0x20 未満の制御コー\f[JPM]ド\f[R]を、反転表示（0x0d の場合は反転の「M」）\f[JPM]で\f[R]表示します。アクセス履歴にも残ら\f[JPM]ず\f[R] \fIFILTER\fR 設定も適用されません。読み込み中は任意のキー\f[JPM]で\f[R]中断\f[JPM]で\f[R]きます。\fBLOCATE\fR、\fBDU\fR、\fBFILE\fR、\fBUSILIC\fR の一覧\f[JPM]で\f[R]も同\f[JPM]じ\f[R]ように使えます。
+0x7f およ\f[JPM]び\f[R] 0x20 未満の制御コー\f[JPM]ド\f[R]を、反転表示（0x0d の場合は反転の「M」）\f[JPM]で\f[R]表示します。アクセス履歴にも残ら\f[JPM]ず\f[R] \fIFILTER\fR 設定も適用されません。読み込み中は任意のキー\f[JPM]で\f[R]中断\f[JPM]で\f[R]きます。\fIBUFFER\fR を超える file は開か\f[JPM]ず\f[R]、「\f[JPM]バ\f[R]ッファ\f[JPM]が\f[R]足りません」を表示します。\fBLOCATE\fR、\fBDU\fR、\fBFILE\fR、\fBUSILIC\fR の一覧\f[JPM]で\f[R]も同\f[JPM]じ\f[R]ように使えます。
 .br
 .sp
 .in 10n
@@ -775,7 +802,7 @@ GUI \f[JPM]で\f[R]は、画像ファイル（.jpg .jpeg .png .gif .bmp、GIF �
 .in 8n
 .in 13n
 .ti 8n
- ^␣：現在行選択/非選択ト\f[JPM]グ\f[R]ル（\fBFILE\fR、\fBDIR\fR の一覧\f[JPM]で\f[R]はこちらのみ）
+ ^@：現在行選択/非選択ト\f[JPM]グ\f[R]ル（\fBFILE\fR、\fBDIR\fR の一覧\f[JPM]で\f[R]はこちらのみ）
 .in 0
 .in 8n
 .in 13n
@@ -997,7 +1024,7 @@ F/\fBEGREP\fR      ：文字列検索
 .in 0
 .sp
 .in 8n
-^S の逐次検索\f[JPM]で\f[R]は grep -F \f[JPM]で\f[R]検索します（\fBFGREP\fR）。文字\f[JPM]が\f[R]入力されるた\f[JPM]び\f[R]にリテラルな（文字\f[JPM]ど\f[R]おりの）検索\f[JPM]が\f[R]行われ、^M \f[JPM]で\f[R]確定します。マッチしない時は「見つかりません」と表示されます。
+^S の逐次検索\f[JPM]で\f[R]は grep -F \f[JPM]で\f[R]検索します（\fBFGREP\fR）。文字\f[JPM]が\f[R]入力されるた\f[JPM]び\f[R]にリテラルな（文字\f[JPM]ど\f[R]おりの）検索\f[JPM]が\f[R]行われ、^M \f[JPM]で\f[R]確定します。入力の途中\f[JPM]で\f[R]も確定の後\f[JPM]で\f[R]も、Emacs と同\f[JPM]じ\f[R]く ^S / ^R \f[JPM]で\f[R] 次/前 のマッチ文字列へ移動します（^N / ^P も同\f[JPM]じ\f[R]）。\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]トに文字\f[JPM]が\f[R]ある間の ^R は履歴を開かないの\f[JPM]で\f[R]、履歴を見るには ^U \f[JPM]で\f[R]文字を消してから ^R を押します。^J^S・^O^S・^O^J^S \f[JPM]で\f[R]も同\f[JPM]じ\f[R]\f[JPM]で\f[R]、文字\f[JPM]が\f[R]ある間の ^R は「^R は ^S の \fBFGREP\fR \f[JPM]で\f[R]\f[JPM]だ\f[R]け使えます」と表示します。マッチしない時は「見つかりません」と表示されます。
 .br
 .sp
 ^J^S \f[JPM]で\f[R]は\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]ト\f[JPM]で\f[R]入力した拡張正規表現の文字列を ^M \f[JPM]で\f[R]確定したのち grep -E \f[JPM]で\f[R]検索します。検索\f[JPM]で\f[R]マッチした文字列はハイライト表示され、^N/^P \f[JPM]で\f[R] 次/前 のマッチ文字列へ移動します。
@@ -1425,7 +1452,7 @@ COPY         ：文字列コ\f[JPM]ピ\f[R]ー\*[usilic-tab]
 .in 0
 .in 19n
 .ti 0n
-\*[usilic-tab]	    ^@/^␣：範囲指定開始/終了ト\f[JPM]グ\f[R]ル
+\*[usilic-tab]	       ^@：範囲指定開始/終了ト\f[JPM]グ\f[R]ル
 .in 0
 .in 19n
 .ti 0n
@@ -1445,7 +1472,7 @@ COPY         ：文字列コ\f[JPM]ピ\f[R]ー\*[usilic-tab]
 .in 0
 .sp
 .in 8n
-mode-line 以外の画面の文字列をクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーします。^O^C の後、^N/^P/^F/^B/^A/^E（または矢印キー）\f[JPM]で\f[R]カーソルを移動し、^@ \f[JPM]で\f[R]範囲指定を開始した後は、カーソル移動後のハイライト表示\f[JPM]が\f[R]コ\f[JPM]ピ\f[R]ー対象エリアとなります。一旦 ^@ \f[JPM]で\f[R]範囲指定を解除したあとも、再度 ^@ により複数のエリア\f[JPM]が\f[R]作成され、同様の切り換えは ^X␣（矩形範囲指定）\f[JPM]で\f[R]も機能します。^[N（N は数字）\f[JPM]で\f[R] N 行目へ移動し、^G \f[JPM]で\f[R] COPY を中止します。^[t も同\f[JPM]じ\f[R]く全エリアをクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーします\f[JPM]が\f[R]、そのまま COPY を終了して \fBTOOL\fR の\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]ト（^Jt）を開き、コ\f[JPM]ピ\f[R]ーした内容を\f[JPM]ペ\f[R]ーストしたうえ\f[JPM]で\f[R]\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラム名の入力待ちとなります。画面上のファイル名や URL 等を\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムへ渡せる形へ編集し直せ\f[JPM]ば\f[R]そのまま ^M \f[JPM]で\f[R]実行\f[JPM]で\f[R]きます。矩形\f[JPM]で\f[R]はないエリア\f[JPM]が\f[R]複数ある場合は、改行（ハイライト表示のJ）の代わりに半角ス\f[JPM]ペ\f[R]ースを挟ん\f[JPM]で\f[R]つな\f[JPM]げ\f[R]ます。作成された全エリアは ^[w \f[JPM]で\f[R]クリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーされ、^O^Y \f[JPM]で\f[R]\f[JPM]ペ\f[R]ースト可能\f[JPM]で\f[R]す。なお、macOS \f[JPM]で\f[R]はシステムのクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]にもコ\f[JPM]ピ\f[R]ーされるの\f[JPM]で\f[R]、他のア\f[JPM]プ\f[R]リへも\f[JPM]ペ\f[R]ースト\f[JPM]で\f[R]きます\f[JPM]が\f[R]、「ユニ\f[JPM]バ\f[R]ーサルクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]」\f[JPM]が\f[R]有効な場合は、同\f[JPM]じ\f[R] Apple アカウントの他の機器へも反映されてしまいます。予期せぬ文字列\f[JPM]が\f[R]\f[JPM]ペ\f[R]ーストされる事態を回避したけれ\f[JPM]ば\f[R]、「システム設定」⇒　「一般」⇒　「AirDropとHandoff」\f[JPM]で\f[R]「Handoff」を無効にしてく\f[JPM]だ\f[R]さい。
+mode-line 以外の画面の文字列をクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーします。^O^C の後、^N/^P/^F/^B/^A/^E（または矢印キー）\f[JPM]で\f[R]カーソルを移動し、^@ \f[JPM]で\f[R]範囲指定を開始した後は、カーソル移動後のハイライト表示\f[JPM]が\f[R]コ\f[JPM]ピ\f[R]ー対象エリアとなります。一旦 ^@ \f[JPM]で\f[R]範囲指定を解除したあとも、再度 ^@ により複数のエリア\f[JPM]が\f[R]作成され、同様の切り換えは ^X␣（矩形範囲指定）\f[JPM]で\f[R]も機能します。^[N（N は数字）\f[JPM]で\f[R] N 行目へ移動し、^G \f[JPM]で\f[R] COPY を中止します。^[t も同\f[JPM]じ\f[R]く全エリアをクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーします\f[JPM]が\f[R]、そのまま COPY を終了して \fBTOOL\fR の\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]ト（^Jt）を開き、コ\f[JPM]ピ\f[R]ーした内容を\f[JPM]ペ\f[R]ーストしたうえ\f[JPM]で\f[R]\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラム名の入力待ちとなります。画面上のファイル名や URL 等を\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムへ渡せる形へ編集し直せ\f[JPM]ば\f[R]そのまま ^M \f[JPM]で\f[R]実行\f[JPM]で\f[R]きます。矩形\f[JPM]で\f[R]はないエリア\f[JPM]が\f[R]複数ある場合は、改行（ハイライト表示のJ）の代わりに半角ス\f[JPM]ペ\f[R]ースを挟ん\f[JPM]で\f[R]つな\f[JPM]げ\f[R]ます。作成された全エリアは ^[w \f[JPM]で\f[R]クリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へコ\f[JPM]ピ\f[R]ーされ、^O^Y \f[JPM]で\f[R]\f[JPM]ペ\f[R]ースト可能\f[JPM]で\f[R]す。-g \f[JPM]で\f[R]は、\f[JPM]ブ\f[R]ラウ\f[JPM]ザ\f[R]等の他のア\f[JPM]プ\f[R]リ\f[JPM]で\f[R]コ\f[JPM]ピ\f[R]ーした文字列も、\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]ト\f[JPM]で\f[R] ⌘V（macOS 以外は Ctrl+Shift+V）\f[JPM]で\f[R]\f[JPM]ペ\f[R]ースト\f[JPM]で\f[R]きます（改行は空白になります）。なお、macOS \f[JPM]で\f[R]はシステムのクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]にもコ\f[JPM]ピ\f[R]ーされるの\f[JPM]で\f[R]、他のア\f[JPM]プ\f[R]リへも\f[JPM]ペ\f[R]ースト\f[JPM]で\f[R]きます\f[JPM]が\f[R]、「ユニ\f[JPM]バ\f[R]ーサルクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]」\f[JPM]が\f[R]有効な場合は、同\f[JPM]じ\f[R] Apple アカウントの他の機器へも反映されてしまいます。予期せぬ文字列\f[JPM]が\f[R]\f[JPM]ペ\f[R]ーストされる事態を回避したけれ\f[JPM]ば\f[R]、「システム設定」⇒　「一般」⇒　「AirDropとHandoff」\f[JPM]で\f[R]「Handoff」を無効にしてく\f[JPM]だ\f[R]さい。
 .in 0
 .sp
 .in 4n
@@ -1728,7 +1755,7 @@ usilic [file] [< file ...] [directory]
 .br
 [-f|-F font] [-z pt] [-w|-W wait] [-b|-B size]
 .br
-[-l|-L line] 
+[-l|-L line] [-a|-A] 
 .in 0
 .sp
 .in 4n
@@ -1737,7 +1764,7 @@ usilic [file] [< file ...] [directory]
 -g : GUI のウィン\f[JPM]ド\f[R]ウ\f[JPM]で\f[R]起動
 .in 0
 .in 9n
-macOS \f[JPM]で\f[R]、Finder から \*[usilic-i]usilic.app\*[usilic-ie] を開いた時（端末\f[JPM]が\f[R]無い時）は、指定\f[JPM]が\f[R]無くても GUI \f[JPM]で\f[R]起動します。-c と -g は同時に指定\f[JPM]で\f[R]きません。
+macOS \f[JPM]で\f[R]、Finder から \*[usilic-i]usilic.app\*[usilic-ie] を開いた時（端末\f[JPM]が\f[R]無い時）は、指定\f[JPM]が\f[R]無くても GUI \f[JPM]で\f[R]起動します。-c と -g は同時に指定\f[JPM]で\f[R]きません。ファイルマネー\f[JPM]ジ\f[R]ャーとして起動する usilic(1)（\f[JPM]ペ\f[R]ー\f[JPM]ジ\f[R]ャーと子を除く）は１つ\f[JPM]だ\f[R]け\f[JPM]で\f[R]、新しく起動すると動いている方を終了させます。
 .in 0
 .sp
 .in 4n
@@ -1782,7 +1809,7 @@ macOS \f[JPM]で\f[R]、Finder から \*[usilic-i]usilic.app\*[usilic-ie] を開
 .in 4n
 .in 19n
 .ti 4n
--f font（-F）: GUI \f[JPM]で\f[R]使うフォントファイル（\fIFONT\fR）
+-f font（-F）: GUI \f[JPM]で\f[R]使うフォントファイル（-F は \*[usilic-i]usilicrc\*[usilic-ie] \f[JPM]で\f[R]はなく、^J^F \f[JPM]で\f[R]選ん\f[JPM]だ\f[R]のと同\f[JPM]じ\f[R]く次回の起動に引き継\f[JPM]ぎ\f[R]ます）
 .in 0
 .in 19n
 .in 24n
@@ -1812,6 +1839,12 @@ macOS \f[JPM]で\f[R]、Finder から \*[usilic-i]usilic.app\*[usilic-ie] を開
 .in 19n
 .ti 4n
 -l line（-L）: 履歴の行数（\fILINE\fR、0 は無制限）
+.br
+.sp
+.in 4n
+.in 19n
+.ti 4n
+-a（-A）: ^Jl \f[JPM]で\f[R] \fBLOCATE\fR の\f[JPM]デ\f[R]ータ\f[JPM]ベ\f[R]ースを作る時、ネットワークの\f[JPM]ボ\f[R]リューム（smbfs 等）も調\f[JPM]べ\f[R]る（\fBLOCATE\fR）
 .br
 .sp
 .in 4n
@@ -1873,7 +1906,7 @@ cmd + "k" : 配色の切り換え（黒地に灰、黒地に緑、黒地に琥�
 .in 0
 .sp
 .in 12n
-文字の大きさは ctrl + "=" / "-" / "0" \f[JPM]で\f[R]も変えられます（Windows の WSL 等、cmd の代わりの Windows キー\f[JPM]が\f[R]使えない時）。ウィン\f[JPM]ド\f[R]ウの大きさを変えると、行数・桁数もそれに合わせて変わります。行の高さ（縦書きの \fBEPUB\fR \f[JPM]で\f[R]は字と字の間）は \fILINE-HEIGHT\fR \f[JPM]で\f[R]変えられます。
+文字の大きさは ctrl + "=" / "-" / "0" \f[JPM]で\f[R]も変えられます（Windows の WSL 等、cmd の代わりの Windows キー\f[JPM]が\f[R]使えない時）。ウィン\f[JPM]ド\f[R]ウの大きさを変えると、行数・桁数もそれに合わせて変わります。行の高さ（縦書きの \fBEPUB\fR \f[JPM]で\f[R]は列と列の間）は ^[] / ^[[ \f[JPM]で\f[R]変えられます。
 .in 0
 .sp
 .in 8n
@@ -2038,7 +2071,7 @@ urls2pdf [option] URL
 「小説家になろう」の作品（ノクターンノ\f[JPM]ベ\f[R]ル\f[JPM]ズ\f[R]等の novel18.syosetu.com の作品も、年齢確認を通って取得）・「カクヨム」の作品や「青空文庫」の作品（図書カー\f[JPM]ド\f[R]か XHTML 版の URL、ル\f[JPM]ビ\f[R]付きの XHTML 版から作り、外字はなる\f[JPM]べ\f[R]く Unicode の字に）を縦書きの EPUB3 にして directory（省略時は \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].usilic\*[usilic-ie]/\*[usilic-i]data\*[usilic-ie]/、^J^Od \f[JPM]で\f[R]開けます）へ「題名_Nコー\f[JPM]ド\f[R]（作品ID）_日付.epub」\f[JPM]で\f[R]保存し、その\f[JPM]パ\f[R]スを出力します（途中経過は標準エラー出力、取得の間に２〜７秒待つの\f[JPM]で\f[R]話数に応\f[JPM]じ\f[R]て時間\f[JPM]が\f[R]かかります）。連載・短編の\f[JPM]ど\f[R]ちら\f[JPM]で\f[R]も使え、表紙・タイトル・あらす\f[JPM]じ\f[R]・各話の前書き／本文／後書き・挿絵\f[JPM]が\f[R]入ります（カクヨムはキャッチコ\f[JPM]ピ\f[R]ーと紹介文をあらす\f[JPM]じ\f[R]に、各話は本文のみ）。「Archive of Our Own」（英語圏の作品の投稿サイト）の作品は、本文を取り出すの\f[JPM]で\f[R]はなく、サイト自身\f[JPM]が\f[R]用意している横書きの \fBEPUB\fR をそのまま落として「ao3-作品番号-題名.epub」\f[JPM]で\f[R]保存します（成人向けの作品は確認を通って取得、ロ\f[JPM]グ\f[R]インした人に\f[JPM]だ\f[R]け公開されている作品は落とせません）。
 .br
 .sp
-\fBSHELL\fR（^Jt"\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]narou2epub\*[usilic-ie] n1234ab"^M 等）の中\f[JPM]で\f[R]実行すると、作り終えた \fBEPUB\fR をそのまま \fBEPUB\fR の画面\f[JPM]で\f[R]開きます。\fBEPUB\fR の Web リンクの Epub（前述 \fBEPUB\fR 参照）もこれを使います。NarouToEpub3（Apache License 2.0、\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]narou2epub-assets\*[usilic-ie]/\*[usilic-i]LICENSE\*[usilic-ie]）を改変したもの\f[JPM]で\f[R]、事前に次の準備\f[JPM]が\f[R]必要\f[JPM]で\f[R]す。作った \fBEPUB\fR は個人\f[JPM]で\f[R]楽しむため\f[JPM]だ\f[R]けに使い、他人に配布しない\f[JPM]で\f[R]く\f[JPM]だ\f[R]さい（作品の著作権は作者にあります）。
+\fBSHELL\fR（^Jt"\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]narou2epub\*[usilic-ie] n1234ab"^M 等）の中\f[JPM]で\f[R]実行すると、作り終えた \fBEPUB\fR をそのまま \fBEPUB\fR の画面\f[JPM]で\f[R]開きます。\fBEPUB\fR の Web リンクの Epub（前述 \fBEPUB\fR 参照）もこれを使います。NarouToEpub3（Apache License 2.0、\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/\*[usilic-i]narou2epub-assets\*[usilic-ie]/\*[usilic-i]LICENSE\*[usilic-ie]）を改変したもの\f[JPM]で\f[R]、次の準備\f[JPM]が\f[R]要ります。準備\f[JPM]が\f[R]済ん\f[JPM]で\f[R]いなけれ\f[JPM]ば\f[R]、初めて使う時に自動\f[JPM]で\f[R]行います（python3 は必要\f[JPM]で\f[R]す）。作った \fBEPUB\fR は個人\f[JPM]で\f[R]楽しむため\f[JPM]だ\f[R]けに使い、他人に配布しない\f[JPM]で\f[R]く\f[JPM]だ\f[R]さい（作品の著作権は作者にあります）。
 .in 0
 .sp
 .in 16n
@@ -2051,19 +2084,34 @@ python3 -m venv \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[us
 必要なソフトウェア\*[usilic-tab]
 .in 0
 .in 8n
-usilic(1) は groff(1)（\fBHELP\fR・\fBMAN\fR の成形）、mg(1)、info(1)、7zz(1)（\fBARC\fR の .7z ）、w3m(1)（\fBEPUB\fR の Web リンクの Dump/Term）等の外部\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムを使います。macOS \f[JPM]で\f[R]は、GUI の既定フォント IPA \f[JPM]ゴ\f[R]シック（font-ipafont）も必要\f[JPM]で\f[R]す（入っていれ\f[JPM]ば\f[R]、\*[usilic-i]~\*[usilic-ie]/\*[usilic-i]Applications\*[usilic-ie]/\*[usilic-i]usilic.app\*[usilic-ie] をクリックして起動した時の既定フォントになります）。最初の起動時、これらのうち見つからないもの\f[JPM]が\f[R]あれ\f[JPM]ば\f[R] \fBSHELL\fR に切り替わり、インストール用のコマン\f[JPM]ド\f[R]（macOS \f[JPM]で\f[R]は「HOMEBREW_NO_ASK=1 brew install ...」、Ubuntu \f[JPM]で\f[R]は「sudo apt install -y ...」）を自動\f[JPM]で\f[R]実行します（GUI \f[JPM]で\f[R]は、上に \fBHELP\fR の表紙と「インストールしています」の案内を出し、終わると \fBHELP\fR \f[JPM]が\f[R]開きます。同\f[JPM]じ\f[R]ものの案内は一度\f[JPM]だ\f[R]け\f[JPM]で\f[R]す）。
+usilic(1) は groff(1)（\fBHELP\fR・\fBMAN\fR の成形）、mg(1)、info(1)、7zz(1)（\fBARC\fR の .7z ）、w3m(1)（\fBEPUB\fR の Web リンクの Dump/Term）等の外部\f[JPM]プ\f[R]ロ\f[JPM]グ\f[R]ラムを使います。macOS \f[JPM]で\f[R]は、IPA \f[JPM]ゴ\f[R]シック（IPA フォント）も必要\f[JPM]で\f[R]す（入っていれ\f[JPM]ば\f[R]、\*[usilic-i]~\*[usilic-ie]/\*[usilic-i]Applications\*[usilic-ie]/\*[usilic-i]usilic.app\*[usilic-ie] をクリックして起動した時の既定フォントになります）。最初の起動時、これらのうち見つからないもの\f[JPM]が\f[R]あれ\f[JPM]ば\f[R] \fBSHELL\fR に切り替わり、インストール用のコマン\f[JPM]ド\f[R]（macOS \f[JPM]で\f[R]は「sudo port -N install ...」、Ubuntu \f[JPM]で\f[R]は「sudo apt install -y ...」、FreeBSD \f[JPM]で\f[R]は「sudo pkg install -y ...」）を自動\f[JPM]で\f[R]実行します（GUI \f[JPM]で\f[R]は、上に \fBHELP\fR の表紙と「インストールしています」の案内を出し、終わると \fBHELP\fR \f[JPM]が\f[R]開きます。入らなかったものは、次の起動\f[JPM]で\f[R]もう一度\f[JPM]だ\f[R]け実行します）。それ以外の起動\f[JPM]で\f[R]は、見つからないものをモー\f[JPM]ド\f[R]ラインに知らせる\f[JPM]だ\f[R]け\f[JPM]で\f[R]、インストールは実行しません。
 .br
 .sp
-macOS \f[JPM]で\f[R] Homebrew（brew）\f[JPM]が\f[R]無い場合は、代わりに Homebrew 自体のインストールコマン\f[JPM]ド\f[R]（https://brew.sh にあるもの）を置きます。\f[JPM]パ\f[R]スワー\f[JPM]ド\f[R]の入力を求められた後に Homebrew \f[JPM]が\f[R]インストールされ、\f[JPM]プ\f[R]ロン\f[JPM]プ\f[R]ト\f[JPM]が\f[R]戻ると続けて「brew install ...」を実行します。手動\f[JPM]で\f[R]入れる場合は、ターミナル\f[JPM]で\f[R] https://brew.sh のコマン\f[JPM]ド\f[R]を実行した後、表示される案内に従って brew に PATH を通してく\f[JPM]だ\f[R]さい（Apple Silicon \f[JPM]で\f[R]は「eval "$(/\*[usilic-i]opt\*[usilic-ie]/\*[usilic-i]homebrew\*[usilic-ie]/\*[usilic-i]bin\*[usilic-ie]/\*[usilic-i]brew\*[usilic-ie] shellenv)"」を \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].zprofile\*[usilic-ie] へ追記）。
+macOS \f[JPM]で\f[R]は、macOS の版や \fBCP\fRU（Intel・Apple Silicon）によら\f[JPM]ず\f[R] MacPorts（port）を使います（Homebrew は古い macOS に対応しておら\f[JPM]ず\f[R]、Intel Mac \f[JPM]で\f[R]は新しく入れられ\f[JPM]ず\f[R]、2027年9月以降は動かなくなる予定のため）。port \f[JPM]が\f[R]無けれ\f[JPM]ば\f[R] https://www.macports.org/install.php を開くの\f[JPM]で\f[R]、その Mac の macOS の版に合う .pkg を入れ、ターミナルを開き直してから usilic を起動し直してく\f[JPM]だ\f[R]さい（その起動\f[JPM]で\f[R]「sudo port -N install ...」を実行します）。\f[JPM]パ\f[R]スワー\f[JPM]ド\f[R]の入力を求められたら、\fBSHELL\fR の画面\f[JPM]で\f[R]入力してく\f[JPM]だ\f[R]さい。IPA \f[JPM]ゴ\f[R]シックは MacPorts に無いの\f[JPM]で\f[R]、IPA の配布元の zip を ~/Library/Fonts へ入れます。既に Homebrew \f[JPM]で\f[R]入れてあるものは見つかるの\f[JPM]で\f[R]、入れ直しません。
 .br
 .sp
-Homebrew や usilic 自身の\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]（make）には Xcode の Command Line Tools（コン\f[JPM]パ\f[R]イラや git 等）\f[JPM]が\f[R]必要\f[JPM]で\f[R]す。Homebrew のインストーラは無けれ\f[JPM]ば\f[R]自動\f[JPM]で\f[R]入れます\f[JPM]が\f[R]、先に入れておく場合はターミナル\f[JPM]で\f[R]「xcode-select --install」を実行してく\f[JPM]だ\f[R]さい（App Store の Xcode 本体は不要\f[JPM]で\f[R]す）。Command Line Tools \f[JPM]が\f[R]入っているかは "xcode-select -p"^M \f[JPM]で\f[R]\f[JPM]パ\f[R]ス\f[JPM]が\f[R]表示されるか\f[JPM]で\f[R]確かめられます。macOS をアッ\f[JPM]プ\f[R]\f[JPM]デ\f[R]ートした後に brew や make \f[JPM]が\f[R]「invalid active developer path」等\f[JPM]で\f[R]失敗する場合も、"xcode-select --install"^M \f[JPM]で\f[R]入れ直してく\f[JPM]だ\f[R]さい。
+MacPorts や usilic 自身の\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]（make）には Xcode の Command Line Tools（コン\f[JPM]パ\f[R]イラや git 等）\f[JPM]が\f[R]必要\f[JPM]で\f[R]す。先にターミナル\f[JPM]で\f[R]「xcode-select --install」を実行して入れてく\f[JPM]だ\f[R]さい（App Store の Xcode 本体は不要\f[JPM]で\f[R]す）。Command Line Tools \f[JPM]が\f[R]入っているかは "xcode-select -p"^M \f[JPM]で\f[R]\f[JPM]パ\f[R]ス\f[JPM]が\f[R]表示されるか\f[JPM]で\f[R]確かめられます。macOS をアッ\f[JPM]プ\f[R]\f[JPM]デ\f[R]ートした後に port や make \f[JPM]が\f[R]「invalid active developer path」等\f[JPM]で\f[R]失敗する場合も、"xcode-select --install"^M \f[JPM]で\f[R]入れ直してく\f[JPM]だ\f[R]さい。
 .br
 .sp
 Windows \f[JPM]で\f[R]は WSL2（Windows の中の Ubuntu）\f[JPM]で\f[R]も動きます。\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]の手順は Linux と同\f[JPM]じ\f[R]\f[JPM]で\f[R]、GUI のウィン\f[JPM]ド\f[R]ウは WSLg \f[JPM]で\f[R] Windows の\f[JPM]デ\f[R]スクトッ\f[JPM]プ\f[R]に出ます（日本語の表示には fonts-noto-cjk \f[JPM]が\f[R]必要\f[JPM]で\f[R]、無けれ\f[JPM]ば\f[R]最初の起動時の案内に加わります）。WSL2 \f[JPM]で\f[R]は、動画や \fBEPUB\fR の Web のリンク（Open）は Windows の既定のア\f[JPM]プ\f[R]リ\f[JPM]で\f[R]開き、COPY の内容は Windows のクリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]へ入ります。
 .br
 .sp
 Git Bash \f[JPM]で\f[R]は、MSYS2 \f[JPM]で\f[R]\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]した usilic(1) \f[JPM]が\f[R]動きます（GUI と \fBLOCATE\fR は使えません）。外\f[JPM]で\f[R]開く・クリッ\f[JPM]プ\f[R]\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]は WSL2 と同\f[JPM]じ\f[R]く Windows 側へつな\f[JPM]が\f[R]ります。\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]の手順はソースの docs/BUILD.md を参照してく\f[JPM]だ\f[R]さい。
+.br
+.sp
+ソースは、「小説家になろう」用の tools/\fInarou2epub\fR（元の NarouToEpub3 の Apache-2.0 に従います）を除いて、自由に変更して構いません。あらゆる環境・使い方を十分にテスト\f[JPM]で\f[R]きてはいないの\f[JPM]で\f[R]、不具合\f[JPM]が\f[R]あれ\f[JPM]ば\f[R]、clone したソースを AI（Claude Code 等）に見てもらって直す、という使い方を想定しています（手引きはソースの docs/BUILD.md の「ソースを手元\f[JPM]で\f[R]変更する」）。
+.br
+.sp
+FreeBSD（16.0-CURRENT \f[JPM]で\f[R]確認）\f[JPM]で\f[R]も動きます。インストーラ（bsdinstall）\f[JPM]で\f[R]は、root の\f[JPM]パ\f[R]スワー\f[JPM]ド\f[R]を必\f[JPM]ず\f[R]設定し、ユー\f[JPM]ザ\f[R]ーを作る時の「Invite user into other groups?」\f[JPM]で\f[R] wheel と video を加えてく\f[JPM]だ\f[R]さい。wheel に入っていないユー\f[JPM]ザ\f[R]ーは su(1) \f[JPM]で\f[R]き\f[JPM]ず\f[R]、\f[JPM]パ\f[R]スワー\f[JPM]ド\f[R]\f[JPM]が\f[R]合っていても「Sorry」になります。root の\f[JPM]パ\f[R]スワー\f[JPM]ド\f[R]を設定し忘れた場合は、起動メニュー\f[JPM]で\f[R] 2（Single user）を選\f[JPM]び\f[R]、"mount -u /"^M・"mount -a"^M（ZFS \f[JPM]で\f[R]は "zfs set readonly=off zroot"^M・"zfs mount -a"^M）の後、"passwd"^M \f[JPM]で\f[R]設定\f[JPM]で\f[R]きます（"pw groupmod wheel -m ユー\f[JPM]ザ\f[R]ー名"^M \f[JPM]で\f[R] wheel にも入れられます）。
+.br
+.sp
+インストーラのキー\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]の画面\f[JPM]で\f[R]は、Japanese 106 を Space \f[JPM]で\f[R]選ん\f[JPM]だ\f[R]後、一番上の「Continue with jp.kbd keymap」の行\f[JPM]で\f[R] Enter を押します（2 行目の Test は試し打ち\f[JPM]だ\f[R]け\f[JPM]で\f[R]、設定にはなりません）。インストーラ\f[JPM]で\f[R]選ん\f[JPM]だ\f[R]キー\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]（jp106 等）は、コンソールにしか効きません。コンソール\f[JPM]で\f[R]効いていなけれ\f[JPM]ば\f[R]、root \f[JPM]で\f[R] "sysrc keymap=jp.kbd"^M とします。X11 の\f[JPM]デ\f[R]スクトッ\f[JPM]プ\f[R]\f[JPM]で\f[R]は別に設定\f[JPM]が\f[R]要り、Xfce \f[JPM]で\f[R]は「設定」→「キー\f[JPM]ボ\f[R]ー\f[JPM]ド\f[R]」→「レイアウト」の追加\f[JPM]で\f[R]、▶ を開か\f[JPM]ず\f[R]に親の「Japanese」の行を選\f[JPM]び\f[R]ます（▶ の下の Kana 等は標準以外の変種\f[JPM]で\f[R]す）。Xfce のメニュー等を日本語にするには、~/.xprofile に「LANG=ja_JP.UTF-8; export LANG」を追記してロ\f[JPM]グ\f[R]インし直します（~/.login_conf に書くと、漢字を表示\f[JPM]で\f[R]きないコンソールま\f[JPM]で\f[R]日本語になります）。
+.br
+.sp
+root \f[JPM]で\f[R] "pkg bootstrap"^M（pkg 自体の取得、y \f[JPM]で\f[R]答えます）の後、"pkg install git gmake pkgconf sudo bash sdl2 sdl2_ttf firefox"^M \f[JPM]で\f[R]\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]に要るもの等を入れます。sudo(8) は、visudo(8) \f[JPM]で\f[R]「%wheel ALL=(ALL:ALL) ALL」の行の先頭の  を外すと使えます。\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]は FreeBSD 標準の make(1) \f[JPM]で\f[R]はなく GNU make（gmake）\f[JPM]で\f[R]、ソースの src/cpp \f[JPM]で\f[R] "gmake usilic"^M・"gmake install"^M とします。~/.local/bin に入るの\f[JPM]で\f[R]、~/.profile に「PATH=$HOME/.local/bin:$PATH; export PATH」を追記してく\f[JPM]だ\f[R]さい。bash をロ\f[JPM]グ\f[R]インシェルにするには "chsh -s /usr/local/bin/bash"^M とし、~/.bash_profile \f[JPM]が\f[R]あれ\f[JPM]ば\f[R]そちらに PATH を書きます。
+.br
+.sp
+GUI（アイコンからの起動）には、X11 と Xfce 等の\f[JPM]デ\f[R]スクトッ\f[JPM]プ\f[R]\f[JPM]が\f[R]要ります。\f[JPM]ど\f[R]の GPU \f[JPM]で\f[R]も、root \f[JPM]で\f[R] "pkg install xorg xfce lightdm lightdm-gtk-greeter ja-font-ipa"^M・"sysrc dbus_enable=YES lightdm_enable=YES"^M とし、GPU \f[JPM]ご\f[R]との\f[JPM]ド\f[R]ライ\f[JPM]バ\f[R]を入れてから再起動します。AMD の GPU と Intel の内蔵 GPU は "pkg install drm-kmod"^M の後、AMD \f[JPM]で\f[R]は "sysrc kld_list+=amdgpu"^M（Radeon HD 7000 番台以前は radeonkms）、Intel \f[JPM]で\f[R]は "sysrc kld_list+=i915kms"^M とします。AMD・Intel のファームウェア（gpu-firmware-…）はインストーラ\f[JPM]が\f[R] GPU を見て自動\f[JPM]で\f[R]選\f[JPM]び\f[R]、取りこ\f[JPM]ぼ\f[R]した時は root \f[JPM]で\f[R] "fwget"^M \f[JPM]で\f[R]入ります。NVIDIA の GPU \f[JPM]で\f[R]は "pkg install nvidia-driver nvidia-xconfig"^M・"sysrc kld_list+=nvidia-\fBmode\fRset"^M・"nvidia-xconfig"^M とします（ファームウェアは\f[JPM]ド\f[R]ライ\f[JPM]バ\f[R]に含まれ、Xorg の設定ファイルも要ります）。再起動の前に "kldload amdgpu"^M（i915kms・nvidia-\fBmode\fRset）\f[JPM]が\f[R]何も表示せ\f[JPM]ず\f[R]に戻れ\f[JPM]ば\f[R]、\f[JPM]ド\f[R]ライ\f[JPM]バ\f[R]はカーネルと合っています（AMD・Intel \f[JPM]で\f[R]はコンソールの文字\f[JPM]が\f[R]細かくなります。CURRENT \f[JPM]で\f[R]は\f[JPM]ず\f[R]れること\f[JPM]が\f[R]あり、その時は ports から\f[JPM]ビ\f[R]ル\f[JPM]ド\f[R]します）。gmake install の後、usilic は Xfce のメニューの「アクセサリ」に出ます。GUI のフォントは IPA \f[JPM]ゴ\f[R]シック・IPA 明朝（ja-font-ipa）を fc-match(1) \f[JPM]で\f[R]探します。macOS とは違い、端末から -g \f[JPM]で\f[R]起動しても端末のウィン\f[JPM]ド\f[R]ウには重ねません（Linux と同\f[JPM]じ\f[R]）。
 .in 0
 .sp
 著者\*[usilic-tab]
@@ -2162,6 +2210,7 @@ groff(1)、man(1)
 .\" usilic-rc-line # アプリ名が要るので、`open -a ファイル` はファイルをアプリ名とみなして
 .\" usilic-rc-line # エラーになります。既定のアプリで開くなら -a を付けずに open だけです。
 .\" usilic-rc-line # info は Homebrew では texinfo に入っています(brew install texinfo)。
+.\" usilic-rc-line # Linux・FreeBSD で動画を開くなら mpv(下の .mp4 mpv の例)。
 .\" usilic-rc-line #
 .\" usilic-rc-line # macOS では、ここに無い suffix のファイルでも、CODE でバイナリと判定され、
 .\" usilic-rc-line # 画像・PDF か、クイックルックが扱える種類(qlmanage -m plugins の一覧。
@@ -2170,6 +2219,7 @@ groff(1)、man(1)
 .\" usilic-rc-line
 .\" usilic-rc-line #	.mp4	open
 .\" usilic-rc-line #	.mp4	open	-a	IINA
+.\" usilic-rc-line #	.mp4	mpv
 .\" usilic-rc-line 	.xcf	open 	-a	GIMP
 .\" usilic-rc-line 	.info	info	-f
 .\" usilic-rc-line 	.info.gz info	-f
@@ -2284,6 +2334,16 @@ groff(1)、man(1)
 .\" usilic-rc-line
 .\" usilic-rc-line 	1
 .\" usilic-rc-line
+.\" usilic-rc-line LOCATE
+.\" usilic-rc-line # 書式: on|off
+.\" usilic-rc-line #
+.\" usilic-rc-line # ^Jl(LOCATE: データベース作成)で、ホームと外付けのボリューム(macOS は /Volumes、
+.\" usilic-rc-line # FreeBSD は /media・/mnt)に加えて、ネットワークのボリューム(smbfs 等)も調べるか。
+.\" usilic-rc-line # 調べるとデータベースの作成に時間がかかり、相手が切れていると止まることがあります。
+.\" usilic-rc-line # usilic -a で試し、usilic -A でここへ書き込めます。
+.\" usilic-rc-line
+.\" usilic-rc-line 	off
+.\" usilic-rc-line
 .\" usilic-rc-line CP
 .\" usilic-rc-line # 書式: cp  (option)
 .\" usilic-rc-line #
@@ -2381,13 +2441,14 @@ groff(1)、man(1)
 .\" usilic-rc-line #         ~/.local/usilic-web/texts へ落として開く(curl が要ります)。
 .\" usilic-rc-line #         「小説家になろう」・「カクヨム」・青空文庫(図書カード)の作品のリンクなら、
 .\" usilic-rc-line #         program(narou2epub)で
-.\" usilic-rc-line #         ~/.usilic/data に EPUB を作って開く(SHELL で動く)。lxml・
+.\" usilic-rc-line #         ~/.local/usilic-web/texts に EPUB を作って開く(SHELL で動く)。lxml・
 .\" usilic-rc-line #         ebooklib・requests・Pillow が要ります(~/.local/lib/usilic/narou2epub
 .\" usilic-rc-line #         のコメント参照)
 .\" usilic-rc-line # この節が無ければ下の内容(Linux は Open が xdg-open、Copy が
 .\" usilic-rc-line # xclip -selection clipboard、Look は無し。Windows は Open が explorer.exe、
 .\" usilic-rc-line # Copy が clip.exe、Look は無し。Pdf は url2pdf、Epub は narou2epub がある時
-.\" usilic-rc-line # だけ)を使います。
+.\" usilic-rc-line # だけ)を使います。xdg-open が無ければ、$BROWSER、exo-open、gio open、firefox、
+.\" usilic-rc-line # chromium、chrome、google-chrome の順に、開けるまで試します。
 .\" usilic-rc-line
 .\" usilic-rc-line #	Open	open
 .\" usilic-rc-line #	Pdf	~/.local/lib/usilic/url2pdf
@@ -2413,7 +2474,7 @@ groff(1)、man(1)
 .\" usilic-rc-line #
 .\" usilic-rc-line # キーの書き方:
 .\" usilic-rc-line #   F-n    接頭キー F-n
-.\" usilic-rc-line #   C-x    Ctrl+x(C-a〜C-z、C-[ C-\ C-] C-^ C-_、C-SPC)
+.\" usilic-rc-line #   C-x    Ctrl+x(C-a〜C-z、C-[ C-\ C-] C-^ C-_、C-@(C-SPCと書いても同じ))
 .\" usilic-rc-line #   ESC    esc      SPC  space
 .\" usilic-rc-line #   N      数字(1 桁目の 0〜9 で機能が決まり、2 桁目以降は続けて打つ数字。末尾のみ。
 .\" usilic-rc-line #          ^JN や ^[N のように N を使う機能だけ)
@@ -2466,7 +2527,7 @@ groff(1)、man(1)
 .\" usilic-rc-line     K-33  F-2 l   # ^Ol   ls のソートキー巡回
 .\" usilic-rc-line     K-34  F-2 C-l # ^O^L  再表示(SHELL内から)/ls のソート順を逆順に
 .\" usilic-rc-line     K-35  .       # .     選択/非選択
-.\" usilic-rc-line     K-36  C-SPC   # ^SPC  選択/非選択
+.\" usilic-rc-line     K-36  C-@     # ^@  選択/非選択
 .\" usilic-rc-line     K-37  F-2 y   # ^Oy   全選択
 .\" usilic-rc-line     K-38  F-2 n   # ^On   全解除
 .\" usilic-rc-line     K-40  F-2 c   # ^Oc   CP
@@ -2533,10 +2594,10 @@ groff(1)、man(1)
 .\" usilic-rc-line     K-101 F-2 s   # ^Os   EPUB: 章区切り/連続スクロール
 .\" usilic-rc-line     K-102 F-2 w   # ^Ow   EPUB: Webのリンクの対処を巡回(URL)
 .\" usilic-rc-line     K-108 F-2 C-e # ^O^E  EPUB: 記録の一覧(縦書きのCOPYで範囲指定して記録)
-.\" usilic-rc-line     K-109 ESC [   # ^[[   -g: 行の高さを1ドット広げる
-.\" usilic-rc-line     K-110 ESC ]   # ^[]   -g: 行の高さを1ドット狭める
-.\" usilic-rc-line     K-112 ESC {   # ^[{   -g: 字間を1ドット広げる
-.\" usilic-rc-line     K-113 ESC }   # ^[}   -g: 字間を1ドット狭める
+.\" usilic-rc-line     K-109 ESC [   # ^[[   -g: 行間を1ドット狭める(縦書きは列の間)
+.\" usilic-rc-line     K-110 ESC ]   # ^[]   -g: 行間を1ドット広げる(縦書きは列の間)
+.\" usilic-rc-line     K-112 ESC {   # ^[{   -g: 字間を1ドット狭める(縦書きは字の間)
+.\" usilic-rc-line     K-113 ESC }   # ^[}   -g: 字間を1ドット広げる(縦書きは字の間)
 .\" usilic-rc-line     K-111 F-2 t   # ^Ot   明朝体・ゴシック体の切り換え(-g、EPUB以外は和文)
 .\" usilic-rc-line     K-103 F-1 C-a # ^J^A  ARC: 一覧(アーカイブだけのFILE履歴)
 .\" usilic-rc-line     K-104 F-1 C-f # ^J^F  -g: フォント一覧
@@ -2553,7 +2614,7 @@ groff(1)、man(1)
 .\" usilic-rc-line     K-118 F-0 r b # ^Xrb  ブックマークへ飛ぶ
 .\" usilic-rc-line     K-119 F-0 r l # ^Xrl  ブックマークの一覧
 .\" usilic-rc-line     K-120 F-0 r SPC # ^Xr␣  今の場所をレジスタへ
-.\" usilic-rc-line     K-121 F-0 r C-SPC # ^Xr^␣ 今の場所をレジスタへ(^Xr␣ と同じ)
+.\" usilic-rc-line     K-121 F-0 r C-@ # ^Xr^@ 今の場所をレジスタへ(^Xr␣ と同じ)
 .\" usilic-rc-line     K-122 F-0 r j # ^Xrj  レジスタの場所へ飛ぶ
 .\" usilic-rc-line     K-123 F-2 C-s # ^O^S  一致した行の一覧(FGREP)
 .\" usilic-rc-line     K-124 F-2 F-1 C-s # ^O^J^S一致した行の一覧(EGREP)
@@ -2563,6 +2624,7 @@ groff(1)、man(1)
 .\" usilic-rc-line     K-128 C-t p   # ^Tp   前の窓へ
 .\" usilic-rc-line     K-129 C-t C-h # ^T^H  HELP の窓
 .\" usilic-rc-line     K-130 C-t C-k # ^T^K  KEY の窓
+.\" usilic-rc-line     K-156 C-t C-t # ^T^T  端末の新しいウィンドウ
 .\" usilic-rc-line     K-131 e       # e     ^Xe の直後: マクロをもう一度(1 文字)
 .\" usilic-rc-line     K-132 C-f     # ^F    COPY: 1文字進む
 .\" usilic-rc-line     K-133 C-b     # ^B    COPY: 1文字戻る

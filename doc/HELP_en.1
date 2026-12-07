@@ -1,4 +1,4 @@
-.TH USILIC 1 "2026\[u002D]10\[u002D]31" "usilic 1.5b" "User Commands"
+.TH USILIC 1 "2026\[u002D]12\[u002D]07" "usilic 1.5b" "ユー\f[JPM]ザ\f[R]ーコマン\f[JPM]ド\f[R]"
 .\" usilic -n: -m(usilic自身の表示)と同じ見た目にするための前置き
 .nr PO 0
 .po 0
@@ -14,6 +14,8 @@
 .ds usilic-note
 .ds usilic-i
 .ds usilic-ie
+.ds usilic-a
+.ds usilic-ae
 .ta T 8n
 .char - \[u002D]
 .char ' \[u0027]
@@ -46,7 +48,7 @@ usilic [-c|-g] [-f font] [-s usec ...] [-d dot ...]
 usilic works as a pager when started with standard input or regular files as arguments, and as a file manager when given a directory argument. After startup, the arguments can be checked on the first line ("OS name : command line") of the \fBINFO\fR screen shown by ^I (hold control and press "I"), but the very first start always opens as a pager in the \fBHELP\fR \fBmode\fR, whatever the arguments. If required programs need to be installed, it switches to \fBSHELL\fR meanwhile and returns to \fBHELP\fR when it finishes (during the install, keys other than typing characters, ^H and ^M do nothing; in an emergency, quit with ^[^[^M).
 .br
 .sp
-From \fBHELP\fR, ^[s, ^J., ^J, and ^Js (after the install, also ^G on the chapter list) move to a limited \fBSHELL\fR (prompt \fBUSILIC\fR, only commands such as ls), and ^G returns to \fBHELP\fR. Quit once with q and start again, and the usual screen of usilic appears. From then on, start with -H, or press ^T^H after startup, to open \fBHELP\fR, and -K or ^T^K opens \fBKEY\fR (all the key assignments), in another window, so try working while referring to the main functions and their usage.
+From \fBHELP\fR, ^[s, ^J., ^J, and ^Js (after the install, also ^G on the chapter list) move to a limited \fBSHELL\fR (prompt usilic-1.5b, the same as the bottom right of the screen, only commands such as ls), and ^G returns to \fBHELP\fR. Quit once with q and start again, and the usual screen of usilic appears. From then on, start with -H, or press ^T^H after startup, to open \fBHELP\fR, and -K or ^T^K opens \fBKEY\fR (all the key assignments), in another window, so try working while referring to the main functions and their usage.
 .br
 .sp
 In a terminal that supports the mouse, scrolling by dragging the screen and with the wheel can be used. In addition, the left/right cursor keys start automatic scrolling, after which the up/down cursor keys adjust its speed.
@@ -207,27 +209,52 @@ Guide            ：manual, key assignments\*[usilic-tab]
 .in 4n
 .in 19n
 .ti 4n
-          ^Oj：switch between Japanese and English
+          ^Oj：switch between Japanese and English (kept for the next start)
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[[：widen the line spacing by one dot (GUI)
+          ^[[：narrow the line spacing by one dot (GUI)
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[]：narrow the line spacing by one dot (GUI)
+          ^[]：widen the line spacing by one dot (GUI)
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[{：widen the letter spacing by one dot (GUI)
+          ^[{：narrow the letter spacing by one dot (GUI)
 .in 0
 .in 4n
 .in 19n
 .ti 4n
-          ^[}：narrow the letter spacing by one dot (GUI)
+          ^[}：widen the letter spacing by one dot (GUI)
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[←↑：widen the left margin by one column (horizontal \fBEPUB\fR, → for the right)
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[←↓：narrow the left margin by one column (horizontal \fBEPUB\fR, → for the right)
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[↑↑：widen the top margin by one line (vertical \fBEPUB\fR, ↓ for the bottom)
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+        ^[↑↓：narrow the top margin by one line (vertical \fBEPUB\fR, ↓ for the bottom)
+.in 0
+.in 4n
+.in 19n
+.ti 4n
+          ^[0：reset the line spacing, letter spacing and margins to the defaults (GUI, again to undo)
 .in 0
 .in 4n
 .in 19n
@@ -241,7 +268,7 @@ Guide            ：manual, key assignments\*[usilic-tab]
 .in 0
 .sp
 .in 8n
-Shows the regular file $PREFIX/lib/usilic/HELP.en.epub (\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/HELP.en.epub etc.) as an \fBEPUB\fR. Except with the -g (GUI) option or a start from the icon, the font type, size, line spacing, letter spacing and so on cannot be changed. On Windows, which starts only in GUI, this is no problem; elsewhere, restart as needed with ^Og (the CUI / GUI toggle key) or the -g option.
+Shows the regular file $PREFIX/lib/usilic/HELP.en.epub (\*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[usilic-i]lib\*[usilic-ie]/\*[usilic-i]usilic\*[usilic-ie]/HELP.en.epub etc.) as an \fBEPUB\fR. Except with the -g (GUI) option or a start from the icon, the font type, size, line spacing, letter spacing and so on cannot be changed. usilic.exe on Windows starts in GUI, so this is no problem; elsewhere (including usilic-c.exe, the CUI for Windows), restart as needed with ^Og (the CUI / GUI toggle key) or the -g option.
 .br
 .sp
 ^G (or a right click of the mouse) in the text of \fBHELP\fR moves to the list of chapters. This is the contents file following \*[usilic-i]nav.xhtml\*[usilic-ie] in the .epub format (required by the EPUB3 specification); for text without contents such as HELP.en.epub, usilic(1) treats lines ending with an added tab code as chapter titles, so typing ^O^J^S^Q^I$^M (show the list of lines ending with a tab code searched with \fBEGREP\fR) gives the same list. By the way, ^Jp^Q^I$^M (split the \fBHELP\fR screen with \fBPART\fR) also shows a list that looks the same, but a manual is easier to follow when read straight through, so \fBHELP\fR does not use it. Moving to the previous / next chapter with the ; / : keys works the same, though, in any \fBEPUB\fR including HELP.en.epub.
@@ -250,13 +277,13 @@ Shows the regular file $PREFIX/lib/usilic/HELP.en.epub (\*[usilic-i]~\*[usilic-i
 ^Os on the \fBHELP\fR screen switches the scroll \fBmode\fR between continuous and per chapter (only one chapter on the screen).
 .br
 .sp
-^[[ / ^[] change \fILINE-HEIGHT\fR, and ^[{ / ^[} change \fILETTER-SPACING\fR, to increase / decrease the line spacing and the letter spacing (the width of one half-width character) respectively (twice that for Japanese). The setting is kept for the next start.
+^[] / ^[[ increase / decrease the line spacing, and ^[} / ^[{ the letter spacing (the width of one half-width character; twice that for Japanese). In vertical text too, ^[] / ^[[ change the line spacing (between columns, two dots per press) and ^[} / ^[{ the letter spacing (between characters). The setting is kept for the next start. Pressing ← / → after ^[ and then ↑ / ↓ increases / decreases the left / right margin (columns) of horizontal text, and pressing ↑ / ↓ after ^[ and then ↑ / ↓ does the same for the top / bottom margin (lines) of vertical text (no margins by default; the setting is kept for the next start). ^[0 resets the line spacing, the letter spacing and the margins to the defaults at once, and pressing it again restores them (GUI only).
 .br
 .sp
-^Ot switches between serif and sans-serif. What becomes serif is, in \fBEPUB\fR, the characters the CSS specifies as serif, and on other screens, full-width characters (Japanese); half-width characters stay in the monospaced font. The setting is kept for the next start.
+^Ot switches between serif and sans-serif (by default sans-serif with -g, serif when started from the icon). What becomes serif is, in \fBEPUB\fR, the characters the CSS specifies as serif, and on other screens, full-width characters (Japanese); half-width characters stay in the monospaced font. The setting is kept for the next start, separately for -g and for the icon.
 .br
 .sp
-^J^F shows the list of \fBFONT\fR (monospaced) and \fISANS-SERIF\fR / \fISERIF\fR (with Japanese) fonts found by fc-list (the current font is underlined). When started from a terminal, \fBFONT\fR begins with "terminal font"; choosing it empties \fIFONT\fR and goes back to the terminal's font. Choosing with ^M or a left click switches at once and writes it to the \fIFONT\fR setting.
+^J^F shows the list of \fBFONT\fR (monospaced) and \fISANS-SERIF\fR / \fISERIF\fR (with Japanese) fonts found by fc-list (the current font is underlined). When started from a terminal, \fBFONT\fR begins with "terminal font"; choosing it goes back to the terminal's font. The default of -g is the terminal's font, and a font chosen with ^J^F carries over to the next start. On macOS the default \fISANS-SERIF\fR is Hiragino Kaku Gothic W5 with -g and W3 when started from the icon. Fonts chosen with ^J^F are kept separately for -g and for the icon. Text and background colors, however, are shared: the colors of a -g start also apply to a start from the icon. Choosing with ^M or a left click switches at once, and the choice is kept for the next start.
 .br
 .sp
 In HELP.en.epub, the blue numbers (such as [1]) after the names of the setting items in \*[usilic-i]usilicrc\*[usilic-ie] are mainly links to notes; ^M (or a click) jumps to one, and ^G (or a right click of the mouse) returns to the original place.
@@ -720,7 +747,7 @@ In GUI, image files (.jpg .jpeg .png .gif .bmp, only the first frame of a GIF) a
    ^O^M：read the file one line at a time
 .in 0
 .in 19n
-A file selected with this key is read line by line, only as far as shown (for huge files or archive content lists). It is not kept in the access history. It works the same way in the \fBLOCATE\fR, \fBDU\fR, \fBFILE\fR and \fBUSILIC\fR lists.
+A file selected with this key is read line by line, only as far as shown (for huge files or archive content lists). A file with a \fIFILTER\fR setting (.xz etc.) is read from that program's output, only as far as shown. It is not kept in the access history. It works the same way in the \fBLOCATE\fR, \fBDU\fR, \fBFILE\fR and \fBUSILIC\fR lists.
 .in 0
 .sp
 .in 10n
@@ -729,7 +756,7 @@ A file selected with this key is read line by line, only as far as shown (for hu
    ^[^M：show control codes as they are
 .in 0
 .in 19n
-Control codes 0x7f and below 0x20 are shown reversed (0x0d as a reversed "M"). It is not kept in the access history, and the \fIFILTER\fR setting is not applied. Any key interrupts the reading. It works the same way in the \fBLOCATE\fR, \fBDU\fR, \fBFILE\fR and \fBUSILIC\fR lists.
+Control codes 0x7f and below 0x20 are shown reversed (0x0d as a reversed "M"). It is not kept in the access history, and the \fIFILTER\fR setting is not applied. Any key interrupts the reading. A file larger than \fIBUFFER\fR is not opened, and "Not enough buffer" is shown. It works the same way in the \fBLOCATE\fR, \fBDU\fR, \fBFILE\fR and \fBUSILIC\fR lists.
 .br
 .sp
 .in 10n
@@ -997,7 +1024,7 @@ F/\fBEGREP\fR      ：search for strings
 .in 0
 .sp
 .in 8n
-The incremental search of ^S searches with grep -F (\fBFGREP\fR). Each time a character is typed a literal search is done, and ^M confirms it. When nothing matches, "No String" is shown.
+The incremental search of ^S searches with grep -F (\fBFGREP\fR). Each time a character is typed a literal search is done, and ^M confirms it. Both while typing and after confirming, ^S / ^R move to the next/previous match as in Emacs (so do ^N / ^P). While the prompt has characters ^R does not open the history, so to see the history clear the characters with ^U and then press ^R. The same goes for ^J^S, ^O^S and ^O^J^S: while there are characters, ^R shows "^R: only in ^S (\fBFGREP\fR)". When nothing matches, "No String" is shown.
 .br
 .sp
 ^J^S confirms the extended regular expression typed at the prompt with ^M and then searches with grep -E. Matched strings are highlighted, and ^N/^P move to the next/previous match.
@@ -1739,6 +1766,8 @@ usilic [file] [< file ...] [directory]
 .in 9n
 On macOS, when \*[usilic-i]usilic.app\*[usilic-ie] is opened from the Finder (no terminal), it starts in GUI even without this option. -c and -g cannot be given together.
 .in 0
+Only one usilic(1) runs as a file manager (pagers and children excepted): starting a new one ends the running one.
+.in 0
 .sp
 .in 4n
 .in 9n
@@ -1782,7 +1811,7 @@ Gives, from level 1, the distance (dots) that decides at which level of speed in
 .in 4n
 .in 19n
 .ti 4n
--f font（-F）: font file used in GUI (\fIFONT\fR)
+-f font（-F）: font file used in GUI (-F keeps it for the next start like a choice with ^J^F, not in \*[usilic-i]usilicrc\*[usilic-ie])
 .in 0
 .in 19n
 .in 24n
@@ -1873,7 +1902,7 @@ cmd + "k" : switch the color scheme (gray on black, green on black, amber on bla
 .in 0
 .sp
 .in 12n
-The text size can also be changed with ctrl + "=" / "-" / "0" (when the Windows key cannot be used instead of cmd, such as in WSL on Windows). Resizing the window changes the numbers of lines and columns to match. The line height (the space between characters in vertical \fBEPUB\fR) can be changed with \fILINE-HEIGHT\fR.
+The text size can also be changed with ctrl + "=" / "-" / "0" (when the Windows key cannot be used instead of cmd, such as in WSL on Windows). Resizing the window changes the numbers of lines and columns to match. The line height (the space between columns in vertical \fBEPUB\fR) can be changed with ^[] / ^[[.
 .in 0
 .sp
 .in 8n
@@ -2052,7 +2081,7 @@ python3 -m venv \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].local\*[usilic-ie]/\*[us
 Required software\*[usilic-tab]
 .in 0
 .in 8n
-usilic(1) uses external programs such as groff(1) (formatting \fBHELP\fR and \fBMAN\fR), mg(1), info(1), 7zz(1) (.7z in \fBARC\fR) and w3m(1) (Dump/Term for Web links in \fBEPUB\fR). On macOS, IPA Gothic (font-ipafont), the default font of GUI, is also needed (when installed, it becomes the default font when \*[usilic-i]~\*[usilic-ie]/\*[usilic-i]Applications\*[usilic-ie]/\*[usilic-i]usilic.app\*[usilic-ie] is clicked to start). At the first start, if any of them are missing, it switches to \fBSHELL\fR and runs the install command ("HOMEBREW_NO_ASK=1 brew install ..." on macOS, "sudo apt install -y ..." on Ubuntu) automatically (in GUI, the cover of \fBHELP\fR and an "installing" notice are shown above, and \fBHELP\fR opens when it finishes. Each one is offered only once).
+usilic(1) uses external programs such as groff(1) (formatting \fBHELP\fR and \fBMAN\fR), mg(1), info(1), 7zz(1) (.7z in \fBARC\fR) and w3m(1) (Dump/Term for Web links in \fBEPUB\fR). On macOS, IPA Gothic (font-ipafont) is also needed (when installed, it becomes the default font when \*[usilic-i]~\*[usilic-ie]/\*[usilic-i]Applications\*[usilic-ie]/\*[usilic-i]usilic.app\*[usilic-ie] is clicked to start). At the first start, if any of them are missing, it switches to \fBSHELL\fR and runs the install command ("HOMEBREW_NO_ASK=1 brew install ..." on macOS, "sudo apt install -y ..." on Ubuntu, "sudo pkg install -y ..." on FreeBSD) automatically (in GUI, the cover of \fBHELP\fR and an "installing" notice are shown above, and \fBHELP\fR opens when it finishes. Each one is offered only once).
 .br
 .sp
 On macOS without Homebrew (brew), the install command of Homebrew itself (the one at https://brew.sh) is put instead. Homebrew is installed after asking for your password, and when the prompt comes back, "brew install ..." is run next. To install by hand, run the command at https://brew.sh in a terminal and then add brew to PATH as the guidance shown says (on Apple Silicon, append "eval "$(/\*[usilic-i]opt\*[usilic-ie]/\*[usilic-i]homebrew\*[usilic-ie]/\*[usilic-i]bin\*[usilic-ie]/\*[usilic-i]brew\*[usilic-ie] shellenv)"" to \*[usilic-i]~\*[usilic-ie]/\*[usilic-i].zprofile\*[usilic-ie]).
@@ -2065,6 +2094,21 @@ On Windows it runs in WSL2 (Ubuntu inside Windows). The build steps are the same
 .br
 .sp
 In Git Bash, usilic(1) built with MSYS2 runs (GUI and \fBLOCATE\fR cannot be used). Opening outside and the clipboard connect to the Windows side as on WSL2. See docs/BUILD.md in the source for the build steps.
+.br
+.sp
+You may freely modify the source, except tools/\fInarou2epub\fR for "Shousetsuka ni Narou" (it follows the Apache-2.0 license of the original NarouToEpub3). Not every environment and usage has been tested thoroughly, so if you find a bug, the intended way is to have an AI (Claude Code etc.) look at your cloned source and fix it (see the section "ソースを手元\f[JPM]で\f[R]変更する" (changing the source locally) in docs/BUILD.md of the source, written in Japanese).
+.br
+.sp
+It also runs on FreeBSD (checked on 16.0-CURRENT). In the installer (bsdinstall), be sure to set the root password, and add wheel and video at "Invite user into other groups?" when creating the user. A user not in wheel cannot su(1), and gets "Sorry" even with the right password. If you forgot to set the root password, choose 2 (Single user) in the boot menu, run "mount -u /"^M and "mount -a"^M ("zfs set readonly=off zroot"^M and "zfs mount -a"^M on ZFS), then set it with "passwd"^M ("pw groupmod wheel -m username"^M also adds the user to wheel).
+.br
+.sp
+On the installer's keymap screen, select Japanese 106 with Space, then press Enter on the top line, "Continue with jp.kbd keymap" (the Test line below it only lets you try typing and does not set anything). The keyboard chosen in the installer (jp106 etc.) only applies to the console. If it does not apply on the console either, run "sysrc keymap=jp.kbd"^M as root. The X11 desktop needs its own setting; in Xfce, add a layout in Settings → Keyboard → Layout and pick the parent "Japanese" row without opening ▶ (Kana etc. under ▶ are non-standard variants). To show the Xfce menus etc. in Japanese, add "LANG=ja_JP.UTF-8; export LANG" to ~/.xprofile and log in again (putting it in ~/.login_conf also switches the console, which cannot display kanji, to Japanese).
+.br
+.sp
+As root, after "pkg bootstrap"^M (fetches pkg itself; answer y), install what the build needs and more with "pkg install git gmake pkgconf sudo bash sdl2 sdl2_ttf firefox"^M. sudo(8) becomes usable when you remove the leading  of the "%wheel ALL=(ALL:ALL) ALL" line with visudo(8). Build with GNU make (gmake), not FreeBSD's own make(1): "gmake usilic"^M and "gmake install"^M in src/cpp of the source. It is installed in ~/.local/bin, so add "PATH=$HOME/.local/bin:$PATH; export PATH" to ~/.profile. To make bash the login shell, run "chsh -s /usr/local/bin/bash"^M; if ~/.bash_profile exists, put PATH there instead.
+.br
+.sp
+GUI (starting from the icon) needs X11 and a desktop such as Xfce. For any GPU, as root run "pkg install xorg xfce lightdm lightdm-gtk-greeter ja-font-ipa"^M and "sysrc dbus_enable=YES lightdm_enable=YES"^M, install the driver for your GPU, then reboot. For AMD GPUs and Intel integrated GPUs, run "pkg install drm-kmod"^M, then "sysrc kld_list+=amdgpu"^M for AMD (radeonkms for Radeon HD 7000 series and older) or "sysrc kld_list+=i915kms"^M for Intel. The installer picks the AMD/Intel firmware (gpu-firmware-…) automatically by looking at the GPU; if it was missed, "fwget"^M as root installs it. For NVIDIA GPUs, run "pkg install nvidia-driver nvidia-xconfig"^M, "sysrc kld_list+=nvidia-\fBmode\fRset"^M and "nvidia-xconfig"^M (the firmware comes with the driver, and an Xorg config file is needed too). If "kldload amdgpu"^M (i915kms, nvidia-\fBmode\fRset) returns without printing anything before the reboot, the driver matches the kernel (on AMD and Intel the console text becomes finer; on CURRENT it may not match, and then build it from ports). After gmake install, usilic appears under Accessories in the Xfce menu. The GUI looks for IPA Gothic and IPA Mincho (ja-font-ipa) with fc-match(1). Unlike macOS, starting with -g from a terminal does not overlay the terminal window (same as Linux).
 .in 0
 .sp
 AUTHOR\*[usilic-tab]
@@ -2291,7 +2335,7 @@ groff(1), man(1)
 .\" usilic-rc-line
 .\" usilic-rc-line 	1
 .\" usilic-rc-line
-.\" usilic-rc-line COPY
+.\" usilic-rc-line CP
 .\" usilic-rc-line # Format: `cp' (option)
 .\" usilic-rc-line #
 .\" usilic-rc-line # Command of CP.  (default: cp -vR)
@@ -2313,7 +2357,7 @@ groff(1), man(1)
 .\" usilic-rc-line
 .\" usilic-rc-line #	cp -vRi
 .\" usilic-rc-line
-.\" usilic-rc-line MOVE
+.\" usilic-rc-line MV
 .\" usilic-rc-line # Format: `mv' (option)
 .\" usilic-rc-line #
 .\" usilic-rc-line # Command of MV.  (default: mv -v)
@@ -2321,7 +2365,7 @@ groff(1), man(1)
 .\" usilic-rc-line
 .\" usilic-rc-line #	mv -vi
 .\" usilic-rc-line
-.\" usilic-rc-line DELETE
+.\" usilic-rc-line RM
 .\" usilic-rc-line # Format: `rm' (option)
 .\" usilic-rc-line #
 .\" usilic-rc-line # Command of RM.  (default: rm -vr)
@@ -2482,7 +2526,7 @@ groff(1), man(1)
 .\" usilic-rc-line     K-33  F-2 l   # ^Ol   Cycle ls sort key
 .\" usilic-rc-line     K-34  F-2 C-l # ^O^L  Redraw (from SHELL) / reverse ls sort order
 .\" usilic-rc-line     K-35  .       # .     Toggle selection
-.\" usilic-rc-line     K-36  C-SPC   # ^SPC  Toggle selection
+.\" usilic-rc-line     K-36  C-@     # ^@  Toggle selection
 .\" usilic-rc-line     K-37  F-2 y   # ^Oy   Select all
 .\" usilic-rc-line     K-38  F-2 n   # ^On   Clear all
 .\" usilic-rc-line     K-40  F-2 c   # ^Oc   CP
@@ -2549,10 +2593,10 @@ groff(1), man(1)
 .\" usilic-rc-line     K-101 F-2 s   # ^Os   EPUB: chapter breaks / continuous scroll
 .\" usilic-rc-line     K-102 F-2 w   # ^Ow   EPUB: cycle the web link action (URL)
 .\" usilic-rc-line     K-108 F-2 C-e # ^O^E  EPUB: list of records (made by vertical COPY)
-.\" usilic-rc-line     K-109 ESC [   # ^[[   -g: line height 1 dot taller
-.\" usilic-rc-line     K-110 ESC ]   # ^[]   -g: line height 1 dot shorter
-.\" usilic-rc-line     K-112 ESC {   # ^[{   -g: letter spacing 1 dot wider
-.\" usilic-rc-line     K-113 ESC }   # ^[}   -g: letter spacing 1 dot narrower
+.\" usilic-rc-line     K-109 ESC [   # ^[[   -g: line spacing 1 dot narrower (between columns in vertical text)
+.\" usilic-rc-line     K-110 ESC ]   # ^[]   -g: line spacing 1 dot wider (between columns in vertical text)
+.\" usilic-rc-line     K-112 ESC {   # ^[{   -g: letter spacing 1 dot narrower (between characters in vertical text)
+.\" usilic-rc-line     K-113 ESC }   # ^[}   -g: letter spacing 1 dot wider (between characters in vertical text)
 .\" usilic-rc-line     K-111 F-2 t   # ^Ot   serif/sans-serif switch (-g, Japanese text outside EPUB)
 .\" usilic-rc-line     K-103 F-1 C-a # ^J^A  ARC: list (archives in the FILE history)
 .\" usilic-rc-line     K-104 F-1 C-f # ^J^F  -g: font list
@@ -2569,7 +2613,7 @@ groff(1), man(1)
 .\" usilic-rc-line     K-118 F-0 r b # ^Xrb  Jump to a bookmark
 .\" usilic-rc-line     K-119 F-0 r l # ^Xrl  List bookmarks
 .\" usilic-rc-line     K-120 F-0 r SPC # ^Xr␣  Save this place to a register
-.\" usilic-rc-line     K-121 F-0 r C-SPC # ^Xr^␣ Save this place to a register (same as ^Xr␣)
+.\" usilic-rc-line     K-121 F-0 r C-@ # ^Xr^@ Save this place to a register (same as ^Xr␣)
 .\" usilic-rc-line     K-122 F-0 r j # ^Xrj  Jump to a register
 .\" usilic-rc-line     K-123 F-2 C-s # ^O^S  List of matching lines (FGREP)
 .\" usilic-rc-line     K-124 F-2 F-1 C-s # ^O^J^SList of matching lines (EGREP)
@@ -2579,6 +2623,7 @@ groff(1), man(1)
 .\" usilic-rc-line     K-128 C-t p   # ^Tp   Previous window
 .\" usilic-rc-line     K-129 C-t C-h # ^T^H  HELP window
 .\" usilic-rc-line     K-130 C-t C-k # ^T^K  KEY window
+.\" usilic-rc-line     K-156 C-t C-t # ^T^T  New terminal window
 .\" usilic-rc-line     K-131 e       # e     Right after ^Xe: repeat the macro (one key)
 .\" usilic-rc-line     K-132 C-f     # ^F    COPY: forward one character
 .\" usilic-rc-line     K-133 C-b     # ^B    COPY: back one character
