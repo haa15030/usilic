@@ -562,7 +562,7 @@ systemctl daemon-reload && mount /mnt/ubuntu && swapon -a && swapon --show
 
 ※Ubuntuの`/swap.img`の大きさはUbuntuのインストーラが決める(`swapon --show`の`SIZE`)。逆にUbuntuからDebianのスワップの区画を使うこともでき、その時はUbuntuの`/etc/fstab`へ`UUID=(スワップの区画) none swap sw,nofail 0 0`を足し、`/swap.img`の行を消してファイルも消す。
 
-### BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07、未確認)
+### BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07)
 
 UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD)。2026-11-29にZ390UDの外付けSSDで「14+14+80(storage)+残り(FreeBSD)」にした時の作り(区画を先にLinuxで全部切る、FreeBSDとSTRAGEはZFS)を、BIOSの起動と「FreeBSD 10G・STRAGEに残り」に合わせたもの。
 
@@ -575,7 +575,9 @@ UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4�
 | p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
 | p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
 
-大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。起動はDebianのGRUB(SSDの先頭、MBRとbiosboot)で、そのメニューからUbuntuとFreeBSDも選ぶ。
+大きさはGiB(sgdiskの`G`)。14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。Debianのインストーラでは「15.0 GB」と出る)。
+
+起動は**UbuntuのGRUB**(SSDの先頭、MBRとbiosboot)で、そのメニューからDebianとFreeBSDも選ぶ。DebianのGRUB(13は2.12)はFreeBSDのZFSを読めず「No known filesystem detected」になるが、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDの外付けSSDをCSMで起動して確かめた)。そのため**Debianを先に、Ubuntuを後に**入れて、MBRをUbuntuのGRUBにする。
 
 ※スワップは作らない。Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
 
@@ -601,18 +603,38 @@ mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
 
 (`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
 
-**2\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span style="color:#e95420">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使う) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]。ほかの区画には触らない。
-
-**3\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
+**2\. Debian**: 上の「Debian 13(netinstのISO)」のとおり。違うところ:
 
 - BIOSで起動したインストーラの起動メニューは **Graphical install** を選ぶ(テキストのInstallは「Language:」に日本語が無い)。
 - <span style="color:#e95420">ディスクのパーティショニング</span>: p4(15.0 GB)を選んで「利用方法:」**ext4 ジャーナリングファイルシステム** ＞ 「パーティションのフォーマット:」**はい、フォーマットします** ＞ 「マウントポイント:」**/** ＞ **パーティションのセットアップを終了** ＞ **パーティショニングの終了とディスクへの変更の書き込み** ＞ 「スワップ領域が選択されていません」は **いいえ** ＞ **はい**。ほかの区画には触らない。
-- 「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は **はい** ＞ SSD(`/dev/sda`等)。Ubuntuが書いたGRUBを置き換え、Debianの起動メニューにUbuntuが出る。
+- 「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は **はい** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
+
+**3\. Ubuntu**: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span style="color:#e95420">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使い、MBRにUbuntuのGRUBを書く) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]。ほかの区画には触らない。
+
+入れた後、起動メニューにDebianが出なければ、Ubuntuのrootで:
+
+```key
+grep -n OS_PROBER /etc/default/grub
+```
+
+`GRUB_DISABLE_OS_PROBER=false`の行が無ければ:
+
+```key
+apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
+```
+
+**Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**: Debianのパッケージ`grub-pc`は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
+
+```key
+dpkg-reconfigure grub-pc
+```
+
+「GRUB をインストールするデバイス:」で、*Space* で全部の印を外して[了解] ＞ 「GRUB をどのデバイスにもインストールせずに続けますか?」**はい**。(Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが作る)
 
 **4\. FreeBSD**: 下の「FreeBSD」の「1.の別法」のとおり(インストーラにsshで入り、[Packages]、<span style="color:#0097a7">Partitioning</span>は[Shell])。内蔵のSATAのSSDなので、quirk(2.)とTRIMを止める2行は要らない。**Auto (ZFS)・Auto (UFS)は選ばない**(SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える。[Shell]ならbsdinstallは起動の仕組みを書かない)。*gpart show -l ada0* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから、プールを作る所を次にする:
 
 ```key
-zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux,grub2 -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
+zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
 zfs create -o mountpoint=none zroot/ROOT
 zfs create -o mountpoint=/ zroot/ROOT/default
 zfs create -o mountpoint=/home zroot/home
@@ -632,40 +654,28 @@ zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
 zfs list -o name,mountpoint
 ```
 
-(`zroot`の`compatibility`に`grub2`を足すのは、BIOS用のGRUBがこのプールを読んでFreeBSDの`/boot/loader`を起動するため。GRUBが読めない新しい機能を使わないプールになる。`/usr/src`・`/usr/ports`・`/usr/obj`はstorageの方に置くので、zrootには作らない。storageのデータセットは全部`mountpoint=legacy`で、マウントする場所をOSごとに決める)
+(`/usr/src`・`/usr/ports`・`/usr/obj`はstorageの方に置くので、zrootには作らない。storageのデータセットは全部`mountpoint=legacy`で、マウントする場所をOSごとに決める。**`zpool upgrade`はしない**(Linuxから読めなくなり、GRUBも読めなくなるかもしれない))
 
-その後は「1.の別法」の4.と同じ。ただし`/mnt/boot/loader.conf`へ足すのは次の2行だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):
+その後は「1.の別法」の4.と同じ。ただし`/mnt/boot/loader.conf`へ足すのは`zfs_load="YES"`だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):
 
 ```key
-cat >> /mnt/boot/loader.conf <<'EOF'
-zfs_load="YES"
-vfs.root.mountfrom="zfs:zroot/ROOT/default"
-EOF
+echo 'zfs_load="YES"' >> /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 ```
 
-[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して5.へ。
+[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Ubuntuで起動して5.へ。
 
-**5\. GRUBにFreeBSDを足す**: U.shの *. U -u* をすれば、40_customに次の項目が入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば、UEFIで起動した時は`/EFI/freebsd/loader.efi`があれば出る)。`-u`の前に試すなら、Debianのrootで(**手で40_customに足したものは次の`-u`で消える**):
+**5\. GRUBにFreeBSDを足す**: UbuntuでU.shの *. U -u* をすれば、40_customに次の項目が入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば、UEFIで起動した時は`/EFI/freebsd/loader.efi`があれば出る)。`-u`の前に試すなら、GRUBのメニューで *c* を押してコマンド行で:
 
 ```key
-cat >> /etc/grub.d/40_custom <<'EOF'
-if [ "$grub_platform" != "efi" ]; then
-	insmod part_gpt
-	insmod zfs
-	if search --no-floppy --set=u_zfs --label zroot; then
-		menuentry 'FreeBSD' {
-			insmod zfs
-			search --no-floppy --set=root --label zroot
-			kfreebsd /ROOT/default/@/boot/loader
-		}
-	fi
-fi
-EOF
-update-grub
+insmod part_gpt
+insmod zfs
+search --no-floppy --set=root --label zroot
+kfreebsd /ROOT/default/@/boot/loader
+boot
 ```
 
-(`/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。
+(GRUBのキーはUS配列。JP106では`_`はShift+「-」、`=`は「^」のキー、`@`はShift+「2」。`/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。FreeBSDの起動メニュー(Beastie)が出て起動すればよい。
 
 **6\. FreeBSDでstorageをつなぐ**: FreeBSDのrootで(Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは`noauto`にして、起動の最後に`-f`で読み込む):
 
@@ -687,7 +697,7 @@ df -h /usr/src /storage
 
 その後は各節の2.(スクリプト)へ。LinuxのU.shでは、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
 
-※UbuntuのカーネルをUbuntuで更新した後は、Debianで *update-grub* する(Debianの起動メニューのUbuntuの項目は、Debianで`update-grub`した時のカーネルの名前を指しているため)。
+※DebianのカーネルをDebianで更新した後は、Ubuntuで *update-grub* する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。
 
 ### 注意点(Linux)
 

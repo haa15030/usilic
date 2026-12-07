@@ -272,10 +272,11 @@ EOF</code></pre>
 <pre class="key"><code>systemctl daemon-reload &amp;&amp; mount /mnt/ubuntu &amp;&amp; swapon -a &amp;&amp; swapon --show</code></pre>
 <p class="note">※Debianにもスワップの区画を作ったなら、<code>swapon --show</code>に両方が出る(両方使われる)。区画を外すなら、<code>/etc/fstab</code>の<code>swap</code>の区画の行を消す。</p>
 <p class="note">※Ubuntuの<code>/swap.img</code>の大きさはUbuntuのインストーラが決める(<code>swapon --show</code>の<code>SIZE</code>)。逆にUbuntuからDebianのスワップの区画を使うこともでき、その時はUbuntuの<code>/etc/fstab</code>へ<code>UUID=(スワップの区画) none swap sw,nofail 0 0</code>を足し、<code>/swap.img</code>の行を消してファイルも消す。</p>
-<h3>BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07、未確認)</h3>
+<h3>BIOSだけの機械で、1台のSSDにUbuntu・Debian・FreeBSD・STRAGE(2026-12-07)</h3>
 <p>UEFIの無い(またはUEFIで起動させない)機械の内蔵SSD 1台に、4つを並べる例(H67M、128GBのSATAのSSD)。2026-11-29にZ390UDの外付けSSDで「14+14+80(storage)+残り(FreeBSD)」にした時の作り(区画を先にLinuxで全部切る、FreeBSDとSTRAGEはZFS)を、BIOSの起動と「FreeBSD 10G・STRAGEに残り」に合わせたもの。</p>
 <div class="table"><table><thead><tr><th>区画</th><th>大きさ</th><th>名前(GPTのラベル)</th><th>中身</th></tr></thead><tbody><tr><td>p1</td><td>512M</td><td>EFI</td><td>EFIシステム区画(BIOSでは使わない。後でUEFIの機械につなぐ時のため)</td></tr><tr><td>p2</td><td>1M</td><td>biosboot</td><td>BIOS用のGRUBの置き場所</td></tr><tr><td>p3</td><td>14G</td><td>ubuntu</td><td>Ubuntu(ext4)</td></tr><tr><td>p4</td><td>14G</td><td>debian</td><td>Debian(ext4)</td></tr><tr><td>p5</td><td>10G</td><td>fbsdroot</td><td>FreeBSD(ZFSのプール<code>zroot</code>)</td></tr><tr><td>p6</td><td>残り(約81G)</td><td>storage</td><td>STRAGE(ZFSのプール<code>storage</code>)</td></tr></tbody></table></div>
-<p>大きさはGiB(sgdiskの<code>G</code>)。14GiBなのは、U.shの<code>-m</code>がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(<code>ROOT_GB=14</code>。Debianのインストーラでは「15.0 GB」と出る)。起動はDebianのGRUB(SSDの先頭、MBRとbiosboot)で、そのメニューからUbuntuとFreeBSDも選ぶ。</p>
+<p>大きさはGiB(sgdiskの<code>G</code>)。14GiBなのは、U.shの<code>-m</code>がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(<code>ROOT_GB=14</code>。Debianのインストーラでは「15.0 GB」と出る)。</p>
+<p>起動は<strong>UbuntuのGRUB</strong>(SSDの先頭、MBRとbiosboot)で、そのメニューからDebianとFreeBSDも選ぶ。DebianのGRUB(13は2.12)はFreeBSDのZFSを読めず「No known filesystem detected」になるが、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDの外付けSSDをCSMで起動して確かめた)。そのため<strong>Debianを先に、Ubuntuを後に</strong>入れて、MBRをUbuntuのGRUBにする。</p>
 <p class="note">※スワップは作らない。Ubuntuのインストーラは<code>/swap.img</code>を作るが、U.shの<code>-u</code>が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。</p>
 <p><strong>1. 区画を全部切る</strong>: UbuntuのUSB(Live、またはU.shの<code>-m</code>で作ったもの)で起動し、rootで(<strong>SSDの中身は全部消える</strong>):</p>
 <pre class="key"><code>lsblk -o NAME,SIZE,TRAN,MODEL</code></pre>
@@ -284,11 +285,18 @@ EOF</code></pre>
 <pre class="key"><code>sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:ubuntu -n 4:0:+14G -t 4:8300 -c 4:debian -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda</code></pre>
 <pre class="key"><code>mkfs.vfat -F 32 -n EFI /dev/sda1 &amp;&amp; sgdisk -p /dev/sda</code></pre>
 <p>(<code>a504</code>はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)</p>
-<p><strong>2. Ubuntu</strong>: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span class="item-orange">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使う) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」<strong>ext4</strong> ＞ 「Mount:」<strong>/</strong> ＞ [Save] ＞ [Done]。ほかの区画には触らない。</p>
-<p><strong>3. Debian</strong>: 上の「Debian 13(netinstのISO)」のとおり。違うところ:</p>
-<ul><li>BIOSで起動したインストーラの起動メニューは <strong>Graphical install</strong> を選ぶ(テキストのInstallは「Language:」に日本語が無い)。</li><li><span class="item-orange">ディスクのパーティショニング</span>: p4(15.0 GB)を選んで「利用方法:」<strong>ext4 ジャーナリングファイルシステム</strong> ＞ 「パーティションのフォーマット:」<strong>はい、フォーマットします</strong> ＞ 「マウントポイント:」<strong>/</strong> ＞ <strong>パーティションのセットアップを終了</strong> ＞ <strong>パーティショニングの終了とディスクへの変更の書き込み</strong> ＞ 「スワップ領域が選択されていません」は <strong>いいえ</strong> ＞ <strong>はい</strong>。ほかの区画には触らない。</li><li>「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は <strong>はい</strong> ＞ SSD(<code>/dev/sda</code>等)。Ubuntuが書いたGRUBを置き換え、Debianの起動メニューにUbuntuが出る。</li></ul>
+<p><strong>2. Debian</strong>: 上の「Debian 13(netinstのISO)」のとおり。違うところ:</p>
+<ul><li>BIOSで起動したインストーラの起動メニューは <strong>Graphical install</strong> を選ぶ(テキストのInstallは「Language:」に日本語が無い)。</li><li><span class="item-orange">ディスクのパーティショニング</span>: p4(15.0 GB)を選んで「利用方法:」<strong>ext4 ジャーナリングファイルシステム</strong> ＞ 「パーティションのフォーマット:」<strong>はい、フォーマットします</strong> ＞ 「マウントポイント:」<strong>/</strong> ＞ <strong>パーティションのセットアップを終了</strong> ＞ <strong>パーティショニングの終了とディスクへの変更の書き込み</strong> ＞ 「スワップ領域が選択されていません」は <strong>いいえ</strong> ＞ <strong>はい</strong>。ほかの区画には触らない。</li><li>「GRUB ブートローダをプライマリドライブのマスターブートレコードにインストールしますか?」は <strong>はい</strong> ＞ SSD(<code>/dev/sda</code>等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。</li></ul>
+<p><strong>3. Ubuntu</strong>: 上の「Ubuntu 26.10(Server版のISO)」のとおり。<span class="item-orange">Storage configuration</span>では、SSDの行で [Use As Boot Device](BIOSで起動している時は、biosbootの区画を使い、MBRにUbuntuのGRUBを書く) ＞ p3(14G)を選んで [Edit] ＞ 「Format:」<strong>ext4</strong> ＞ 「Mount:」<strong>/</strong> ＞ [Save] ＞ [Done]。ほかの区画には触らない。</p>
+<p>入れた後、起動メニューにDebianが出なければ、Ubuntuのrootで:</p>
+<pre class="key"><code>grep -n OS_PROBER /etc/default/grub</code></pre>
+<p><code>GRUB_DISABLE_OS_PROBER=false</code>の行が無ければ:</p>
+<pre class="key"><code>apt-get install -y os-prober &amp;&amp; echo 'GRUB_DISABLE_OS_PROBER=false' &gt;&gt; /etc/default/grub &amp;&amp; update-grub</code></pre>
+<p><strong>Debianの<code>grub-pc</code>の更新でMBRがDebianのGRUBに戻らないようにする</strong>: Debianのパッケージ<code>grub-pc</code>は、更新の時にインストールの時に選んだディスクへ<code>grub-install</code>し直す。Debianのrootで:</p>
+<pre class="key"><code>dpkg-reconfigure grub-pc</code></pre>
+<p>「GRUB をインストールするデバイス:」で、<em>Space</em> で全部の印を外して[了解] ＞ 「GRUB をどのデバイスにもインストールせずに続けますか?」<strong>はい</strong>。(Debianの<code>/boot/grub/grub.cfg</code>の更新(<code>update-grub</code>)はそのまま行われる。UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが作る)</p>
 <p><strong>4. FreeBSD</strong>: 下の「FreeBSD」の「1.の別法」のとおり(インストーラにsshで入り、[Packages]、<span class="item">Partitioning</span>は[Shell])。内蔵のSATAのSSDなので、quirk(2.)とTRIMを止める2行は要らない。<strong>Auto (ZFS)・Auto (UFS)は選ばない</strong>(SSD全体を使ったり、先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、GRUBが消える。[Shell]ならbsdinstallは起動の仕組みを書かない)。<em>gpart show -l ada0</em> と <em>ls /dev/gpt</em> で<code>fbsdroot</code>・<code>storage</code>が見えるのを確かめてから、プールを作る所を次にする:</p>
-<pre class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux,grub2 -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
+<pre class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
 zfs create -o mountpoint=none zroot/ROOT
 zfs create -o mountpoint=/ zroot/ROOT/default
 zfs create -o mountpoint=/home zroot/home
@@ -306,30 +314,18 @@ mkdir -p /mnt/boot/zfs
 zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
 : &gt; /tmp/bsdinstall_etc/fstab
 zfs list -o name,mountpoint</code></pre>
-<p>(<code>zroot</code>の<code>compatibility</code>に<code>grub2</code>を足すのは、BIOS用のGRUBがこのプールを読んでFreeBSDの<code>/boot/loader</code>を起動するため。GRUBが読めない新しい機能を使わないプールになる。<code>/usr/src</code>・<code>/usr/ports</code>・<code>/usr/obj</code>はstorageの方に置くので、zrootには作らない。storageのデータセットは全部<code>mountpoint=legacy</code>で、マウントする場所をOSごとに決める)</p>
-<p>その後は「1.の別法」の4.と同じ。ただし<code>/mnt/boot/loader.conf</code>へ足すのは次の2行だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):</p>
-<pre class="key"><code>cat &gt;&gt; /mnt/boot/loader.conf &lt;&lt;'EOF'
-zfs_load="YES"
-vfs.root.mountfrom="zfs:zroot/ROOT/default"
-EOF
+<p>(<code>/usr/src</code>・<code>/usr/ports</code>・<code>/usr/obj</code>はstorageの方に置くので、zrootには作らない。storageのデータセットは全部<code>mountpoint=legacy</code>で、マウントする場所をOSごとに決める。<strong><code>zpool upgrade</code>はしない</strong>(Linuxから読めなくなり、GRUBも読めなくなるかもしれない))</p>
+<p>その後は「1.の別法」の4.と同じ。ただし<code>/mnt/boot/loader.conf</code>へ足すのは<code>zfs_load="YES"</code>だけ(USBのquirkとEFIシステム区画へのloader.efiの写しは要らない):</p>
+<pre class="key"><code>echo 'zfs_load="YES"' &gt;&gt; /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES</code></pre>
-<p>[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Debianで起動して5.へ。</p>
-<p><strong>5. GRUBにFreeBSDを足す</strong>: U.shの <em>. U -u</em> をすれば、40_customに次の項目が入る(U.shの<code>GRUB_CUSTOM</code>。BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があれば出る)。<code>-u</code>の前に試すなら、Debianのrootで(<strong>手で40_customに足したものは次の<code>-u</code>で消える</strong>):</p>
-<pre class="key"><code>cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
-if [ "$grub_platform" != "efi" ]; then
-	insmod part_gpt
-	insmod zfs
-	if search --no-floppy --set=u_zfs --label zroot; then
-		menuentry 'FreeBSD' {
-			insmod zfs
-			search --no-floppy --set=root --label zroot
-			kfreebsd /ROOT/default/@/boot/loader
-		}
-	fi
-fi
-EOF
-update-grub</code></pre>
-<p>(<code>/ROOT/default/@/boot/loader</code>は、GRUBでの「データセット<code>zroot/ROOT/default</code>の中の<code>/boot/loader</code>」の書き方)。再起動して、GRUBのメニューの「FreeBSD」でFreeBSDの起動メニュー(Beastie)が出て起動すればよい。</p>
+<p>[Reboot]の後、この時点ではGRUBのメニューにFreeBSDが無いので、Ubuntuで起動して5.へ。</p>
+<p><strong>5. GRUBにFreeBSDを足す</strong>: UbuntuでU.shの <em>. U -u</em> をすれば、40_customに次の項目が入る(U.shの<code>GRUB_CUSTOM</code>。BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があれば出る)。<code>-u</code>の前に試すなら、GRUBのメニューで <em>c</em> を押してコマンド行で:</p>
+<pre class="key"><code>insmod part_gpt
+insmod zfs
+search --no-floppy --set=root --label zroot
+kfreebsd /ROOT/default/@/boot/loader
+boot</code></pre>
+<p>(GRUBのキーはUS配列。JP106では<code>_</code>はShift+「-」、<code>=</code>は「^」のキー、<code>@</code>はShift+「2」。<code>/ROOT/default/@/boot/loader</code>は、GRUBでの「データセット<code>zroot/ROOT/default</code>の中の<code>/boot/loader</code>」の書き方)。FreeBSDの起動メニュー(Beastie)が出て起動すればよい。</p>
 <p><strong>6. FreeBSDでstorageをつなぐ</strong>: FreeBSDのrootで(Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは<code>noauto</code>にして、起動の最後に<code>-f</code>で読み込む):</p>
 <pre class="key"><code>mkdir -p /usr/src /usr/ports /usr/obj /storage
 cat &gt;&gt; /etc/fstab &lt;&lt;'EOF'
@@ -345,7 +341,7 @@ EOF
 sh /etc/rc.local
 df -h /usr/src /storage</code></pre>
 <p>その後は各節の2.(スクリプト)へ。LinuxのU.shでは、<em>. U -a</em> の一覧に<code>storage</code>が出る(空きは「?」、行の末尾に<code>STRAGE=/mnt/zfs</code>)ので、それを選ぶ(<code>storage/data</code>を<code>/mnt/zfs</code>にマウントする。ZFSのモジュールは<code>-u</code>が入れる)。</p>
-<p class="note">※UbuntuのカーネルをUbuntuで更新した後は、Debianで <em>update-grub</em> する(Debianの起動メニューのUbuntuの項目は、Debianで<code>update-grub</code>した時のカーネルの名前を指しているため)。</p>
+<p class="note">※DebianのカーネルをDebianで更新した後は、Ubuntuで <em>update-grub</em> する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。</p>
 <h3>注意点(Linux)</h3>
 <ul><li><strong>音声</strong>: 音声のサーバーはPipeWire(<code>pipewire-pulse</code>がPulseAudioの役)。マザーボードの内蔵もHDMIもALSAの装置として自動で並び、mpv・mplayerは何も設定しなくてもそこへ出す。FreeBSDのような<code>hw.snd.default_unit</code>やアプリごとの設定、audioグループは要らない(systemd-logindがログインした人に権限を渡す)。</li><li><strong>HDMIが出力先に出ない</strong>: 音源のカードの構成が「アナログ出力」だけになっている。pavucontrolの「設定」タブで、そのカードの構成を「Digital Stereo (HDMI) Output」等にする。NVIDIA・AMDのGPUのHDMIは、マザーボードの音源とは別のカードとして並ぶ。</li><li><strong>NVIDIAとセキュアブート</strong>: UEFIのセキュアブートが有効だと、DKMSでビルドしたNVIDIAのモジュールは署名を登録(MOK)するまで読み込まれない。インストールの途中か再起動の時に青い「Perform MOK management」の画面が出たら、「Enroll MOK」を選び、インストールの時に決めたパスワードを入れる。分からなければ、UEFIの設定でセキュアブートを切る。</li><li><strong>インストーラをEnglishで進めた時</strong>(BIOSで起動したDebianのテキストのインストーラは「Language:」に日本語が無い。日本語の文字を出せない画面のため。起動メニューの <strong>Graphical install</strong> なら日本語を選べる): メニューやusilicのHELPが英語になるのは、システムの言語(<code>/etc/default/locale</code>)が<code>en_US.UTF-8</code>のままだから。rootで <em>update-locale LANG=ja_JP.UTF-8</em> して、ログインし直す(スクリプトは済ませてある)。時刻は <em>timedatectl set-timezone Asia/Tokyo</em>。既にFcitx 5を一度起動していたら、Mozcは6.のとおり手で足す。</li><li><strong>Ubuntuでホスト名(<code>mpi</code>等)が引けない</strong>: Debianは<code>/etc/resolv.conf</code>にDHCPのドメイン(<code>domain …</code>)が入り、<code>ssh mpi</code>・<code>scp … mpi:</code>がルーターのDNSで<code>mpi.ドメイン</code>として引ける。UbuntuのServer版はsystemd-networkdがDHCPのドメインを使わない設定なので(<code>/etc/resolv.conf</code>が<code>nameserver 127.0.0.53</code>と<code>search .</code>)、IPアドレスを打つしかなかった。スクリプトは<code>/etc/systemd/networkd.conf.d/usilic.conf</code>に<code>[DHCPv4]</code>の<code>UseDomains=yes</code>を置く(再起動の後で<code>resolvectl domain</code>にドメインが出る)。手でするなら同じファイルを作って再起動。</li><li><strong>小説のEPUB(<code>narou2epub</code>)で「ensurepip is not available」</strong>: Debian・Ubuntuは、Pythonのvenvに<code>python3-venv</code>が要る(スクリプトは入れてある)。手で <em>sudo apt-get install python3-venv</em> した後は、そのままもう一度実行すればよい(作りかけのvenvは作り直す)。</li><li><strong>Ubuntuのfirefox</strong>: aptの<code>firefox</code>はsnapを入れる中継ぎのパッケージ。minimizedでsnapdが無い時は <em>apt-get install -y snapd</em> してから。</li><li><strong>有線LANの片方(<code>enp5s0</code>等)が消えた</strong>(2026-11-21、Z390 UDのRealtek RTL8125B): 前の日まで使えていたNICが、Linuxだけで<code>ip a</code>に出なくなった(dmesgにも何も無い)。同じマシンのWindows 11とFreeBSDでは見えていた。Windowsの高速スタートアップ(または休止)で終わると、NICが省電力の状態のまま残り、Linuxのドライバ(r8169)がそこから起こせないことがある。Windowsで <em>powercfg /h off</em> (管理者のコマンドプロンプト)して高速スタートアップを切り、Windowsから「再起動」ではなく「シャットダウン」してから電源を30秒ほど抜く。それでも戻らなければ、別のOS(Windows・FreeBSD等)を一度起動するとNICが初期化し直されて戻ることがある(今回はFreeBSDを起動した後、Linuxでも<code>Link is Up</code>になった。BIOSのFast Bootは元から無効だったので関係なかった)。</li></ul>
 <h3>ビルドだけ(デスクトップが既にある時)</h3>
