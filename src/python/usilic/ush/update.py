@@ -7,7 +7,7 @@
 import os
 import re
 
-from .desktop import no_snap_ubuntu
+from .desktop import netplan_ether, no_snap_ubuntu
 from .fs import fs
 from .kernel import Lap, compile_kernel, nvidia_configure, update_base_image
 from .options import entry_titles
@@ -561,6 +561,15 @@ def update_base(env, log, option, ask, out):
         uefi = system.read_text('/etc/grub.d/30_uefi-firmware')
         if uefi is not None:
             system.write_text('/etc/grub.d/30_uefi-firmware', uefi.replace('OS_INDICATIONS=', '#OS_INDICATIONS='), 0o755)
+    # Ubuntu: どの有線でもDHCPで(NETPLAN_ETHER)。インストーラのnetplanは、インストールの時に有った有線の名前だけなので、
+    # 後から挿したUSBの有線LAN等が上がらない。前は-rのRAMDISKとnet_restartでしか置いていなかった
+    # 2026-12-07、直接のユーザー報告「=IMG_2168.jpg」(H67MのSSDのUbuntu: /etc/netplanはインストーラの00-installer-config.yaml(enp4s0・enp5s0)だけで、USBの有線LAN enx8cae4cfddadd は networkd が unmanaged、DOWN のまま)
+    netplan = env.conf('NETPLAN_ETHER', '/etc/netplan/91-U-ethernet.yaml') or '/etc/netplan/91-U-ethernet.yaml'
+    if env.on_ubuntu and not system.exists(netplan) and system.isdir('/etc/netplan'):
+        netplan_ether(env, out)
+        if system.exists(netplan):
+            out('netplan apply')
+            system.run(['netplan', 'apply'])
     # Ubuntuはos-proberを使う(MBR・UEFIのGRUBはUbuntuのもので、同じSSDのDebianをメニューに出す)
     # 2026-12-07、直接のユーザー依頼:「ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。」
     grub = system.read_text('/etc/default/grub')

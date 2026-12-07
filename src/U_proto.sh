@@ -609,13 +609,13 @@ _netplan_ether() { # Ubuntu: どの有線（名前が e*）でも DHCP で繋ぐ
     # （networkd か、デスクトップでは NetworkManager）。optional: 繋がっていない有線で起動を待たない
     # 2026-12-05、直接のユーザー報告: H67M の Ubuntu（4GB-rescue）で enp6s0 が DOWN のままネットに繋がらなかった（Debian では繋がった。Z390UD は Ubuntu でも繋がる）。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない（rescue は NetworkManager が無く networkd）
     # 2026-12-07、直接のユーザー依頼:「ASIX AX88179 USB 3.0 Gigabit Ethernetは認識するけどip aで繋がってない。`e*`のみでは不十分なので対応よろしく。」
-    # USB の有線 LAN は名前が e で始まるとは限らない（ドライバが wwan 等として出すと ww…・usb0）ので、ドライバでも合わせる（U-usb-ethernet）
+    # 名前は enx8cae4cfddadd で e* に当たっていた。この設定が SSD の Ubuntu にまだ無かったのが原因なので、-u でも置く
     if [ ! "$ON_UBUNTU" ] || [ ! -d /etc/netplan ] || ! command -v netplan > /dev/null 2>&1; then
         return
     fi
-    printf 'network:\n  version: 2\n  ethernets:\n    U-ethernet:\n      match:\n        name: "e*"\n      dhcp4: true\n      optional: true\n    U-usb-ethernet:\n      match:\n        driver: [ax88179_178a, cdc_ncm, cdc_ether, r8152, asix]\n      dhcp4: true\n      optional: true\n' > /tmp/netplan.$TMP_LABEL
+    printf 'network:\n  version: 2\n  ethernets:\n    U-ethernet:\n      match:\n        name: "e*"\n      dhcp4: true\n      optional: true\n' > /tmp/netplan.$TMP_LABEL
     if ! cmp -s /tmp/netplan.$TMP_LABEL $NETPLAN_ETHER; then
-        echo "create $NETPLAN_ETHER (e*, USB: dhcp4)"
+        echo "create $NETPLAN_ETHER (e*: dhcp4)"
         cat /tmp/netplan.$TMP_LABEL > $NETPLAN_ETHER
         chmod 600 $NETPLAN_ETHER
     fi
@@ -4520,6 +4520,16 @@ update_base() { # -u)
             -e s/#GRUB_DISABLE_OS_PROBER=/GRUB_DISABLE_OS_PROBER=/ \
             -e s/#GRUB_TERMINAL=console/GRUB_TERMINAL=console/
         sed -i /etc/grub.d/30_uefi-firmware -e 's/OS_INDICATIONS=/#OS_INDICATIONS=/' 2>/dev/null
+    fi
+    # Ubuntu: どの有線でも DHCP で（$NETPLAN_ETHER）。インストーラの netplan は、インストールの時に有った有線の名前だけなので、
+    # 後から挿した USB の有線 LAN 等が上がらない。前は -r の RAMDISK と _net_restart でしか置いていなかった
+    # 2026-12-07、直接のユーザー報告「=IMG_2168.jpg」(H67MのSSDのUbuntu: /etc/netplanはインストーラの00-installer-config.yaml(enp4s0・enp5s0)だけで、USBの有線LAN enx8cae4cfddadd は networkd が unmanaged、DOWN のまま)
+    if [ "$ON_UBUNTU" ] && [ ! -f $NETPLAN_ETHER ] && [ -d /etc/netplan ]; then
+        _netplan_ether
+        if [ -f $NETPLAN_ETHER ]; then
+            echo "netplan apply"
+            netplan apply 2>> /tmp/error.$TMP_LABEL
+        fi
     fi
     # Ubuntu は os-prober を使う（MBR・UEFI の GRUB は Ubuntu のもので、同じ SSD の Debian をメニューに出す）
     # 2026-12-07、直接のユーザー依頼:「ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。」

@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1519. **U.sh `-u`: SSDのUbuntuにも、どの有線でもDHCPにするnetplan(`91-U-ethernet.yaml`)を置く。項目1517(ドライバで合わせる)は取り消し(2026-12-07)。** 直接のユーザー報告("debianでは繋がった。"とその`ip a`、"=IMG_2168.jpg")。
+   - AX88179の名前はDebianでもUbuntuでも`enx8cae4cfddadd`で、`e*`に当たっていた(項目1517の「名前が`e*`にならない」という見立ては違った)。Debianは繋がった(NetworkManager)。Ubuntuは`/etc/netplan`がインストーラの`00-installer-config.yaml`(`enp4s0`・`enp5s0`)だけで、`networkctl`で`enx8cae4cfddadd`は`unmanaged`、DOWNのままだった。`91-U-ethernet.yaml`は`-r`のRAMDISKと`_net_restart`でしか置いていなかったので、SSDのUbuntuには無かった。
+   - `-u`で、Ubuntuで`$NETPLAN_ETHER`が無ければ`_netplan_ether`で置いて`netplan apply`する(Python版は`update.update_base`)。項目1517で足した`U-usb-ethernet`(`driver:`)は消し、`name: "e*"`だけに戻した。
+
 1518. **U.sh `-u`: Ubuntuの`/etc/default/grub`を`GRUB_DISABLE_OS_PROBER=false`にする(2026-12-07)。** 直接のユーザー依頼("ubuntuの/etc/default/grubでは`GRUB_DISABLE_OS_PROBER=true`なのでfalseでよろしく。")。
    - `-u`は初めての時(`GRUB_DEFAULT=saved`でない時)に`GRUB_DISABLE_OS_PROBER`を`true`にしていた。Ubuntuでは、その後で`GRUB_DISABLE_OS_PROBER=`の行(`#`付きも)を消して`GRUB_DISABLE_OS_PROBER=false`を足す(毎回見て、`false`の行があれば何もしない)。128GBのSSDの作り(項目1516)ではMBR・UEFIのGRUBがUbuntuのもので、同じSSDのDebianをos-proberでメニューに出すため。Debianは今まで通り`true`。Python版(`update.py`)も同じ。
    - docs/BUILD.md: Ubuntuのos-proberの所に、2.のスクリプト(`-u`)も`false`にする、と書いた。
