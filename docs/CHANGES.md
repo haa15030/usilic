@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1529. **^Ot: 明朝体にした時の表示を「明朝体（和文）」(英語は「Serif (CJK)」)にした(2026-12-09)。** 直接のユーザー依頼("表示を「明朝体（和文）」に変えて。")。
+   - 経緯: "^Oj（英語へ切り換え）のあと^Otで明朝体にならない"の報告。^Ojとの関わりは無く、横書きの半角の字は明朝体にしない(graphical_display.cppのrenderCell()、2026-10-11の=iuの報告で、明朝体の欧文が半角1マスに縮んだため)ので、ほぼ半角だけの英語のHELPでは見た目が変わらないだけだった。半角にCourier系の等幅の明朝体風の字を使う案は、英語圏では長い文をCourierで読むのはタイプライター・コードのようで違和感が大きいと判断して採らず、切り換わるのは和文だけと表示で分かるようにした。
+   - 端末では「明朝体（和文、-g だけ）」。messages_ja.cpp・Python版のmessages_ja.pyの訳も合わせた。
+
 1528. **Python版: ^Owの対処がEpubの時のusilic-webのURLを、C++と同じく本棚の一覧(WEB)にして選んだ本を落として開くようにした(2026-12-08)。** 直接のユーザー依頼("C++版にあってPython版に無い機能に気づいたらその場で反映よろしく。"、項目1526の作業中にPython版に無いと気づいた)。
    - open_url()のEpubで、usilic-webのURLならopen_usilic_web()(C++のopenUsilicWeb()): 本棚(本の名前の無いURL)は`curl --netrc-optional 基.../index.php?list=1`の.epub・.txtをshow_list()のWEBに並べ、本のURL(book.php?f=・read.php?f=)はその本を直に。
    - fetch_usilic_web_book()(C++のfetchUsilicWebBook()): ~/.local/usilic-web/texts/へget.phpで落として(.part-名前から入れ替え)open_path()。localhostで既にそこにあれば落とさない。それまでのPython版は、Epubでもnarou2epubへ渡して「作品でない」になっていた。

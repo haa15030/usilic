@@ -5852,8 +5852,10 @@ bool Application::handleCommandImpl(Command command) {
       display_.setSerifSuppressed(sansSerif);
       activeView().redraw();
       // 2026-10-20: EPUB以外の画面では和文の全部(Display::setSerifEverywhereProvider())。
-      showTransientNotice(activeView(), std::string(sansSerif ? "Sans-serif" : "Serif") +
-                                            (display_.isGraphical() ? "" : " (-g only)"));
+      // 2026-12-09、直接のユーザー依頼("表示を「明朝体（和文）」に変えて。"): 横書きの半角の字は明朝体にしない
+      // (graphical_display.cppのrenderCell()、2026-10-11)ので、英語の画面では見た目が変わらない。和文だけと分かるように。
+      showTransientNotice(activeView(), sansSerif ? std::string(display_.isGraphical() ? "Sans-serif" : "Sans-serif (-g only)")
+                                                  : std::string(display_.isGraphical() ? "Serif (CJK)" : "Serif (CJK, -g only)"));
       return true;
     }
     case Command::ToggleHelpLanguage: {
