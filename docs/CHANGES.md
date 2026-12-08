@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1525. **usilic-web: Linux・FreeBSDでも、apacheを自分のユーザーで動かせば原稿置き場を~/.local/usilic-web/にする(2026-12-08)。** 直接のユーザー依頼("Linux・FreeBSDの時も本棚を`~/.local/usilic-web/texts/`にはできない？"に、config.phpがapacheの動くユーザーで置き場を選ぶ案を答えたのへ"作って。")。
+   - src/web/config.php: macOSのほか、apacheがconfig.phpの持ち主(root以外)と同じユーザーで動いている時(posix_geteuid()、phpのposixが要る)も、持ち主のホームの~/.local/usilic-web/の下(texts・books・marks、無ければ作る)にする。www-data・www等なら今まで通り/srv/usilic-web/。
+   - usilicは直さない: fetchUsilicWebBook()(Python版も)は「localhostで~/.local/usilic-web/texts/に同じ名前の本があれば落とさない」とOSによらず判断しているので、本棚がそこになればそのまま開く。
+   - src/web/README: 「Linux・FreeBSDで原稿置き場を~/.local/usilic-web/にする」の節(Debianは/etc/apache2/envvarsのAPACHE_RUN_USER・GROUP、FreeBSDはhttpd.confのUser・Groupとphp84-posix)と、ホーム全体を読み書きされ得るのでiPad等に開くサーバーは/srvのままがよい旨を足した。
+
 1524. **docs/BUILD.md: 区画を切る時にServer版のISOのUSBで起動した場合の、rootでsshに入る手順を足した(2026-12-07)。** 直接のユーザー依頼("ubuntu-server、ssh はインストールできた。rootでログインするには？"に3つの方法を答えたのへ"serverにはubuntuアカウントが無いので1と3はNG。2.はOK。")。
    - Server版のLiveにはユーザー`ubuntu`が無く、`passwd ubuntu`→`ssh ubuntu@<IP>`が使えない。[Help]＞Enter shellで`apt-get install -y ssh`の後、`passwd root`、`/etc/ssh/sshd_config.d/root.conf`に`PermitRootLogin yes`、`systemctl restart ssh`として、`ssh root@<IP>`で入る(ユーザーが確かめた)。
 

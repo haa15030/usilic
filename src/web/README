@@ -211,7 +211,9 @@ FreeBSDでの設置(http://localhost/usilic-web/)
 (2026-11-09、手順だけ。FreeBSDの実機ではまだ確かめていない。)
 apache24とmod_phpを使う。config.phpはmacOS・Windows以外なので、原稿置き場等は上のDebianと
 同じ/srv/usilic-web/の下(apacheのユーザーはwww)。usilicの本棚から落とした本は
-~/.local/usilic-web/texts/に置かれ、原稿置き場とは別なので、localhostでも落とす。
+~/.local/usilic-web/texts/に置かれ、原稿置き場とは別なので、localhostでも落とす
+(apacheを自分のユーザーで動かせば同じ所にできる、下の「Linux・FreeBSDで原稿置き場を
+~/.local/usilic-web/にする」)。
 公開ディレクトリからはmacOSと同じくリポジトリのsrc/webを指す(既定の本棚も出る)。
 以下はrootで(ユーザー名は自分の、リポジトリは~ユーザー名/git/usilic)。
 
@@ -275,14 +277,39 @@ apache24とmod_phpを使う。config.phpはmacOS・Windows以外なので、原�
 
 7. ブラウザで http://localhost/usilic-web/ を開き、「手順書・見本」のBUILD.htmlを選ぶ。
 
+Linux・FreeBSDで原稿置き場を~/.local/usilic-web/にする
+------------------------------------------------------
+(2026-12-08。)apacheを自分のユーザーで動かすと、config.phpはmacOSと同じく、config.phpの
+持ち主のホームの~/.local/usilic-web/の下(texts・books・marks)を使う(無ければ作る)。
+usilicの本棚から落とす本の置き場と同じになるので、localhostの本は落とさずにそのまま開き、
+usilicで作ったEPUB(narou2epub)もそのまま本棚に出る。上の/srv/usilic-web/は使わない。
+config.phpの持ち主は自分(root以外)であること(Debianの2.のrsync、FreeBSDのリポジトリの
+src/webならそうなる)。判断にphpのposixを使う(Debianは入っている。FreeBSDは
+pkg install php84-posix)。
+
+  Debian: /etc/apache2/envvars の2行を自分にして再起動する。
+
+     export APACHE_RUN_USER=usilic
+     export APACHE_RUN_GROUP=usilic
+
+     sudo systemctl restart apache2
+
+  FreeBSD: /usr/local/etc/apache24/httpd.conf の User www・Group www を自分にして
+  service apache24 restart。
+
+phpに穴があると、apacheを通してホーム全体を読み書きされる。このマシンの中からだけ
+開く(127.0.0.1・Require local)ならmacOSと同じだが、iPad等に開くサーバーは
+www-data・wwwのまま(/srv/usilic-web/)にする方がよい。元に戻せば/srv/usilic-web/に戻る。
+
 usilicから開く
 --------------
 usilicの^J^Eの一覧には http://localhost/usilic-web/ が最初から載っている(^Jeに
 入れたusilic-webのURLも載る)。usilicrcのURL節の対処(^Owで巡回)がEpubなら、
 本棚の一覧(index.php?list=1)をusilicの一覧に出し、選んだ本を~/.local/usilic-web/
 texts/へ落として(get.php)開く。落とすのは、サーバーが別のマシンの時と、localhostでも
-Debian・FreeBSD等(原稿置き場が/srv/usilic-web/texts)の時。macOS・Windowsのlocalhostは原稿
-置き場がそのディレクトリなので、落とさずにそのまま開く。ほかの対処(Open等)ならブラウザ等で
+Debian・FreeBSD等(原稿置き場が/srv/usilic-web/texts)の時。macOS・Windowsのlocalhost(と、apacheを
+自分のユーザーで動かすLinux・FreeBSDのlocalhost)は原稿置き場がそのディレクトリなので、落とさずに
+そのまま開く。ほかの対処(Open等)ならブラウザ等で
 開く。Basic認証の付いたサーバー(Debian)からは、~/.netrcに
 書いておけば落とせる(curl --netrc-optional):
 

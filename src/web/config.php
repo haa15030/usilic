@@ -2,10 +2,19 @@
 // 設置する場所に合わせて書き換える。どれも公開ディレクトリの外でよい。
 // macOS(http://localhost/usilic-web/)では、このファイルの持ち主のホームの~/.local/usilic-webの下
 // (usilicが本棚から落とした本を置く所と同じ、README参照)。
+// Linux・FreeBSDでも、apacheをこのファイルの持ち主(root以外)のユーザーで動かしている時は同じ所にする
+// (2026-12-08、直接のユーザー依頼。www-data・www等で動かしている時は下の/srv/usilic-web)。
+// 判断にはphpのposixが要る(FreeBSDはphp84-posix等、無ければ/srv/usilic-web)。
 
-if (PHP_OS_FAMILY === 'Darwin') {
-    $owner = function_exists('posix_getpwuid') ? posix_getpwuid(fileowner(__FILE__)) : false;
+$owner = function_exists('posix_getpwuid') ? posix_getpwuid(fileowner(__FILE__)) : false;
+$asOwner = $owner && $owner['uid'] !== 0 && function_exists('posix_geteuid') && posix_geteuid() === $owner['uid'];
+if (PHP_OS_FAMILY === 'Darwin' || ($asOwner && PHP_OS_FAMILY !== 'Windows')) {
     $base = ($owner ? $owner['dir'] : getenv('HOME')) . '/.local/usilic-web';
+    foreach (['texts', 'books', 'marks'] as $d) {  // usilicのmake installより前でも
+        if (!is_dir("$base/$d")) {
+            @mkdir("$base/$d", 0775, true);
+        }
+    }
     $TEXT_DIR = $base . '/texts';
     $BOOK_DIR = $base . '/books';
     $MARK_FILE = $base . '/marks/marks.txt';
