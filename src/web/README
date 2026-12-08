@@ -58,7 +58,7 @@ usilic-web自身は次の対策をしている。
   - 登録・記録の書き換えは、usilic-web自身のページからだけ受け付ける(別のサイトの
     ページから送らせない、common.phpのrequire_same_origin())。
   - 下のmacOSの設置は127.0.0.1だけで受け、このMacの中からしか開けない。
-    iPad等から開くならBasic認証(.htaccess)を効かせる。
+    iPad等から開くならBasic認証(.htaccess)を効かせる(「タブレット(iPad等)から開く」)。
 ただし、PHP・Apache自体の脆弱性(2026年10月のPHP2Shell等)はusilic-webでは防げない。
 修正版が出たら更新すること(macOS: sudo port selfupdate && sudo port upgrade outdated、
 Debian: sudo apt update && sudo apt upgrade)。
@@ -299,7 +299,52 @@ pkg install php84-posix)。
 
 phpに穴があると、apacheを通してホーム全体を読み書きされる。このマシンの中からだけ
 開く(127.0.0.1・Require local)ならmacOSと同じだが、iPad等に開くサーバーは
-www-data・wwwのまま(/srv/usilic-web/)にする方がよい。元に戻せば/srv/usilic-web/に戻る。
+www-data・wwwのまま(/srv/usilic-web/)にする方がよい。元に戻せば/srv/usilic-web/に戻る
+(その時の置き場の合わせ方は次の節)。
+
+タブレット(iPad等)から開く
+--------------------------
+(2026-12-08。)apacheはwww-data・wwwのまま(原稿置き場は/srv/usilic-web/)にし、Basic認証を
+効かせる(Debianの3.・4.、FreeBSDの3.のAuthType等の4行)。usilicの置き場
+~/.local/usilic-web/texts/は、原稿置き場へのシンボリックリンクにする。usilicから見ると本棚の本が
+全部手元にあるので、localhostの本は落とさずに開き、narou2epubで作ったEPUBもそのまま
+タブレットの本棚に出る(原稿置き場はグループが自分・2775なので自分も書ける)。apacheはホームに
+触れない。
+
+     mv ~/.local/usilic-web/texts/* /srv/usilic-web/texts/
+     rmdir ~/.local/usilic-web/texts
+     ln -s /srv/usilic-web/texts ~/.local/usilic-web/texts
+
+A. PCもタブレットもモデムルーター(Wi-Fi)の下にある時(多くの家)
+   同じLANなので、タブレットから http://PCのIPアドレス/usilic-web/ でそのまま開ける
+   (例: http://192.168.1.3/usilic-web/)。
+   - PCのIPアドレスを固定する。モデムルーターのDHCPの「固定割り当て(アドレス予約)」に
+     PCを登録する(PC側で固定してもよい)。変わるとタブレットのブックマークが外れる。
+   - モデムルーターでポート開放(ポート転送)をしない。しなければインターネットからは
+     届かない。Basic認証は、Wi-Fiにつなぐ来客等への備え。
+
+B. PCが自作のルーター(Linux)の奥にあり、タブレットはモデムルーターのWi-Fiの時
+   例: モデムルーター192.168.1.1、Linuxルーターはモデム側192.168.1.2・LAN側192.168.3.1、
+   PC(mpi)は192.168.3.18。タブレットからはPCへ直に届かないので、ルーターのapacheに
+   取り次がせる(リバースプロキシ)。usilic-webのページの中のリンクはどれも相対パスなので、
+   別の名前(/mpi/)の下でも動く。ルーター(Debian)で
+   /etc/apache2/conf-available/usilic-web-mpi.conf を作り:
+
+     ProxyPass        /mpi/usilic-web/ http://192.168.3.18/usilic-web/
+     ProxyPassReverse /mpi/usilic-web/ http://192.168.3.18/usilic-web/
+
+     sudo a2enmod proxy proxy_http
+     sudo a2enconf usilic-web-mpi
+     sudo systemctl restart apache2
+
+   タブレットから http://192.168.1.2/mpi/usilic-web/ を開く。Basic認証はPCのapacheの
+   ものがそのまま通る(ルーターは取り次ぐだけ)。ルーター自身の/usilic-web/もそのまま使える。
+
+家の外から開くなら、モデムルーターのポートを開けて公開するのではなく、自分の機械同士だけを
+つなぐVPN(Tailscale等)をPCとタブレットに入れ、http://PCの名前/usilic-web/ を開く。
+Google Drive等のクラウドに.epubを置いても読めるが、iPadでは「ブック」等のアプリで開くことに
+なり、usilic-webの記録・読んだ位置は使えない(読むだけの写し向き。共有リンクを「リンクを
+知っている全員」にしない)。
 
 usilicから開く
 --------------

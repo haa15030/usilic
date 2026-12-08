@@ -1315,6 +1315,22 @@ ad-hoc署名し直す(`codesign --force --deep -s -`、単体実行
 `CFBundleIconFile`を設定すれば、以後の`make app`で自動的に
 反映される。
 
+## usilic-webをタブレットから開く(2026-12-08)
+
+usilic-web(`src/web/`、iPadのSafariで原稿・EPUBを縦書きで読み、校閲箇所を記録するページ)の設置は`src/web/README`。タブレットから開く時の要点:
+
+- apacheは`www-data`(FreeBSDは`www`)のまま、原稿置き場は`/srv/usilic-web/texts`にし、Basic認証を効かせる。usilicの置き場`~/.local/usilic-web/texts`はそこへのシンボリックリンクにする(usilicで作ったEPUBがそのまま本棚に出て、apacheはホームに触れない):
+
+```key
+mv ~/.local/usilic-web/texts/* /srv/usilic-web/texts/
+rmdir ~/.local/usilic-web/texts
+ln -s /srv/usilic-web/texts ~/.local/usilic-web/texts
+```
+
+- **PCもタブレットもモデムルーター(Wi-Fi)の下にある時**(多くの家): タブレットから *http://PCのIPアドレス/usilic-web/*(例: `http://192.168.1.3/usilic-web/`)。PCのIPアドレスはモデムルーターのDHCPの固定割り当てで固定する。モデムルーターでポート開放はしない。
+- **PCが自作のルーター(Linux)の奥にある時**: ルーターのapacheに取り次がせる(`ProxyPass /mpi/usilic-web/ http://192.168.3.18/usilic-web/`等、`src/web/README`の「タブレット(iPad等)から開く」のB.)。
+- 家の外からは、ポートを開けずにTailscale等のVPNで。
+
 ## ソースを手元で変更する(公開時の方針、2026-11-01)
 
 **方針**: 公開後は、`src/cpp/tools/narou2epub.py`と`src/cpp/tools/narou2epub-assets/`(「小説家になろう」用の
