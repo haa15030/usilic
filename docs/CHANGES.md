@@ -33408,6 +33408,8 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1527. **doc/HELP.1・HELP_en.1: ユーザーが書き換えた原稿(EPUBモードの章等)からmake help-manで作り直したものをコミットした(2026-12-08)。** ユーザーが作り直して未コミットだったもの(doc/HELPはユーザーの編集も未コミットならコミットする申し合わせ)。HELP_en.1は日付だけ。
+
 1526. **src/web/README・docs/BUILD.md: usilic-webをタブレット(iPad等)から開く手順を書き足した(2026-12-08)。** 直接のユーザー依頼("READMEとBUILD.mdに書き足して。"、モデムルーターのWi-Fiのタブレットから、自作のLinuxルーターの奥のmpiや、モデムルーターの下のPCのapacheへつなぐ話の後)。
    - apacheはwww-data・wwwのまま(/srv/usilic-web/)にしてBasic認証を効かせ、~/.local/usilic-web/texts/を/srv/usilic-web/texts/へのシンボリックリンクにする(usilicで作ったEPUBがそのまま本棚に出て、apacheはホームに触れない。項目1525の「apacheを自分のユーザーで」はタブレットに開く時には勧めない)。
    - A. PCもタブレットもモデムルーターの下(多くの家): http://PCのIPアドレス/usilic-web/、IPはDHCPの固定割り当て、ポート開放はしない。B. 自作ルーターの奥: ルーターのapacheのProxyPassで/mpi/usilic-web/を取り次ぐ(ページの中のリンクは相対パスなので動く、Basic認証はPCのものが通る)。家の外はTailscale等のVPN、Google Drive等は読むだけの写し向き。
