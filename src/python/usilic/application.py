@@ -4925,11 +4925,76 @@ class Application:
             elif name == 'Pdf':
                 return self.start_shell_run(argv + [url], None, [], on_done=self.after_pdf)
             elif name == 'Epub':
+                if is_usilic_web_url(url):  # usilic-webの本棚・本(C++のopenUsilicWeb())
+                    return self.open_usilic_web(url)
                 return self.run_narou2epub(url)
         except OSError:
             self.show_transient_notice('Cannot run: ' + (argv[0] if argv else name))
             return False
         return True
+
+    def open_usilic_web(self, url):
+        """^Owの対処がEpubの時のusilic-web(src/web/)のURL(C++のopenUsilicWeb()、2026-12-08に移した)。本棚(本の名前の
+        無いURL)なら、サーバーの原稿の一覧(index.php?list=1)を一覧(WEB)に出し、選んだ本を落として開く。本のURL
+        (book.php?f=名前・read.php?f=名前)ならその本を直に。Basic認証は~/.netrcで(curl --netrc-optional)。"""
+        import urllib.parse
+        m = re.match(r'(https?://[^?#]*?usilic[-_/]web)[^?#]*(\?[^#]*)?', url, re.I)
+        if not m:
+            return False
+        base, query = m.group(1), m.group(2) or ''
+        name = re.search(r'(?:^\?|&)f=([^&]*)', query)
+        if name:
+            return self.fetch_usilic_web_book(base, urllib.parse.unquote(name.group(1)))
+        self.show_transient_notice('Reading...')
+        self.redraw()
+        self.notice = None
+        try:
+            result = subprocess.run(['curl', '-fsS', '--netrc-optional', base + '/index.php?list=1'],
+                                    capture_output=True, text=True, errors='replace')
+        except OSError:
+            self.show_transient_notice('curl: command not found')
+            return False
+        names = [line.rstrip('\r') for line in result.stdout.splitlines()]
+        names = [n for n in names if is_epub_file(n) or n.endswith('.txt')]
+        if result.returncode != 0 or not names:
+            self.show_transient_notice(('No books: ' if result.returncode == 0 else 'Cannot get: ') + base)
+            return False
+        return self.show_list(names, 'WEB', lambda item: self.fetch_usilic_web_book(base, item), False)
+
+    def fetch_usilic_web_book(self, base, name):
+        """usilic-webの本(.epub/.txt)を~/.local/usilic-web/texts/へ落として開く(C++のfetchUsilicWebBook())。localhostで
+        既にそこにあれば落とさない(macOS等の原稿置き場はそのディレクトリ、src/web/config.php・README)。"""
+        import urllib.parse
+        if not name or name.startswith('.') or '/' in name or not (is_epub_file(name) or name.endswith('.txt')):
+            self.show_transient_notice('Not a book: ' + name)
+            return False
+        directory = os.path.join(os.path.expanduser('~'), '.local', 'usilic-web', 'texts')
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, name)
+        local = re.match(r'https?://(localhost|127\.0\.0\.1|\[::1\])[:/]', base + '/', re.I)
+        if not (local and os.path.isfile(path)):
+            self.show_transient_notice('Downloading...')
+            self.redraw()
+            self.notice = None
+            part = os.path.join(directory, '.part-' + name)  # 落とし終えてから入れ替える
+            source = base + '/get.php?f=' + urllib.parse.quote(name, safe='')
+            try:
+                ok = subprocess.run(['curl', '-fsS', '--netrc-optional', '-o', part, source],
+                                    capture_output=True).returncode == 0
+            except OSError:
+                self.show_transient_notice('curl: command not found')
+                return False
+            if not ok:
+                if os.path.exists(part):
+                    os.remove(part)
+                self.show_transient_notice('Cannot get: ' + source)
+                return False
+            try:
+                os.replace(part, path)
+            except OSError:
+                self.show_transient_notice('Cannot write: ' + path)
+                return False
+        return self.open_path(path)
 
     def after_pdf(self, output):
         path = output[-1].strip() if output else ''
