@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1536. **docs/BUILD.md: FreeBSDのAbortで回り続ける時は、[Shell]で`/mnt`にzrootをつなぎ直してからexit**(2026-12-09)。項目1535の後、ユーザーから「Partitioning＞Shell＞exitで、以前はダウンロードへ進んだのに今はAbortになる」と報告があった。`/tmp/bsdinstall_log`には「mount: /mnt/dev: No such file or directory」と「mkdir: /mnt/usr: Read-only file system」(pkgbaseの段階)が出ていた。*ping pkg.freebsd.org* は通ったので、原因はネットではない。`/mnt`にzrootがマウントされておらず、USBメモリの書き込めない`/mnt`のままだった。そこで、[Restart]の後の[Shell]では何もせずにexitするのをやめ、次を書いた。
+    - *zpool list*(プールが無ければ*zpool import*)・*zfs mount -a*・`storage/fbsd-src`のマウント・fstabを空にする・*df*で確かめる、を貼ってからexitする。
+    - [Exit]を選んだ時に何が起こるか、[Restart]してもsshはつながったままでよいこと、理由は`/tmp/bsdinstall_log`で分かること。
+
 1535. **docs/BUILD.md: FreeBSDのインストーラで気づいた点を反映**(2026-12-09)。ユーザーが外付けSSDにFreeBSDを入れ直した時の報告から、次を直した。
     - *ifconfig -l* が`re0 rge0 lo0 ue0`の時、`ue0`(USBのイーサネット)ではつながらず、`re0`を使った。そのことを1.と<span style="color:#0097a7">Network Configuration</span>に書いた。
     - BUILD.htmlで「:*」の`*`が斜体の始まりとして読まれ、`*ssh root@IPアドレス*`まで斜体がずれていた。キーの部分だけを斜体にして(「*:\**」・「*]}*」・「*-=*」)、`*`はエスケープした。

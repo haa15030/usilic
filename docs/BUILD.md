@@ -681,8 +681,20 @@ zfs list -o name,mountpoint
 
 本体の画面で *exit* すると、ダウンロードと展開に進む。
 
-※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→<span style="color:#0097a7">Abort</span>で[Restart]。<span style="color:#0097a7">Keymap Selection</span>からやり直しになる。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。  
-※<span style="color:#0097a7">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Restart]で<span style="color:#0097a7">Keymap Selection</span>に戻るので、上と同じく<span style="color:#0097a7">Partitioning</span>で[Shell]→何もせず *exit* で進める。それでもまた<span style="color:#0097a7">Abort</span>になって同じ所を回る時は、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)ことが多い。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
+※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→<span style="color:#0097a7">Abort</span>で[Restart]。<span style="color:#0097a7">Keymap Selection</span>からやり直しになる。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選び、sshで下を貼ってから *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。  
+※<span style="color:#0097a7">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Exit]はインストーラを終えるだけ(`login:`に*root*で入り、*bsdinstall*で始め直せる)なので、[Restart]でよい。[Restart]は再起動ではないので、sshはつながったままでよい。<span style="color:#0097a7">Keymap Selection</span>に戻るので、<span style="color:#0097a7">Partitioning</span>で[Shell]を選び、**`/mnt`にzrootがつながっているかを確かめてから** *exit* する。何もせず *exit* すると、`/mnt`がUSBメモリの書き込めない`/mnt`のままのことがあり、`/tmp/bsdinstall_log`に「mount: /mnt/dev: No such file or directory」「mkdir: /mnt/usr: Read-only file system」と出て、また<span style="color:#0097a7">Abort</span>になって同じ所を回る(2026-12-09):
+
+```key
+zpool list
+zfs mount -a
+mkdir -p /mnt/usr/src
+mount -t zfs storage/fbsd-src /mnt/usr/src
+: > /tmp/bsdinstall_etc/fstab
+df -h /mnt /mnt/usr/src
+```
+
+(*zpool list* に`zroot`・`storage`が無ければ、*zfs mount -a* の前に *zpool import -f -o altroot=/mnt zroot* と *zpool import -f storage*。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
+※<span style="color:#0097a7">Abort</span>の理由は、sshで *tail -40 /tmp/bsdinstall_log* を見ると分かる。上のほか、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)こともある。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
 
