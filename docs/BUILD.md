@@ -768,7 +768,7 @@ Add another user? (yes/no) [no]:
 <span style="color:#0097a7">Final Configuration</span> ＞  
 **Finish Apply configuration and exit installer** ＞ [Select]
 
-3\. <span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**)。UEFIの起動のため、`loader.efi`をEFIシステム区画(p2、名前`EFI`)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):
+3\. <span style="color:#0097a7">Final Configuration</span> ＞ [Finish] ＞ <span style="color:#0097a7">Manual Configuration</span>が出たら、まだ答えずに、sshで:
 
 ```key
 echo 'zfs_load="YES"' >> /mnt/boot/loader.conf
@@ -778,11 +778,35 @@ mount -t msdosfs /dev/gpt/EFI /tmp/efi
 mkdir -p /tmp/efi/EFI/freebsd
 cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
 umount /tmp/efi
+```
+
+SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、続けてsshで:
+
+```key
+cat >> /mnt/boot/loader.conf <<'EOF'
+kern.cam.boot_delay="10000"
+hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
+hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
+hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
+hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
+EOF
+```
+
+書けたかを確かめる:
+
+```key
 cat /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable
 ```
 
-(最後の2行で、書けたかを確かめる。USBのケースでつないでいる時は、`kern.cam.boot_delay="10000"`とquirkの4行も`/mnt/boot/loader.conf`へ(下の「注意点」))。本体の画面で<span style="color:#0097a7">Manual Configuration</span>は[No]、<span style="color:#0097a7">Complete</span> ＞ [Reboot]。本体の画面の[Yes]で書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
+`zfs_load="YES"`(USBの時はその下に5行)と`zfs_enable: YES`が出ればよい。本体の画面で<span style="color:#0097a7">Manual Configuration</span> ＞ [No] ＞ <span style="color:#0097a7">Complete</span> ＞ [Reboot]。
+
+3.の解説:
+
+- [Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、それより前に書いた分は消える。そのため[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間に書く。
+- sshで入っているのはインストーラ自身(USBメモリのシステム)で、入れたシステムは`/mnt`の下にある。そのため`/mnt`・`-R /mnt`を付ける。外すとインストーラの方に書いてしまい、入れたシステムには残らない。逆に、本体の画面で<span style="color:#0097a7">Manual Configuration</span>に[Yes]と答えて書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
+- `loader.efi`をEFIシステム区画(p2、名前`EFI`)へ写すのは、UEFIで起動するため。BIOSだけの機械でも、UEFIの機械につなぎ替えた時のために写しておく。
+- `kern.cam.boot_delay`は、USBのディスクが見えるまで待つため。quirkの4行は、ケースがUSBから落ちないようにするため(下の「注意点」のRTL9210の所。`0x0bda 0x9210`はRTL9210の番号で、別のケースなら *usbconfig* で調べた番号に)。
 
 ※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで *ssh-keygen -R IPアドレス* を実行してから入り直す(初めの「Are you sure you want to continue connecting」は *yes*)。
 

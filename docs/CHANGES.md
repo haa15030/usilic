@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1543. **docs/BUILD.md: FreeBSDの1.の3.を、やることを先に、解説を後にまとめた**(2026-12-09)。ユーザーから「3.がやや意味不明」と指摘があった。
+    - 「`/mnt`を外して打つと…」「本体の画面の[Yes]で書く時は…」等の解説が、コピペする手順の間に紛れ込んでいて、何をすればよいか分かりにくかった。
+    - 「USBのケースの時は`kern.cam.boot_delay`とquirkの4行も(下の「注意点」)」は、注意点のどこを見ればよいか分からなかった。
+    - そこで次のように並べ直した。sshで貼るブロック、USBのケースの時に続けて貼るブロック(`cat >> /mnt/boot/loader.conf`で5行を書く、注意点を見に行かずに済む)、確かめるブロック、本体の画面での答え方。解説はその後に「3.の解説」として箇条書きにまとめた。
+    - ユーザーは、利用者の目で書くBUILD_.txtを試しに書くつもり(年内には終わらないかもしれない)。
+
 1542. **docs/BUILD.md: [Packages]の時は、srcを<span style="color:#0097a7">Select System Components</span>で選ぶ**(2026-12-09)。ユーザーがダウンロードの前の画面で「srcもチェック?」と聞いた。srcを選ぶことは<span style="color:#0097a7">Select Installation type</span>の所にしか書いていなかったので、*exit*の後の画面として<span style="color:#0097a7">Select System Components</span>の行を足した。
 
 1541. **docs/BUILD.md: `resolv.conf`は*dhclient*では書かれず、手で書いた**(2026-12-09)。項目1540の手順(*dhclient re0*をし直す)を試すと、アドレスは取れたが`/etc/resolv.conf`は空のままだった。
