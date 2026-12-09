@@ -155,8 +155,8 @@ Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
 
 | 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
 |---|---|---|---|
-| p1 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく) |
-| p2 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく) |
+| p1 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく。ディスクの上ではp2の後) |
+| p2 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。ディスクの先頭) |
 | p3 | 14G | debian | Debian(ext4) |
 | p4 | 14G | ubuntu | Ubuntu(ext4) |
 | p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
@@ -242,7 +242,7 @@ sgdisk -Z /dev/sda
 ```
 
 ```key
-sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+sgdisk -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
 ```
 
 ```key
@@ -250,6 +250,16 @@ mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
 ```
 
 (`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
+
+※p2(biosboot)を先に作り、ディスクの**先頭**に置く(番号はp1がEFIのまま)。UbuntuのServer版のインストーラは、BIOSで起動した時、biosbootの区画がディスクの先頭に無いと、SSDの行に **Use As Boot Device** を出さず(Info・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの`get_boot_device_plan_bios()`は「最初の区画が`bios_grub`」でなければ、先頭に空きを作れる時だけ使える)。
+
+※前の行(p1のEFIを先頭に作る形)で切ってDebianまで入れてしまった時は、p1とp2だけ作り直す(p3以降はそのまま。p1は空、p2のDebianのGRUBは次のUbuntuが置き換える)。先に *sgdisk -p /dev/sda* で、p1が`2048`から、p2が`1052671`までなのを確かめてから:
+
+```key
+sgdisk -d 1 -d 2 /dev/sda && sgdisk -n 2:2048:4095 -t 2:ef02 -c 2:biosboot -n 1:4096:1052671 -t 1:ef00 -c 1:EFI /dev/sda && mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
+```
+
+(UbuntuのServer版のインストーラの中のシェルから切った時は、*reboot* してインストーラを始めからやり直す。インストーラは起動した時のディスクの様子を覚えているため)
 
 #### Debian 13(netinstのISO)
 

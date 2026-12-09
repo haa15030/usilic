@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1533. **docs/BUILD.md: 128GBのSSDの区画で、biosboot(p2)をディスクの先頭に置くようにした(2026-12-09)。** ユーザーの報告("AVAILABLE DEVICEの`1RealtekRTL9210_NVME local disk 119.242G`を選ぶと「(close)、Info、Reformat」しかなく"、項目1532でUse As Boot Deviceを勧めた後)。
+   - 原因: subiquity(canonical/subiquityのsubiquity/common/storage/boot.pyの`get_boot_device_plan_bios()`)は、GPTのディスクでは最初の区画が`bios_grub`ならそれを使い、そうでなければ先頭に1MiBの空きを作れる時だけBoot Deviceにできる。p1(EFI)を先頭にしてディスクを使い切っていたので、Use As Boot Deviceが出ず、[Done]も選べなかった。
+   - `sgdisk`の行を`-n 2:0:+1M …biosboot -n 1:0:+512M …EFI`の順にした(番号はそのまま、ディスクの上でp2が先)。区画の表にも書いた。
+   - 前の形でDebianまで入れた時のために、p1・p2だけを消して`-n 2:2048:4095`・`-n 1:4096:1052671`で作り直し、p1を`mkfs.vfat`する行を足した(インストーラの中のシェルから切った時はreboot)。
+
 1532. **docs/BUILD.md: UbuntuのServer版のStorage configurationで、区画の名前が出ないこと・[Done]はBoot Deviceと`/`の両方を決めるまで選べないことを書いた(2026-12-09)。** ユーザーの報告("Strage configurationでは`ubuntu`の区画名が出ないので`partition 4  existing, already formatted as ext4, not mounted  14.000G`を選択＞…＞/＞Save のあとDoneが選べない。")。
    - [Done]が選べないのは、SSDのディスクの行でUse As Boot Deviceをしていないためと見た(subiquityはブート先と`/`の両方を求める。未確認、ユーザーに試してもらう)。手順をディスクの行で*Enter*＞Use As Boot Device、p4の行で*Enter*＞Editの形に書き直した。
 
