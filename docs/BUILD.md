@@ -648,7 +648,7 @@ ifconfig re0 | grep 'inet '
 <span style="color:#0097a7">Network or Offline Installation</span> ＞ **Network** ＞ [OK]
 
 <span style="color:#0097a7">Network Configuration</span> ＞ **re0 RTL8111**等(環境による。上の *ifconfig -l* でつながったもの。`ue0`は選ばない) ＞ [Auto] ＞  
-<span style="color:#0097a7">Resolver Configuration</span> ＞ 「Search」は空白のまま *Enter*
+<span style="color:#0097a7">Resolver Configuration</span> ＞ 「Search」は空白のまま *Enter*(「IPv4 DNS #1」にルーター等のアドレスが入っていること。空のまま進むと名前が引けず、下の「Updating repositories failed」になる)
 
 <span style="color:#0097a7">Partitioning</span> ＞ [Shell]。*gpart show -l da1* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから(USBの外付けSSDは`da1`等、内蔵のSATAのSSDは`ada0`、NVMeは`nda0`)、sshで下を貼る。下のコマンドは区画を`/dev/gpt/fbsdroot`・`/dev/gpt/storage`(名前)で指すので、`da1`等の装置の名前は確かめたり書き換えたりしなくてよい:
 
@@ -697,6 +697,7 @@ df -h /mnt /mnt/usr/src
 ```
 
 (Abortの後はプールが外れて(exportされて)いて、*zpool list* が「no pools available」と言うことがある(2026-12-09)。その時は2・3行目が*zpool import*でつなぎ直す。2・3行目が「no such pool available」と言う時は、プールがまだ作られていない(*zpool import -d /dev/gpt* でも何も出ない)ので、上の *zpool create* から貼り直す。*zpool import -d /dev/gpt* に、`UNAVAIL`・`invalid label`のプール(`storage`の中が`gpt/fbsdroot`のように名前と区画が食い違うもの)が出るのは、区画を切り直す前のプールの残りで、つなげない。*zpool labelclear -f /dev/gpt/fbsdroot* と *zpool labelclear -f /dev/gpt/storage* で消してから *zpool create* する(2026-12-09)。*ls /dev/gpt* に`fbsdroot`・`storage`が無ければ、SSDがUSBから落ちている(*dmesg | tail* に`disconnected`。下の「注意点」のRTL9210のquirkを足して挿し直す)。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
+※「Updating repositories failed, try again?」で、`/tmp/bsdinstall_log`に「Transient resolver failure」と出て、*cat /etc/resolv.conf* が空の時は、名前が引けていない([Restart]の後の<span style="color:#0097a7">Resolver Configuration</span>でDNSが空になった時、2026-12-09)。[No]は押さずに、sshで *dhclient re0* をし直し(`re0`はつながっているNIC)、*cat /etc/resolv.conf* に`nameserver`の行が出たら *cp /etc/resolv.conf /tmp/bsdinstall_etc/resolv.conf*(入れた先の`/etc/resolv.conf`になる)、*fetch -o /dev/null https://pkg.freebsd.org/* が通ってから[Yes]。  
 ※<span style="color:#0097a7">Abort</span>の理由は、sshで *tail -40 /tmp/bsdinstall_log* を見ると分かる。上のほか、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)こともある。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
