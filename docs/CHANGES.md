@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1539. **docs/BUILD.md: 区画を切り直す前のプールの残りは*zpool labelclear*してから*zpool create***(2026-12-09)。項目1538の後、*zpool import -d /dev/gpt*に`UNAVAIL`のプールが2つ出た。
+    - `storage`の中身が`gpt/fbsdroot  invalid label`、`zroot`の中身が`gpt/storage  invalid label`で、名前と区画が食い違っていた。区画を切り直す前のZFSのラベルが残っていて、つなげない。
+    - そのため、*zpool labelclear -f* で2つの区画のラベルを消してから*zpool create*する、と書き足した。
+
 1538. **docs/BUILD.md: *zpool import*でも見つからなければ、プールは作られていないので*zpool create*から**(2026-12-09)。項目1537の手順で、`/dev/gpt`に`fbsdroot`・`storage`はあるのに「cannot import 'zroot': no such pool available」と出た。そのため、プールがまだ作られていない時は上の*zpool create*から貼り直す、と書き足した。
 
 1537. **docs/BUILD.md: Abortの後はプールが外れていることがあるので、[Shell]で*zpool import*し直す**(2026-12-09)。項目1536の手順をユーザーが試したところ、*zpool list* が「no pools available」と言った。Abortの後でプールがexportされていて、*zfs mount -a* では何もつながらなかった。そこで手順を次のように直した。
