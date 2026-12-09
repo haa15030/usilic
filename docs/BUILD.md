@@ -259,7 +259,7 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 
 インストーラは**English**の**テキストのインストーラ(Install)**で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M。Graphical installは画面のモードによっては真っ暗のままになった、2026-12-09)。日本語のロケール・時刻は2.のスクリプトが設定する。テキストのインストーラでは、選ぶ所は *↑*・*↓* で動いて *Enter*、[Go Back]・[Continue]等へは *Tab* で移る。
 
-<span style="color:#e95420">GNU GRUB</span> ＞ **Install** ＞ *Space*
+<span style="color:#e95420">GNU GRUB</span> ＞ **Install** ＞ 「Undefined video mode number: 314 Press \<ENTER\> to see video modes available, \<SPACE\> to continue, or wait 30 sec」と出たら *Space*(30秒待ってもよい。BIOSで起動したインストーラが求める画面のモードを、グラフィックのカードが持っていないということ。Installでも出る)
 
 <span style="color:#e95420">Select a language</span> ＞ 「Language:」**English**
 
