@@ -33408,6 +33408,8 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1542. **docs/BUILD.md: [Packages]の時は、srcを<span style="color:#0097a7">Select System Components</span>で選ぶ**(2026-12-09)。ユーザーがダウンロードの前の画面で「srcもチェック?」と聞いた。srcを選ぶことは<span style="color:#0097a7">Select Installation type</span>の所にしか書いていなかったので、*exit*の後の画面として<span style="color:#0097a7">Select System Components</span>の行を足した。
+
 1541. **docs/BUILD.md: `resolv.conf`は*dhclient*では書かれず、手で書いた**(2026-12-09)。項目1540の手順(*dhclient re0*をし直す)を試すと、アドレスは取れたが`/etc/resolv.conf`は空のままだった。
     - *printf 'nameserver 192.168.3.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf*で手で書くと、*fetch https://pkg.freebsd.org/*が通った。
     - `/tmp/bsdinstall_etc/resolv.conf`へ写すと「identical (not copied)」と言われた。`/etc/resolv.conf`がそちらを指しているためで、写す手順は消した。
