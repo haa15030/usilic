@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1541. **docs/BUILD.md: `resolv.conf`は*dhclient*では書かれず、手で書いた**(2026-12-09)。項目1540の手順(*dhclient re0*をし直す)を試すと、アドレスは取れたが`/etc/resolv.conf`は空のままだった。
+    - *printf 'nameserver 192.168.3.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf*で手で書くと、*fetch https://pkg.freebsd.org/*が通った。
+    - `/tmp/bsdinstall_etc/resolv.conf`へ写すと「identical (not copied)」と言われた。`/etc/resolv.conf`がそちらを指しているためで、写す手順は消した。
+
 1540. **docs/BUILD.md: 「Updating repositories failed」で`/etc/resolv.conf`が空の時は、*dhclient*をし直してから[Yes]**(2026-12-09)。項目1539の後、プールを作り直して*exit*すると「Updating repositories failed, try again?」が出た。
     - `/tmp/bsdinstall_log`には「Transient resolver failure」が出ていて、*cat /etc/resolv.conf* は空だった。その前の*ping pkg.freebsd.org*は通っていたので、[Restart]の後の<span style="color:#0097a7">Resolver Configuration</span>でDNSが空のまま書かれたとみられる。
     - そこで次を書いた。<span style="color:#0097a7">Resolver Configuration</span>では「IPv4 DNS #1」が入っていることを確かめる。空になった時は[No]を押さずに、sshで*dhclient re0*をし直し、`/tmp/bsdinstall_etc/resolv.conf`へも写し、*fetch*で確かめてから[Yes]を押す。
