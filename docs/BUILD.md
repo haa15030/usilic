@@ -696,7 +696,7 @@ mount -t zfs storage/fbsd-src /mnt/usr/src
 df -h /mnt /mnt/usr/src
 ```
 
-(Abortの後はプールが外れて(exportされて)いて、*zpool list* が「no pools available」と言うことがある(2026-12-09)。その時は2・3行目が*zpool import*でつなぎ直す。*ls /dev/gpt* に`fbsdroot`・`storage`が無ければ、SSDがUSBから落ちている(*dmesg | tail* に`disconnected`。下の「注意点」のRTL9210のquirkを足して挿し直す)。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
+(Abortの後はプールが外れて(exportされて)いて、*zpool list* が「no pools available」と言うことがある(2026-12-09)。その時は2・3行目が*zpool import*でつなぎ直す。2・3行目が「no such pool available」と言う時は、プールがまだ作られていない(*zpool import -d /dev/gpt* でも何も出ない)ので、上の *zpool create* から貼り直す。*ls /dev/gpt* に`fbsdroot`・`storage`が無ければ、SSDがUSBから落ちている(*dmesg | tail* に`disconnected`。下の「注意点」のRTL9210のquirkを足して挿し直す)。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
 ※<span style="color:#0097a7">Abort</span>の理由は、sshで *tail -40 /tmp/bsdinstall_log* を見ると分かる。上のほか、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)こともある。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
