@@ -155,8 +155,8 @@ Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
 
 | 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
 |---|---|---|---|
-| p1 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく。ディスクの上ではp2の後) |
-| p2 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。ディスクの先頭) |
+| p1 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。1番でディスクの先頭、下の※) |
+| p2 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく) |
 | p3 | 14G | debian | Debian(ext4) |
 | p4 | 14G | ubuntu | Ubuntu(ext4) |
 | p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
@@ -242,21 +242,29 @@ sgdisk -Z /dev/sda
 ```
 
 ```key
-sgdisk -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+sgdisk -n 1:0:+1M -t 1:ef02 -c 1:biosboot -n 2:0:+512M -t 2:ef00 -c 2:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
 ```
 
 ```key
-mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
+mkfs.vfat -F 32 -n EFI /dev/sda2 && sgdisk -p /dev/sda
 ```
 
 (`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
 
-※p2(biosboot)を先に作り、ディスクの**先頭**に置く(番号はp1がEFIのまま)。UbuntuのServer版のインストーラは、BIOSで起動した時、biosbootの区画がディスクの先頭に無いと、SSDの行に **Use As Boot Device** を出さず(Info・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの`get_boot_device_plan_bios()`は「最初の区画が`bios_grub`」でなければ、先頭に空きを作れる時だけ使える)。
+※biosbootは**1番の区画で、ディスクの先頭**に置く。UbuntuのServer版のインストーラ(subiquity)は、BIOSで起動した時、既にある区画は**番号の順**に見て、1番目の区画が`bios_grub`(biosboot)でなければ、SSDの行の **Use As Boot Device** を薄字にして選ばせず(またはInfo・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの`get_boot_device_plan_bios()`と、既定の`storage_version`1の`find_disk_gaps_v1()`)。ディスクの上で先頭にあっても、番号が2なら使えなかった。
 
-※前の行(p1のEFIを先頭に作る形)で切ってDebianまで入れてしまった時は、p1とp2だけ作り直す(p3以降はそのまま。p1は空、p2のDebianのGRUBは次のUbuntuが置き換える)。先に *sgdisk -p /dev/sda* で、p1が`2048`から、p2が`1052671`までなのを確かめてから:
+※2026-12-09より前の行(p1がEFI、p2がbiosboot)で切ってDebianまで入れてしまった時は、p1とp2だけ直す(p3以降・Debianはそのまま。EFIの区画は空、biosbootのDebianのGRUBは次のUbuntuが置き換える)。*sgdisk -p /dev/sda* で、biosboot(`EF02`)の行の「Start」を見る。
+
+`2048`なら(ディスクの上では先頭で、番号だけ2)、番号を入れ替えるだけ(中身はそのまま):
 
 ```key
-sgdisk -d 1 -d 2 /dev/sda && sgdisk -n 2:2048:4095 -t 2:ef02 -c 2:biosboot -n 1:4096:1052671 -t 1:ef00 -c 1:EFI /dev/sda && mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
+sgdisk -r 1:2 /dev/sda && sgdisk -p /dev/sda
+```
+
+`1050624`なら(EFIが先頭)、2つとも作り直す:
+
+```key
+sgdisk -d 1 -d 2 /dev/sda && sgdisk -n 1:2048:4095 -t 1:ef02 -c 1:biosboot -n 2:4096:1052671 -t 2:ef00 -c 2:EFI /dev/sda && mkfs.vfat -F 32 -n EFI /dev/sda2 && sgdisk -p /dev/sda
 ```
 
 (UbuntuのServer版のインストーラの中のシェルから切った時は、*reboot* してインストーラを始めからやり直す。インストーラは起動した時のディスクの様子を覚えているため)
@@ -342,7 +350,7 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
 
-<span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞  
+<span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べない時は、上の「区画を全部切る」の※) ＞  
 p4の行を選んで *Enter* ＞ **Edit** ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
 
 ※区画の名前(`ubuntu`等)は出ない。p4は`partition 4  existing, already formatted as ext4, not mounted  14.000G`のように番号と大きさで出る(2026-12-09)。  
@@ -531,7 +539,7 @@ lightdmのログイン画面でログインし、Xfceに入る。
 
 ### BIOSとUEFIの両方で起動できるようにする
 
-SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(EFIシステム区画)とp2(biosboot)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:
+SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(biosboot)とp2(EFIシステム区画)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:
 
 **UEFIで入れた時に、BIOSの起動を足す**(2026-12-07、Z390UDの外付けSSDで確かめた):
 
@@ -550,7 +558,7 @@ apt-get install -y grub-efi-amd64-bin
 ```
 
 ```key
-mkdir -p /mnt/esp && mount /dev/sda1 /mnt/esp
+mkdir -p /mnt/esp && mount /dev/sda2 /mnt/esp
 ```
 
 ```key
@@ -740,7 +748,7 @@ Add another user? (yes/no) [no]:
 <span style="color:#0097a7">Final Configuration</span> ＞  
 **Finish Apply configuration and exit installer** ＞ [Select]
 
-3\. <span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**)。UEFIの起動のため、`loader.efi`をEFIシステム区画(p1)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):
+3\. <span style="color:#0097a7">Final Configuration</span>の[Finish]は`/etc/rc.conf`と`/boot/loader.conf`を書き直すので、設定は[Finish]の後、<span style="color:#0097a7">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは`/mnt`の下にある(**下の`/mnt`を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない**)。UEFIの起動のため、`loader.efi`をEFIシステム区画(p2、名前`EFI`)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):
 
 ```key
 echo 'zfs_load="YES"' >> /mnt/boot/loader.conf

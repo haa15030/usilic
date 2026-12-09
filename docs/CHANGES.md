@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1534. **docs/BUILD.md: 128GBのSSDの区画を、p1をbiosboot(先頭)・p2をEFIにした(2026-12-09)。** ユーザーの報告("`Use AAs Boot Device`は薄地のままで選べない。"、項目1533でbiosbootをディスクの先頭に動かし、番号はp2のままにした後。`sgdisk -p`ではbiosbootがStart 2048、インストーラはBIOS、subiquityのログでもsdc2が`flag='bios_grub'`・offset 1048576)。
+   - 原因(subiquityのソースから): Use As Boot Deviceの可否はcan_be_boot_device()→get_boot_device_plan_bios()で、`parts_and_gaps()`の最初が`bios_grub`の区画かを見る。既定の`storage_version`は1で、その`find_disk_gaps_v1()`はディスクの上の位置ではなく区画の並び(`device._partitions`、番号の順)のまま返す。既にある区画(preserve)は動かせないので、1番がEFIだとNoneになり薄字になる。項目1533の「ディスクの上で先頭」では足りなかった(番号の順と見たのはログの並びからで、Ubuntuの画面ではまだ確かめていない)。
+   - sgdiskの行を`-n 1:0:+1M …biosboot -n 2:0:+512M …EFI`に、`mkfs.vfat`を`/dev/sda2`に。区画の表、Storage configuration、BIOSとUEFIの両方で起動の`mount /dev/sda2`、FreeBSDのloader.efiの写し先の説明も合わせた。
+   - 前の形で切った時の直し方: biosbootのStartが2048なら`sgdisk -r 1:2`(番号の入れ替え)、1050624なら2つとも作り直す。
+
 1533. **docs/BUILD.md: 128GBのSSDの区画で、biosboot(p2)をディスクの先頭に置くようにした(2026-12-09)。** ユーザーの報告("AVAILABLE DEVICEの`1RealtekRTL9210_NVME local disk 119.242G`を選ぶと「(close)、Info、Reformat」しかなく"、項目1532でUse As Boot Deviceを勧めた後)。
    - 原因: subiquity(canonical/subiquityのsubiquity/common/storage/boot.pyの`get_boot_device_plan_bios()`)は、GPTのディスクでは最初の区画が`bios_grub`ならそれを使い、そうでなければ先頭に1MiBの空きを作れる時だけBoot Deviceにできる。p1(EFI)を先頭にしてディスクを使い切っていたので、Use As Boot Deviceが出ず、[Done]も選べなかった。
    - `sgdisk`の行を`-n 2:0:+1M …biosboot -n 1:0:+512M …EFI`の順にした(番号はそのまま、ディスクの上でp2が先)。区画の表にも書いた。

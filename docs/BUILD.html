@@ -101,7 +101,7 @@ make usilic</code></pre>
 <p>手順(1.)の表記の区別(FreeBSDと同じ。インストーラの画面の色に合わせて、設定項目名だけ色を変えてある):</p>
 <ul><li><span class="item-orange">設定項目名</span></li><li><strong>選択対象のハイライト表示</strong></li><li><code>自分で決めてよい値</code></li><li><em>キー入力</em></li><li>[Enterで選択]</li><li>「表示文字列」</li></ul>
 <h3>1. インストーラー</h3>
-<div class="table"><table><thead><tr><th>区画</th><th>大きさ</th><th>名前(GPTのラベル)</th><th>中身</th></tr></thead><tbody><tr><td>p1</td><td>512M</td><td>EFI</td><td>EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく。ディスクの上ではp2の後)</td></tr><tr><td>p2</td><td>1M</td><td>biosboot</td><td>BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。ディスクの先頭)</td></tr><tr><td>p3</td><td>14G</td><td>debian</td><td>Debian(ext4)</td></tr><tr><td>p4</td><td>14G</td><td>ubuntu</td><td>Ubuntu(ext4)</td></tr><tr><td>p5</td><td>10G</td><td>fbsdroot</td><td>FreeBSD(ZFSのプール<code>zroot</code>)</td></tr><tr><td>p6</td><td>残り(約81G)</td><td>storage</td><td>STRAGE(ZFSのプール<code>storage</code>)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>区画</th><th>大きさ</th><th>名前(GPTのラベル)</th><th>中身</th></tr></thead><tbody><tr><td>p1</td><td>1M</td><td>biosboot</td><td>BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。1番でディスクの先頭、下の※)</td></tr><tr><td>p2</td><td>512M</td><td>EFI</td><td>EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく)</td></tr><tr><td>p3</td><td>14G</td><td>debian</td><td>Debian(ext4)</td></tr><tr><td>p4</td><td>14G</td><td>ubuntu</td><td>Ubuntu(ext4)</td></tr><tr><td>p5</td><td>10G</td><td>fbsdroot</td><td>FreeBSD(ZFSのプール<code>zroot</code>)</td></tr><tr><td>p6</td><td>残り(約81G)</td><td>storage</td><td>STRAGE(ZFSのプール<code>storage</code>)</td></tr></tbody></table></div>
 <ul><li>大きさはGiB(sgdiskの<code>G</code>)。14GiBなのは、U.shの<code>-m</code>がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(<code>ROOT_GB=14</code>。Debianのインストーラでは「15.0 GB」と出る)。</li><li>STRAGEをこのSSDの中に取るのは、U.shのテンプレート(<code>-d</code>・<code>-s</code>で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。</li><li>起動は<strong>UbuntuのGRUB</strong>で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで<code>/boot/loader</code>を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため<strong>Debianを先に、Ubuntuを後に</strong>入れる(区画もその順にp3・p4)。</li><li>スワップは作らない。Ubuntuのインストーラは<code>/swap.img</code>を作るが、U.shの<code>-u</code>が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。</li></ul>
 <h4>区画を全部切る</h4>
 <p>UbuntuのUSBで起動する。<code>sgdisk</code>の行は長く打ち間違えやすいので、<strong>別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする</strong>。USBがServer版のISOかDesktop版のISOかで、sshで入れるようにする手順が違う。</p>
@@ -129,12 +129,15 @@ make usilic</code></pre>
 <pre class="key"><code>lsblk -o NAME,SIZE,TRAN,MODEL</code></pre>
 <p><strong>入れるSSDの名前をここで必ず確かめる。以下の<code>/dev/sda</code>を間違えると、そのディスク(Windowsの内蔵SSD・USBのメモリ等)の中身が全部消える</strong>。大きさ(128GBなら<code>119.2G</code>等)・TRAN(<code>sata</code>・<code>usb</code>・<code>nvme</code>)・MODELで見分ける。<code>sda</code>でなければ、下の3つの行の<code>/dev/sda</code>をその名前に直してから実行する(NVMeなら<code>nvme0n1</code>で、区画は<code>nvme0n1p1</code>等)。</p>
 <pre class="key"><code>sgdisk -Z /dev/sda</code></pre>
-<pre class="key"><code>sgdisk -n 2:0:+1M -t 2:ef02 -c 2:biosboot -n 1:0:+512M -t 1:ef00 -c 1:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda</code></pre>
-<pre class="key"><code>mkfs.vfat -F 32 -n EFI /dev/sda1 &amp;&amp; sgdisk -p /dev/sda</code></pre>
+<pre class="key"><code>sgdisk -n 1:0:+1M -t 1:ef02 -c 1:biosboot -n 2:0:+512M -t 2:ef00 -c 2:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda</code></pre>
+<pre class="key"><code>mkfs.vfat -F 32 -n EFI /dev/sda2 &amp;&amp; sgdisk -p /dev/sda</code></pre>
 <p>(<code>a504</code>はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)</p>
-<p class="note">※p2(biosboot)を先に作り、ディスクの<strong>先頭</strong>に置く(番号はp1がEFIのまま)。UbuntuのServer版のインストーラは、BIOSで起動した時、biosbootの区画がディスクの先頭に無いと、SSDの行に <strong>Use As Boot Device</strong> を出さず(Info・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの<code>get_boot_device_plan_bios()</code>は「最初の区画が<code>bios_grub</code>」でなければ、先頭に空きを作れる時だけ使える)。</p>
-<p class="note">※前の行(p1のEFIを先頭に作る形)で切ってDebianまで入れてしまった時は、p1とp2だけ作り直す(p3以降はそのまま。p1は空、p2のDebianのGRUBは次のUbuntuが置き換える)。先に <em>sgdisk -p /dev/sda</em> で、p1が<code>2048</code>から、p2が<code>1052671</code>までなのを確かめてから:</p>
-<pre class="key"><code>sgdisk -d 1 -d 2 /dev/sda &amp;&amp; sgdisk -n 2:2048:4095 -t 2:ef02 -c 2:biosboot -n 1:4096:1052671 -t 1:ef00 -c 1:EFI /dev/sda &amp;&amp; mkfs.vfat -F 32 -n EFI /dev/sda1 &amp;&amp; sgdisk -p /dev/sda</code></pre>
+<p class="note">※biosbootは<strong>1番の区画で、ディスクの先頭</strong>に置く。UbuntuのServer版のインストーラ(subiquity)は、BIOSで起動した時、既にある区画は<strong>番号の順</strong>に見て、1番目の区画が<code>bios_grub</code>(biosboot)でなければ、SSDの行の <strong>Use As Boot Device</strong> を薄字にして選ばせず(またはInfo・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの<code>get_boot_device_plan_bios()</code>と、既定の<code>storage_version</code>1の<code>find_disk_gaps_v1()</code>)。ディスクの上で先頭にあっても、番号が2なら使えなかった。</p>
+<p class="note">※2026-12-09より前の行(p1がEFI、p2がbiosboot)で切ってDebianまで入れてしまった時は、p1とp2だけ直す(p3以降・Debianはそのまま。EFIの区画は空、biosbootのDebianのGRUBは次のUbuntuが置き換える)。<em>sgdisk -p /dev/sda</em> で、biosboot(<code>EF02</code>)の行の「Start」を見る。</p>
+<p><code>2048</code>なら(ディスクの上では先頭で、番号だけ2)、番号を入れ替えるだけ(中身はそのまま):</p>
+<pre class="key"><code>sgdisk -r 1:2 /dev/sda &amp;&amp; sgdisk -p /dev/sda</code></pre>
+<p><code>1050624</code>なら(EFIが先頭)、2つとも作り直す:</p>
+<pre class="key"><code>sgdisk -d 1 -d 2 /dev/sda &amp;&amp; sgdisk -n 1:2048:4095 -t 1:ef02 -c 1:biosboot -n 2:4096:1052671 -t 2:ef00 -c 2:EFI /dev/sda &amp;&amp; mkfs.vfat -F 32 -n EFI /dev/sda2 &amp;&amp; sgdisk -p /dev/sda</code></pre>
 <p>(UbuntuのServer版のインストーラの中のシェルから切った時は、<em>reboot</em> してインストーラを始めからやり直す。インストーラは起動した時のディスクの様子を覚えているため)</p>
 <h4>Debian 13(netinstのISO)</h4>
 <p><strong>BIOS(CSM)で起動して入れる</strong>(マザーボードの設定でCSMを有効にし、USBの起動メニューで「UEFI:」の付かない方を選ぶ)。UEFIのインストーラは、入れる先とは別のディスク(Windowsの内蔵SSD等)でも既にあるEFIシステム区画へGRUBを書き、<code>/boot/efi</code>もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った。2026-12-07も同じ)。UEFIでの起動は、後でUbuntuから足す(下の「BIOSとUEFIの両方で起動できるようにする」)。CSMの無い機械では、ほかのディスクを外してからUEFIで入れる。</p>
@@ -181,7 +184,7 @@ p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキスト�
 <p><span class="item-orange">Ubuntu archive mirror configuration</span> ＞ 「Mirror address:」<code>http://jp.archive.ubuntu.com/ubuntu/</code> ＞<br>
 「... Reading package lists...」＞ [Done]</p>
 <p><span class="item-orange">Guided storage configuration</span> ＞ <strong>Custom storage layout</strong> ＞ [Done]</p>
-<p><span class="item-orange">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、<code>/dev/sda</code>等とディスクの大きさの出ている行)で <em>Enter</em> ＞ <strong>Use As Boot Device</strong>(UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞<br>
+<p><span class="item-orange">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、<code>/dev/sda</code>等とディスクの大きさの出ている行)で <em>Enter</em> ＞ <strong>Use As Boot Device</strong>(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べない時は、上の「区画を全部切る」の※) ＞<br>
 p4の行を選んで <em>Enter</em> ＞ <strong>Edit</strong> ＞ 「Format:」<strong>ext4</strong> ＞ 「Mount:」<strong>/</strong> ＞ [Save] ＞ [Done]</p>
 <p class="note">※区画の名前(<code>ubuntu</code>等)は出ない。p4は<code>partition 4  existing, already formatted as ext4, not mounted  14.000G</code>のように番号と大きさで出る(2026-12-09)。<br>
 ※<strong>[Done]はBoot Deviceと<code>/</code>の両方を決めるまで選べない</strong>(何が足りないかは画面の上の方に出る)。<code>/</code>だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。</p>
@@ -258,14 +261,14 @@ EOF</code></pre>
 <p>lightdmのログイン画面でログインし、Xfceに入る。</p>
 <ul><li>アプリケーション ＞ 設定 ＞ Fcitx 5 の設定 で、「入力メソッド」にMozcがあることを確かめる(無ければ右の一覧のMozcを左へ移して「適用」。Englishで入れると無かった。スクリプトは<code>~/.config/fcitx5/profile</code>にMozcを入れてある)。「DBusがFcitxと接続できませんでした。Fcitxは動いていますか?」と出たら、Fcitx 5が自動で起動していない。その画面の「Fcitx 5 を実行する」でつながる。次から自動で起動するよう、端末で <em>mkdir -p ~/.config/autostart &amp;&amp; cp /usr/share/applications/org.fcitx.Fcitx5.desktop ~/.config/autostart/</em>(スクリプトは済ませてある)。</li><li>音声: パネルに音量のアイコンが無ければ、パネルを右クリック ＞ パネル ＞ 新しいアイテムの追加 ＞ 「PulseAudio プラグイン」。出力先(マザーボードの内蔵・HDMI)は、そのアイコンかpavucontrol(アプリケーション ＞ マルチメディア ＞ PulseAudio 音量調節)で切り換える。再生中の音もそのまま付いてくる。</li><li>アプリケーション ＞ アクセサリー ＞ usilic で起動する。</li></ul>
 <h3>BIOSとUEFIの両方で起動できるようにする</h3>
-<p>SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(EFIシステム区画)とp2(biosboot)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:</p>
+<p>SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(biosboot)とp2(EFIシステム区画)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:</p>
 <p><strong>UEFIで入れた時に、BIOSの起動を足す</strong>(2026-12-07、Z390UDの外付けSSDで確かめた):</p>
 <pre class="key"><code>apt-get install -y grub-pc-bin &amp;&amp; grub-install --target=i386-pc /dev/sda</code></pre>
 <p>「Installation finished. No error reported.」と出ればよい。マザーボードの設定でCSMを有効にし、起動を確かめる。<code>grub-pc</code>(パッケージ)ではなく<code>grub-pc-bin</code>なのは、<code>grub-pc</code>はUEFIの<code>grub-efi-amd64</code>と同時に入れられない(入れるとUEFI側が外れる)ため。<code>grub-pc-bin</code>はBIOS用のファイルだけで、UEFIの方はそのまま。その代わり、GRUBが更新されてもBIOS側は書き直されないので、GRUBの大きな更新の後はもう一度実行しておく(起動メニューの<code>/boot/grub/grub.cfg</code>は共用なので、カーネルの更新だけなら要らない)。</p>
 <p class="note">※BIOSで「起動できるディスクが無い」と言われたら、そのマザーボードは保護MBRの起動フラグを見ている: <em>parted /dev/sda disk_set pmbr_boot on</em>。これでUEFIで起動しなくなる機械があるので、その時は<code>off</code>に戻す。</p>
 <p><strong>BIOSで入れた時に、UEFIの起動を足す</strong>。<code>--removable</code>で<code>EFI/BOOT/BOOTX64.EFI</code>(機械に登録の無いディスクを起動する時の決まった場所)に置くので、他の機械につないでも起動できる。<code>--no-nvram</code>で、機械の起動の設定(NVRAM)には触らない:</p>
 <pre class="key"><code>apt-get install -y grub-efi-amd64-bin</code></pre>
-<pre class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda1 /mnt/esp</code></pre>
+<pre class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda2 /mnt/esp</code></pre>
 <pre class="key"><code>grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot &amp;&amp; umount /mnt/esp</code></pre>
 <p>(<code>/etc/fstab</code>には書かない。<code>/boot/efi</code>にするとGRUBの更新がこちらを書き換えようとする)。マザーボードの設定でCSMを無効にし、UEFIで起動を確かめる。<code>grub-efi-amd64</code>(パッケージ)ではなく<code>grub-efi-amd64-bin</code>なのは、BIOSの<code>grub-pc</code>と同時に入れられないため。GRUBの大きな更新の後は、<code>mount</code>と<code>grub-install</code>をもう一度実行しておく。セキュアブートには対応しない(署名の無いGRUB)ので、UEFIの設定でセキュアブートを切っておく。</p>
 <h3>注意点(Linux)</h3>
@@ -381,7 +384,7 @@ adduser: INFO: Successfully added (usilic) to the user database.<br>
 Add another user? (yes/no) [no]:</p>
 <p><span class="item">Final Configuration</span> ＞<br>
 <strong>Finish Apply configuration and exit installer</strong> ＞ [Select]</p>
-<p>3. <span class="item">Final Configuration</span>の[Finish]は<code>/etc/rc.conf</code>と<code>/boot/loader.conf</code>を書き直すので、設定は[Finish]の後、<span class="item">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは<code>/mnt</code>の下にある(<strong>下の<code>/mnt</code>を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない</strong>)。UEFIの起動のため、<code>loader.efi</code>をEFIシステム区画(p1)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):</p>
+<p>3. <span class="item">Final Configuration</span>の[Finish]は<code>/etc/rc.conf</code>と<code>/boot/loader.conf</code>を書き直すので、設定は[Finish]の後、<span class="item">Manual Configuration</span>が出ている間にsshで書く。sshはインストーラ自身の中なので、入れたシステムは<code>/mnt</code>の下にある(<strong>下の<code>/mnt</code>を外して打つと、インストーラの方に書いてしまい、入れたシステムには残らない</strong>)。UEFIの起動のため、<code>loader.efi</code>をEFIシステム区画(p2、名前<code>EFI</code>)へ写す(BIOSだけの機械でも、つなぎ替えた時のため写しておく):</p>
 <pre class="key"><code>echo 'zfs_load="YES"' &gt;&gt; /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 mkdir -p /tmp/efi
