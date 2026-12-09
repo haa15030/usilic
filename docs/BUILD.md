@@ -169,7 +169,41 @@ Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
 
 #### 区画を全部切る
 
-UbuntuのUSB(DesktopのISOの「Try Ubuntu」、またはU.shの`-m`で作ったもの)で起動する。`sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。端末を開いて:
+UbuntuのUSBで起動する。`sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。USBがServer版のISOかDesktop版のISOかで、sshで入れるようにする手順が違う。
+
+**Server版のISOのUSB**(下でUbuntuを入れるのと同じUSB)。Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする(2026-12-09に確かめた):
+
+<span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server** ＞ 最初の画面で *↑* で右上の **[Help]** へ移って *Enter* ＞ *↓* で **Enter shell** ＞ *Enter*。出たシェル(root)で:
+
+```key
+apt-get install -y ssh
+```
+
+```key
+ip -4 addr
+```
+
+(`inet`のIPアドレスを見る)
+
+```key
+passwd
+```
+
+(rootのパスワードを決める)
+
+```key
+echo 'PermitRootLogin yes' > /etc/ssh/sshd_config.d/root.conf
+```
+
+(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`_`はShift+「-=」のキー)
+
+```key
+systemctl restart ssh
+```
+
+別のマシンから *ssh root@\<IP\>* で入る(パスワードは今決めたもの)。区画を切り終えたら、このシェルで *reboot* してDebianのUSBで起動する。
+
+**Desktop版のISOのUSB**(「Try Ubuntu」、またはU.shの`-m`で作ったもの)。端末を開いて:
 
 ```key
 sudo -i
@@ -194,15 +228,6 @@ ip -4 addr
 ```
 
 (`inet`のIPアドレスを見る)。別のマシンから *ssh ubuntu@\<IP\>* で入り(パスワードは今決めたもの)、*sudo -i* でrootになる。
-※Server版のISOのUSBで起動した時は、Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする(2026-12-07に確かめた)。インストーラの画面の[Help] ＞ **Enter shell** で、上の`apt-get install -y ssh`の後に:
-
-```key
-passwd root
-echo 'PermitRootLogin yes' > /etc/ssh/sshd_config.d/root.conf
-systemctl restart ssh
-```
-
-(`passwd root`でrootのパスワードを決める。sshは元の設定ではrootのパスワードでのログインを受け付けない)。`ip -4 addr`でIPアドレスを見て、別のマシンから *ssh root@\<IP\>* で入る。
 
 以下はこのページからコピペする:
 
@@ -232,9 +257,9 @@ mkfs.vfat -F 32 -n EFI /dev/sda1 && sgdisk -p /dev/sda
 
 ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「Use as:」に**ext4が出ず**先へ進めない。最初に「Missing firmware files: rtl_nic/rtl8125b-2.fw」等と聞かれるのも`mini.iso`だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。
 
-インストーラは**English**で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M)。日本語のロケール・時刻は2.のスクリプトが設定する。
+インストーラは**English**の**テキストのインストーラ(Install)**で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M。Graphical installは画面のモードによっては真っ暗のままになった、2026-12-09)。日本語のロケール・時刻は2.のスクリプトが設定する。テキストのインストーラでは、選ぶ所は *↑*・*↓* で動いて *Enter*、[Go Back]・[Continue]等へは *Tab* で移る。
 
-<span style="color:#e95420">GNU GRUB</span> ＞ **Graphical install**
+<span style="color:#e95420">GNU GRUB</span> ＞ **Install** ＞ *Space*
 
 <span style="color:#e95420">Select a language</span> ＞ 「Language:」**English**
 
@@ -247,7 +272,9 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 
 <span style="color:#e95420">Configure the network</span> ＞ 「Hostname:」`HOST` ＞ 「Domain name:」`DOMAIN`(無ければ空)
 
-<span style="color:#e95420">Choose a mirror of the Debian archive</span> ＞ 「Debian archive mirror country:」**Japan** ＞  
+※USBのイーサネット(AX88179等)は、ネットワークの機器の一覧に`enx8cae4cfddadd: Unknown interface`のように赤く出るが、選んでそのまま進めてよい(2026-12-09、つながった)。その時は「Domain name:」が空だった(内蔵のイーサネットではDHCPのドメイン、例えば`usilic.ddns.net`が入っている)。ほかのマシンと同じドメインを打ち込んでおく(`/etc/hosts`等に入る。空のままでもネットにはつながった)。
+
+<span style="color:#e95420">Configure the package manager</span> ＞ 「Debian archive mirror country:」**Japan** ＞  
 「Debian archive mirror:」**deb.debian.org** ＞ 「HTTP proxy information (blank for none):」＞ [Continue]
 
 <span style="color:#e95420">Set up users and passwords</span> ＞ 「Root password:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
@@ -256,25 +283,25 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 ※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。
 
 <span style="color:#e95420">Partition disks</span> ＞ 「Partitioning method:」**Manual** ＞  
-p3(**15.0 GB**、名前`debian`)を選ぶ ＞ 「Use as:」**Ext4 journaling file system** ＞  
+p3(**15.0 GB**、名前`debian`)を選ぶ(テキストのインストーラは画面が狭いので、以下の項目が見えるまで *↓* を押し続ける) ＞ 「Use as:」**Ext4 journaling file system** ＞  
 「Format the partition:」**yes, format it** ＞ 「Mount point:」**/** ＞ **Done setting up the partition** ＞  
 **Finish partitioning and write changes to disk** ＞ 「You have not selected any partitions for use as swap space. Do you want to return to the partitioning menu?」**No** ＞  
 「Write the changes to disks?」**Yes**
 
 ※ほかの区画には触らない。
 
-<span style="color:#e95420">Install the base system</span> ...
+<span style="color:#e95420">Installing the base system</span> ...
 
 <span style="color:#e95420">Configuring popularity-contest</span> ＞ どちらでもよい
 
-<span style="color:#e95420">Software selection</span> ＞ 「Choose software to install:」は *Space* で **SSH server** だけ  
-(「Debian desktop environment」「GNOME」等は外す。「standard system utilities」は付けたままでよい)
+<span style="color:#e95420">Software selection</span> ＞ 「Choose software to install:」は *↑*・*↓* で動いて *Space* で **SSH server** だけ ＞ *Tab* で [Continue] へ移って *Enter*  
+(「Debian desktop environment」「GNOME」等は外す。「standard system utilities」は付けたままでよい。**ここで *Enter* を押すと選び終わらないまま次へ進む**)
 
 <span style="color:#e95420">Install the GRUB boot loader</span> ＞ 「Install the GRUB boot loader to your primary drive?」**Yes** ＞ SSD(`/dev/sda`等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
 
 <span style="color:#e95420">Finish the installation</span> ＞ 「Is the system clock set to UTC?」**Yes** ＞ [Continue]
 
-**Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**(Ubuntuを入れた後でよい)。`grub-pc`(パッケージ)は、更新の時にインストールの時に選んだディスクへ`grub-install`し直す。Debianのrootで:
+**Debianの`grub-pc`の更新でMBRがDebianのGRUBに戻らないようにする**(Ubuntuを入れた後でよい)。MBRはUbuntuのGRUBにしておく。DebianのGRUB(2.12)はFreeBSDのZFSの区画(`zroot`)を「No known filesystem detected」で読めず、BIOSではFreeBSDを起動できないが、UbuntuのGRUB(2.14)なら読めて起動できるため(2026-12-07、docs/CHANGES.md項目1515)。`grub-pc`(パッケージ)は、更新の時にインストールの時に選んだディスクへ`grub-install`し直すので、そのままではDebianの更新のたびにMBRがDebianのGRUBに戻ってしまう。Debianのrootで:
 
 ```key
 dpkg-reconfigure grub-pc

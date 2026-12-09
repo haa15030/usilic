@@ -104,7 +104,19 @@ make usilic</code></pre>
 <div class="table"><table><thead><tr><th>区画</th><th>大きさ</th><th>名前(GPTのラベル)</th><th>中身</th></tr></thead><tbody><tr><td>p1</td><td>512M</td><td>EFI</td><td>EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく)</td></tr><tr><td>p2</td><td>1M</td><td>biosboot</td><td>BIOS用のGRUBの置き場所(UEFIの機械でも作っておく)</td></tr><tr><td>p3</td><td>14G</td><td>debian</td><td>Debian(ext4)</td></tr><tr><td>p4</td><td>14G</td><td>ubuntu</td><td>Ubuntu(ext4)</td></tr><tr><td>p5</td><td>10G</td><td>fbsdroot</td><td>FreeBSD(ZFSのプール<code>zroot</code>)</td></tr><tr><td>p6</td><td>残り(約81G)</td><td>storage</td><td>STRAGE(ZFSのプール<code>storage</code>)</td></tr></tbody></table></div>
 <ul><li>大きさはGiB(sgdiskの<code>G</code>)。14GiBなのは、U.shの<code>-m</code>がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(<code>ROOT_GB=14</code>。Debianのインストーラでは「15.0 GB」と出る)。</li><li>STRAGEをこのSSDの中に取るのは、U.shのテンプレート(<code>-d</code>・<code>-s</code>で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。</li><li>起動は<strong>UbuntuのGRUB</strong>で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで<code>/boot/loader</code>を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため<strong>Debianを先に、Ubuntuを後に</strong>入れる(区画もその順にp3・p4)。</li><li>スワップは作らない。Ubuntuのインストーラは<code>/swap.img</code>を作るが、U.shの<code>-u</code>が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。</li></ul>
 <h4>区画を全部切る</h4>
-<p>UbuntuのUSB(DesktopのISOの「Try Ubuntu」、またはU.shの<code>-m</code>で作ったもの)で起動する。<code>sgdisk</code>の行は長く打ち間違えやすいので、<strong>別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする</strong>。端末を開いて:</p>
+<p>UbuntuのUSBで起動する。<code>sgdisk</code>の行は長く打ち間違えやすいので、<strong>別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする</strong>。USBがServer版のISOかDesktop版のISOかで、sshで入れるようにする手順が違う。</p>
+<p><strong>Server版のISOのUSB</strong>(下でUbuntuを入れるのと同じUSB)。Liveにユーザー<code>ubuntu</code>が無いので、rootで直接入れるようにする(2026-12-09に確かめた):</p>
+<p><span class="item-orange">GNU GRUB</span> ＞ <strong>Try or Install Ubuntu Server</strong> ＞ 最初の画面で <em>↑</em> で右上の <strong>[Help]</strong> へ移って <em>Enter</em> ＞ <em>↓</em> で <strong>Enter shell</strong> ＞ <em>Enter</em>。出たシェル(root)で:</p>
+<pre class="key"><code>apt-get install -y ssh</code></pre>
+<pre class="key"><code>ip -4 addr</code></pre>
+<p>(<code>inet</code>のIPアドレスを見る)</p>
+<pre class="key"><code>passwd</code></pre>
+<p>(rootのパスワードを決める)</p>
+<pre class="key"><code>echo 'PermitRootLogin yes' &gt; /etc/ssh/sshd_config.d/root.conf</code></pre>
+<p>(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では<code>'</code>は「:*」のキー、<code>_</code>はShift+「-=」のキー)</p>
+<pre class="key"><code>systemctl restart ssh</code></pre>
+<p>別のマシンから <em>ssh root@&lt;IP&gt;</em> で入る(パスワードは今決めたもの)。区画を切り終えたら、このシェルで <em>reboot</em> してDebianのUSBで起動する。</p>
+<p><strong>Desktop版のISOのUSB</strong>(「Try Ubuntu」、またはU.shの<code>-m</code>で作ったもの)。端末を開いて:</p>
 <pre class="key"><code>sudo -i</code></pre>
 <p>(<code>su -</code>はrootのパスワードを聞かれるが、LiveのUSBのrootにはパスワードが無い。<code>sudo -i</code>(または <em>sudo su -</em>)ならパスワードは要らない)</p>
 <pre class="key"><code>apt-get install -y ssh</code></pre>
@@ -112,11 +124,7 @@ make usilic</code></pre>
 <pre class="key"><code>passwd ubuntu</code></pre>
 <p>(LiveのUSBのユーザー<code>ubuntu</code>に、sshで入るためのパスワードを決める)</p>
 <pre class="key"><code>ip -4 addr</code></pre>
-<p>(<code>inet</code>のIPアドレスを見る)。別のマシンから <em>ssh ubuntu@&lt;IP&gt;</em> で入り(パスワードは今決めたもの)、<em>sudo -i</em> でrootになる。※Server版のISOのUSBで起動した時は、Liveにユーザー<code>ubuntu</code>が無いので、rootで直接入れるようにする(2026-12-07に確かめた)。インストーラの画面の[Help] ＞ <strong>Enter shell</strong> で、上の<code>apt-get install -y ssh</code>の後に:</p>
-<pre class="key"><code>passwd root
-echo 'PermitRootLogin yes' &gt; /etc/ssh/sshd_config.d/root.conf
-systemctl restart ssh</code></pre>
-<p>(<code>passwd root</code>でrootのパスワードを決める。sshは元の設定ではrootのパスワードでのログインを受け付けない)。<code>ip -4 addr</code>でIPアドレスを見て、別のマシンから <em>ssh root@&lt;IP&gt;</em> で入る。</p>
+<p>(<code>inet</code>のIPアドレスを見る)。別のマシンから <em>ssh ubuntu@&lt;IP&gt;</em> で入り(パスワードは今決めたもの)、<em>sudo -i</em> でrootになる。</p>
 <p>以下はこのページからコピペする:</p>
 <pre class="key"><code>lsblk -o NAME,SIZE,TRAN,MODEL</code></pre>
 <p><strong>入れるSSDの名前をここで必ず確かめる。以下の<code>/dev/sda</code>を間違えると、そのディスク(Windowsの内蔵SSD・USBのメモリ等)の中身が全部消える</strong>。大きさ(128GBなら<code>119.2G</code>等)・TRAN(<code>sata</code>・<code>usb</code>・<code>nvme</code>)・MODELで見分ける。<code>sda</code>でなければ、下の3つの行の<code>/dev/sda</code>をその名前に直してから実行する(NVMeなら<code>nvme0n1</code>で、区画は<code>nvme0n1p1</code>等)。</p>
@@ -127,32 +135,33 @@ systemctl restart ssh</code></pre>
 <h4>Debian 13(netinstのISO)</h4>
 <p><strong>BIOS(CSM)で起動して入れる</strong>(マザーボードの設定でCSMを有効にし、USBの起動メニューで「UEFI:」の付かない方を選ぶ)。UEFIのインストーラは、入れる先とは別のディスク(Windowsの内蔵SSD等)でも既にあるEFIシステム区画へGRUBを書き、<code>/boot/efi</code>もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った。2026-12-07も同じ)。UEFIでの起動は、後でUbuntuから足す(下の「BIOSとUEFIの両方で起動できるようにする」)。CSMの無い機械では、ほかのディスクを外してからUEFIで入れる。</p>
 <p>ISOは<strong>netinst</strong>(<code>debian-13.x.0-amd64-netinst.iso</code>、14のテスト版なら<code>debian-testing-amd64-netinst.iso</code>)を使う。ネットブート用の小さな<code>mini.iso</code>は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、<code>mini.iso</code>のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「Use as:」に<strong>ext4が出ず</strong>先へ進めない。最初に「Missing firmware files: rtl_nic/rtl8125b-2.fw」等と聞かれるのも<code>mini.iso</code>だから(2026-11-18、i5-9400Fの機械で13.7・14とも)。</p>
-<p>インストーラは<strong>English</strong>で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M)。日本語のロケール・時刻は2.のスクリプトが設定する。</p>
-<p><span class="item-orange">GNU GRUB</span> ＞ <strong>Graphical install</strong></p>
+<p>インストーラは<strong>English</strong>の<strong>テキストのインストーラ(Install)</strong>で進める(BIOSのGraphical installでも「Language:」に日本語が出なかった、2026-12-07、H67M。Graphical installは画面のモードによっては真っ暗のままになった、2026-12-09)。日本語のロケール・時刻は2.のスクリプトが設定する。テキストのインストーラでは、選ぶ所は <em>↑</em>・<em>↓</em> で動いて <em>Enter</em>、[Go Back]・[Continue]等へは <em>Tab</em> で移る。</p>
+<p><span class="item-orange">GNU GRUB</span> ＞ <strong>Install</strong> ＞ <em>Space</em></p>
 <p><span class="item-orange">Select a language</span> ＞ 「Language:」<strong>English</strong></p>
 <p><span class="item-orange">Select your location</span> ＞ <strong>other</strong> ＞ <strong>Asia</strong> ＞ <strong>Japan</strong></p>
 <p><span class="item-orange">Configure locales</span> ＞ 「Country to base default locale settings on:」<strong>United States - en_US.UTF-8</strong></p>
 <p><span class="item-orange">Configure the keyboard</span> ＞ 「Keymap to use:」<strong>Japanese</strong><br>
 (スクリプトはこれ(<code>/etc/default/keyboard</code>の<code>XKBLAYOUT="jp"</code>)を見てjp106にする)</p>
 <p><span class="item-orange">Configure the network</span> ＞ 「Hostname:」<code>HOST</code> ＞ 「Domain name:」<code>DOMAIN</code>(無ければ空)</p>
-<p><span class="item-orange">Choose a mirror of the Debian archive</span> ＞ 「Debian archive mirror country:」<strong>Japan</strong> ＞<br>
+<p class="note">※USBのイーサネット(AX88179等)は、ネットワークの機器の一覧に<code>enx8cae4cfddadd: Unknown interface</code>のように赤く出るが、選んでそのまま進めてよい(2026-12-09、つながった)。その時は「Domain name:」が空だった(内蔵のイーサネットではDHCPのドメイン、例えば<code>usilic.ddns.net</code>が入っている)。ほかのマシンと同じドメインを打ち込んでおく(<code>/etc/hosts</code>等に入る。空のままでもネットにはつながった)。</p>
+<p><span class="item-orange">Configure the package manager</span> ＞ 「Debian archive mirror country:」<strong>Japan</strong> ＞<br>
 「Debian archive mirror:」<strong>deb.debian.org</strong> ＞ 「HTTP proxy information (blank for none):」＞ [Continue]</p>
 <p><span class="item-orange">Set up users and passwords</span> ＞ 「Root password:」空のまま <em>Enter</em> ＞ 確認も空のまま <em>Enter</em> ＞<br>
 「Full name for the new user:」<code>Yu Silic</code> ＞ 「Username for your account:」<code>usilic</code> ＞ 「Choose a password for the new user:」<code>U</code> ＞ 確認 <code>U</code></p>
 <p class="note">※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。</p>
 <p><span class="item-orange">Partition disks</span> ＞ 「Partitioning method:」<strong>Manual</strong> ＞<br>
-p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ ＞ 「Use as:」<strong>Ext4 journaling file system</strong> ＞<br>
+p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキストのインストーラは画面が狭いので、以下の項目が見えるまで <em>↓</em> を押し続ける) ＞ 「Use as:」<strong>Ext4 journaling file system</strong> ＞<br>
 「Format the partition:」<strong>yes, format it</strong> ＞ 「Mount point:」<strong>/</strong> ＞ <strong>Done setting up the partition</strong> ＞<br>
 <strong>Finish partitioning and write changes to disk</strong> ＞ 「You have not selected any partitions for use as swap space. Do you want to return to the partitioning menu?」<strong>No</strong> ＞<br>
 「Write the changes to disks?」<strong>Yes</strong></p>
 <p class="note">※ほかの区画には触らない。</p>
-<p><span class="item-orange">Install the base system</span> ...</p>
+<p><span class="item-orange">Installing the base system</span> ...</p>
 <p><span class="item-orange">Configuring popularity-contest</span> ＞ どちらでもよい</p>
-<p><span class="item-orange">Software selection</span> ＞ 「Choose software to install:」は <em>Space</em> で <strong>SSH server</strong> だけ<br>
-(「Debian desktop environment」「GNOME」等は外す。「standard system utilities」は付けたままでよい)</p>
+<p><span class="item-orange">Software selection</span> ＞ 「Choose software to install:」は <em>↑</em>・<em>↓</em> で動いて <em>Space</em> で <strong>SSH server</strong> だけ ＞ <em>Tab</em> で [Continue] へ移って <em>Enter</em><br>
+(「Debian desktop environment」「GNOME」等は外す。「standard system utilities」は付けたままでよい。<strong>ここで <em>Enter</em> を押すと選び終わらないまま次へ進む</strong>)</p>
 <p><span class="item-orange">Install the GRUB boot loader</span> ＞ 「Install the GRUB boot loader to your primary drive?」<strong>Yes</strong> ＞ SSD(<code>/dev/sda</code>等)。ここで書いたDebianのGRUBは、次のUbuntuが置き換える。</p>
 <p><span class="item-orange">Finish the installation</span> ＞ 「Is the system clock set to UTC?」<strong>Yes</strong> ＞ [Continue]</p>
-<p><strong>Debianの<code>grub-pc</code>の更新でMBRがDebianのGRUBに戻らないようにする</strong>(Ubuntuを入れた後でよい)。<code>grub-pc</code>(パッケージ)は、更新の時にインストールの時に選んだディスクへ<code>grub-install</code>し直す。Debianのrootで:</p>
+<p><strong>Debianの<code>grub-pc</code>の更新でMBRがDebianのGRUBに戻らないようにする</strong>(Ubuntuを入れた後でよい)。MBRはUbuntuのGRUBにしておく。DebianのGRUB(2.12)はFreeBSDのZFSの区画(<code>zroot</code>)を「No known filesystem detected」で読めず、BIOSではFreeBSDを起動できないが、UbuntuのGRUB(2.14)なら読めて起動できるため(2026-12-07、docs/CHANGES.md項目1515)。<code>grub-pc</code>(パッケージ)は、更新の時にインストールの時に選んだディスクへ<code>grub-install</code>し直すので、そのままではDebianの更新のたびにMBRがDebianのGRUBに戻ってしまう。Debianのrootで:</p>
 <pre class="key"><code>dpkg-reconfigure grub-pc</code></pre>
 <p>「GRUB install devices:」で、<em>Space</em> で全部の印を外して[Ok] ＞ 「Continue without installing GRUB?」<strong>Yes</strong>。(Debianの<code>/boot/grub/grub.cfg</code>の更新(<code>update-grub</code>)はそのまま行われる。CSMの無い機械でUEFIで入れた時は<code>grub-pc</code>ではなく<code>grub-efi-amd64</code>で、UEFIならDebianのGRUBでもFreeBSDを起動できるので、何もしなくてよい)</p>
 <h4>Ubuntu 26.10(Server版のISO)</h4>

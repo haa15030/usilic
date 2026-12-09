@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1530. **docs/BUILD.md: 128GBのSSDの手順を、Server版のISOでのssh・Debianのテキストのインストーラで入れた時の気づいた点に合わせた(2026-12-09)。** ユーザーが試した結果の「気づいた点」の一覧から。
+   - 区画を全部切る: Server版のISOのUSBとDesktop版のISOのUSBで手順を分けた。Server版はユーザー`ubuntu`が無いので`passwd ubuntu`は要らず、Try or Install Ubuntu Server ＞ ↑で右上の[Help] ＞ ↓でEnter shell ＞ `apt-get install -y ssh` ＞ `ip -4 addr` ＞ `passwd`(root) ＞ `/etc/ssh/sshd_config.d/root.conf`に`PermitRootLogin yes`(US配列のキーの位置も) ＞ `systemctl restart ssh` ＞ `ssh root@<IP>`、切り終えたら`reboot`。
+   - Debian: Graphical installは画面のモードによっては真っ暗のままだったので、テキストのInstallで(↑↓とEnter、Tabで[Continue]等へ)。USBのイーサネットが`enx…: Unknown interface`と赤く出ても進めてよく、その時は「Domain name:」が空だった(ほかのマシンと同じドメインを打つ)。Partition disksは画面が狭いので↓を押し続ける。画面の名前を「Installing the base system」「Configure the package manager」に。Software selectionはEnterで選び終わらずに進むので、Spaceで選んでTabで[Continue]。
+   - `dpkg-reconfigure grub-pc`の理由(DebianのGRUB 2.12はFreeBSDのzrootを読めず、BIOSで起動できるのはUbuntuのGRUB 2.14、項目1515)を書いた。
+
 1529. **^Ot: 明朝体にした時の表示を「明朝体（和文）」(英語は「Serif (CJK)」)にした(2026-12-09)。** 直接のユーザー依頼("表示を「明朝体（和文）」に変えて。")。
    - 経緯: "^Oj（英語へ切り換え）のあと^Otで明朝体にならない"の報告。^Ojとの関わりは無く、横書きの半角の字は明朝体にしない(graphical_display.cppのrenderCell()、2026-10-11の=iuの報告で、明朝体の欧文が半角1マスに縮んだため)ので、ほぼ半角だけの英語のHELPでは見た目が変わらないだけだった。半角にCourier系の等幅の明朝体風の字を使う案は、英語圏では長い文をCourierで読むのはタイプライター・コードのようで違和感が大きいと判断して採らず、切り換わるのは和文だけと表示で分かるようにした。
    - 端末では「明朝体（和文、-g だけ）」。messages_ja.cpp・Python版のmessages_ja.pyの訳も合わせた。
