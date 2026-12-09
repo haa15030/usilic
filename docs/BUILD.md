@@ -685,15 +685,18 @@ zfs list -o name,mountpoint
 ※<span style="color:#0097a7">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Exit]はインストーラを終えるだけ(`login:`に*root*で入り、*bsdinstall*で始め直せる)なので、[Restart]でよい。[Restart]は再起動ではないので、sshはつながったままでよい。<span style="color:#0097a7">Keymap Selection</span>に戻るので、<span style="color:#0097a7">Partitioning</span>で[Shell]を選び、**`/mnt`にzrootがつながっているかを確かめてから** *exit* する。何もせず *exit* すると、`/mnt`がUSBメモリの書き込めない`/mnt`のままのことがあり、`/tmp/bsdinstall_log`に「mount: /mnt/dev: No such file or directory」「mkdir: /mnt/usr: Read-only file system」と出て、また<span style="color:#0097a7">Abort</span>になって同じ所を回る(2026-12-09):
 
 ```key
-zpool list
+ls /dev/gpt
+zpool list zroot || zpool import -f -o altroot=/mnt zroot
+zpool list storage || zpool import -f storage
 zfs mount -a
+zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot
 mkdir -p /mnt/usr/src
 mount -t zfs storage/fbsd-src /mnt/usr/src
 : > /tmp/bsdinstall_etc/fstab
 df -h /mnt /mnt/usr/src
 ```
 
-(*zpool list* に`zroot`・`storage`が無ければ、*zfs mount -a* の前に *zpool import -f -o altroot=/mnt zroot* と *zpool import -f storage*。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
+(Abortの後はプールが外れて(exportされて)いて、*zpool list* が「no pools available」と言うことがある(2026-12-09)。その時は2・3行目が*zpool import*でつなぎ直す。*ls /dev/gpt* に`fbsdroot`・`storage`が無ければ、SSDがUSBから落ちている(*dmesg | tail* に`disconnected`。下の「注意点」のRTL9210のquirkを足して挿し直す)。*df* で`/mnt`が`zroot/ROOT/default`、`/mnt/usr/src`が`storage/fbsd-src`になっていればよい。既にマウントされていると *mount* が「busy」等と言うが、そのままでよい)  
 ※<span style="color:#0097a7">Abort</span>の理由は、sshで *tail -40 /tmp/bsdinstall_log* を見ると分かる。上のほか、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)こともある。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]

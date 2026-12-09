@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1537. **docs/BUILD.md: Abortの後はプールが外れていることがあるので、[Shell]で*zpool import*し直す**(2026-12-09)。項目1536の手順をユーザーが試したところ、*zpool list* が「no pools available」と言った。Abortの後でプールがexportされていて、*zfs mount -a* では何もつながらなかった。そこで手順を次のように直した。
+    - *zpool list zroot || zpool import -f -o altroot=/mnt zroot*(`storage`も同じ)で、無ければつなぎ直す。
+    - altrootを付けてimportするとcachefileが外れるので、*zpool set cachefile=/mnt/boot/zfs/zpool.cache zroot* をし直す。
+    - 最初に *ls /dev/gpt* で、SSDがUSBから落ちていないかを確かめる。
+
 1536. **docs/BUILD.md: FreeBSDのAbortで回り続ける時は、[Shell]で`/mnt`にzrootをつなぎ直してからexit**(2026-12-09)。項目1535の後、ユーザーから「Partitioning＞Shell＞exitで、以前はダウンロードへ進んだのに今はAbortになる」と報告があった。`/tmp/bsdinstall_log`には「mount: /mnt/dev: No such file or directory」と「mkdir: /mnt/usr: Read-only file system」(pkgbaseの段階)が出ていた。*ping pkg.freebsd.org* は通ったので、原因はネットではない。`/mnt`にzrootがマウントされておらず、USBメモリの書き込めない`/mnt`のままだった。そこで、[Restart]の後の[Shell]では何もせずにexitするのをやめ、次を書いた。
     - *zpool list*(プールが無ければ*zpool import*)・*zfs mount -a*・`storage/fbsd-src`のマウント・fstabを空にする・*df*で確かめる、を貼ってからexitする。
     - [Exit]を選んだ時に何が起こるか、[Restart]してもsshはつながったままでよいこと、理由は`/tmp/bsdinstall_log`で分かること。
