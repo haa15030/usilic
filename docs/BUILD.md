@@ -332,8 +332,11 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
 
-<span style="color:#e95420">Storage configuration</span> ＞ SSDの行(環境による)で [Use As Boot Device](UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞  
-p4(14G、名前`ubuntu`)を選んで [Edit] ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
+<span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp1をEFIシステム区画に、BIOSならp2を使ってMBRにUbuntuのGRUBを書く) ＞  
+p4の行を選んで *Enter* ＞ **Edit** ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
+
+※区画の名前(`ubuntu`等)は出ない。p4は`partition 4  existing, already formatted as ext4, not mounted  14.000G`のように番号と大きさで出る(2026-12-09)。  
+※**[Done]はBoot Deviceと`/`の両方を決めるまで選べない**(何が足りないかは画面の上の方に出る)。`/`だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。
 
 ※Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがある。上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。ほかの区画には触らない。
 

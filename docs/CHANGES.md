@@ -33408,6 +33408,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1532. **docs/BUILD.md: UbuntuのServer版のStorage configurationで、区画の名前が出ないこと・[Done]はBoot Deviceと`/`の両方を決めるまで選べないことを書いた(2026-12-09)。** ユーザーの報告("Strage configurationでは`ubuntu`の区画名が出ないので`partition 4  existing, already formatted as ext4, not mounted  14.000G`を選択＞…＞/＞Save のあとDoneが選べない。")。
+   - [Done]が選べないのは、SSDのディスクの行でUse As Boot Deviceをしていないためと見た(subiquityはブート先と`/`の両方を求める。未確認、ユーザーに試してもらう)。手順をディスクの行で*Enter*＞Use As Boot Device、p4の行で*Enter*＞Editの形に書き直した。
+
 1531. **docs/BUILD.md: DebianのInstallの後の*Space*は「Undefined video mode number: 314」の画面を進めるためと書いた(2026-12-09)。** ユーザーの説明("Graphical installを選ばなくても下記のメッセージが出る。"、`Undefined video mode number: 314 Press <ENTER> to see video modes available, <SPACE> to continue, or wait 30 sec`)。項目1530で「Install ＞ *Space*」とだけ書き、*Space*の意味を確かめてほしいと頼んでいたもの。
 
 1530. **docs/BUILD.md: 128GBのSSDの手順を、Server版のISOでのssh・Debianのテキストのインストーラで入れた時の気づいた点に合わせた(2026-12-09)。** ユーザーが試した結果の「気づいた点」の一覧から。
