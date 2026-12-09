@@ -113,7 +113,7 @@ make usilic</code></pre>
 <pre class="key"><code>passwd</code></pre>
 <p>(rootのパスワードを決める)</p>
 <pre class="key"><code>echo 'PermitRootLogin yes' &gt; /etc/ssh/sshd_config.d/root.conf</code></pre>
-<p>(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では<code>'</code>は「:*」のキー、<code>_</code>はShift+「-=」のキー)</p>
+<p>(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では<code>'</code>は「<em>:*</em>」のキー、<code>_</code>はShift+「<em>-=</em>」のキー)</p>
 <pre class="key"><code>systemctl restart ssh</code></pre>
 <p>別のマシンから <em>ssh root@&lt;IP&gt;</em> で入る(パスワードは今決めたもの)。区画を切り終えたら、このシェルで <em>reboot</em> してDebianのUSBで起動する。</p>
 <p><strong>Desktop版のISOのUSB</strong>(「Try Ubuntu」、またはU.shの<code>-m</code>で作ったもの)。端末を開いて:</p>
@@ -301,7 +301,7 @@ passwd
 echo 'PermitRootLogin yes' &gt;&gt; /etc/ssh/sshd_config
 service sshd onestart
 ifconfig re0 | grep 'inet '</code></pre>
-<p>(<code>re0</code>は <em>ifconfig -l</em> に出た名前に。USBメモリの<code>/etc</code>は書き込めないので、<code>/tmp</code>に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では<code>'</code>は「:<em>」のキー、<code>|</code>はShift+「]}」のキー、<code>_</code>はShift+「-=」のキー。Macから *ssh root@IPアドレス</em>。本体の画面は <em>exit</em> でインストーラに戻る。</p>
+<p>(<code>re0</code>は <em>ifconfig -l</em> に出た名前に。<code>re0 rge0 lo0 ue0</code>のように出た時、<code>ue0</code>はUSBのイーサネットだが、つながらなかった(2026-12-09)ので、マザーボードの<code>re0</code>等を使う。USBメモリの<code>/etc</code>は書き込めないので、<code>/tmp</code>に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では<code>'</code>は「<em>:*</em>」のキー、<code>|</code>はShift+「<em>]}</em>」のキー、<code>_</code>はShift+「<em>-=</em>」のキー。Macから <em>ssh root@IPアドレス</em>。本体の画面は <em>exit</em> でインストーラに戻る。</p>
 <p class="note">※SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、ここでUSBのquirkを足してケースを抜き差しする(下の「注意点」のRTL9210の所。<strong>ここからは再起動しない</strong>、quirkが消える)。</p>
 <p>2. インストーラを進める。</p>
 <p><span class="item">Welcome</span> ＞ [Install]</p>
@@ -311,9 +311,10 @@ ifconfig re0 | grep 'inet '</code></pre>
 <p><span class="item">Set Hostname</span> ＞ <code>HOST</code> [OK]</p>
 <p><span class="item">Select Installation type</span> ＞ [Packages](16.0-CURRENTの時。下の注意点を参照。15.x等は[Distribution Sets]で、<span class="item">Distribution Select</span>は何も足さずに[OK])<br>
 (「src」も選ぶ。2.のスクリプトがportsからドライバを組み立てる時に要る。下の[Shell]でstorageの<code>fbsd-src</code>を<code>/mnt/usr/src</code>につなぐので、そちらへ入る)</p>
-<p><span class="item">Network Installation</span> ＞ [OK]</p>
-<p><span class="item">Network Configuration</span> ＞ <strong>re0 RTL8111</strong>等(環境による) ＞ [Auto]</p>
-<p><span class="item">Partitioning</span> ＞ [Shell]。<em>gpart show -l ada0</em> と <em>ls /dev/gpt</em> で<code>fbsdroot</code>・<code>storage</code>が見えるのを確かめてから(SATAのSSDは<code>ada0</code>、NVMeは<code>nda0</code>、USBは<code>da1</code>等)、sshで:</p>
+<p><span class="item">Network or Offline Installation</span> ＞ <strong>Network</strong> ＞ [OK]</p>
+<p><span class="item">Network Configuration</span> ＞ <strong>re0 RTL8111</strong>等(環境による。上の <em>ifconfig -l</em> でつながったもの。<code>ue0</code>は選ばない) ＞ [Auto] ＞<br>
+<span class="item">Resolver Configuration</span> ＞ 「Search」は空白のまま <em>Enter</em></p>
+<p><span class="item">Partitioning</span> ＞ [Shell]。<em>gpart show -l da1</em> と <em>ls /dev/gpt</em> で<code>fbsdroot</code>・<code>storage</code>が見えるのを確かめてから(USBの外付けSSDは<code>da1</code>等、内蔵のSATAのSSDは<code>ada0</code>、NVMeは<code>nda0</code>)、sshで下を貼る。下のコマンドは区画を<code>/dev/gpt/fbsdroot</code>・<code>/dev/gpt/storage</code>(名前)で指すので、<code>da1</code>等の装置の名前は確かめたり書き換えたりしなくてよい:</p>
 <pre class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
 zfs create -o mountpoint=none zroot/ROOT
 zfs create -o mountpoint=/ zroot/ROOT/default
@@ -336,7 +337,8 @@ mount -t zfs storage/fbsd-src /mnt/usr/src
 zfs list -o name,mountpoint</code></pre>
 <ul><li><code>compatibility=openzfs-2.3-linux</code>は、Linux(とUbuntuのGRUB)からも読めるようにするため。<strong><code>zpool upgrade</code>はしない</strong>(Linuxから読めなくなり、GRUBも読めなくなるかもしれない。<code>zpool status</code>が「使っていない機能がある」と言うのは放っておく)。</li><li><code>/usr/src</code>・<code>/usr/ports</code>・<code>/usr/obj</code>はstorageの方に置くので、zrootには作らない(nvidiaのドライバ等をportsから組み立てる時の場所も、10GのzrootではなくSTRAGEになる)。storageのデータセットは全部<code>mountpoint=legacy</code>で、マウントする場所をOSごとに決める(プールに書いたマウント先は、どのOSでも同じになってしまうため)。</li><li>前に作ったプールが残っていれば、<em>zpool create</em> の代わりに <em>zpool import -f -o altroot=/mnt zroot</em> で、<em>zfs create</em> は要らない。</li></ul>
 <p>本体の画面で <em>exit</em> すると、ダウンロードと展開に進む。</p>
-<p class="note">※<em>exit</em> しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span class="item">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span class="item">Partitioning</span>で再び[Shell]を選んで何もせず <em>exit</em> すると、<span class="item">Select System Components</span>に進む(作ったプールはそのまま残っている)。</p>
+<p class="note">※<em>exit</em> しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→<span class="item">Abort</span>で[Restart]。<span class="item">Keymap Selection</span>からやり直しになる。<span class="item">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span class="item">Partitioning</span>で再び[Shell]を選んで何もせず <em>exit</em> すると、<span class="item">Select System Components</span>に進む(作ったプールはそのまま残っている)。<br>
+※<span class="item">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Restart]で<span class="item">Keymap Selection</span>に戻るので、上と同じく<span class="item">Partitioning</span>で[Shell]→何もせず <em>exit</em> で進める。それでもまた<span class="item">Abort</span>になって同じ所を回る時は、ネットにつながっていない(<span class="item">Network Configuration</span>で<code>ue0</code>等のつながらないNICを選んだ等)ことが多い。sshの方で <em>ping -c 3 pkg.freebsd.org</em> を試し、つながらなければ[Restart]の後の<span class="item">Network Configuration</span>でつながるNIC(<code>re0</code>等)を選び直す(2026-12-09)。</p>
 <p><span class="item">Mirror Selection</span> ＞ <strong><a href="http://download.freebsd.org">http://download.freebsd.org</a> Main Site</strong> ＞ [OK]</p>
 <p><span class="item">Fetching Distribution</span> ...</p>
 <p><span class="item">Archive Extraction</span> ...</p>

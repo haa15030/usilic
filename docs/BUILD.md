@@ -195,7 +195,7 @@ passwd
 echo 'PermitRootLogin yes' > /etc/ssh/sshd_config.d/root.conf
 ```
 
-(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`_`はShift+「-=」のキー)
+(sshは元の設定ではrootのパスワードでのログインを受け付けない。この時のキーボードはUS配列なので、JP106では`'`は「*:\**」のキー、`_`はShift+「*-=*」のキー)
 
 ```key
 systemctl restart ssh
@@ -628,7 +628,7 @@ service sshd onestart
 ifconfig re0 | grep 'inet '
 ```
 
-(`re0`は *ifconfig -l* に出た名前に。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では`'`は「:*」のキー、`|`はShift+「]}」のキー、`_`はShift+「-=」のキー。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
+(`re0`は *ifconfig -l* に出た名前に。`re0 rge0 lo0 ue0`のように出た時、`ue0`はUSBのイーサネットだが、つながらなかった(2026-12-09)ので、マザーボードの`re0`等を使う。USBメモリの`/etc`は書き込めないので、`/tmp`に写して重ねる。メモリの上だけなので再起動で消える)。この時のキーボードはUS配列なので、JP106では`'`は「*:\**」のキー、`|`はShift+「*]}*」のキー、`_`はShift+「*-=*」のキー。Macから *ssh root@IPアドレス*。本体の画面は *exit* でインストーラに戻る。
 
 ※SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、ここでUSBのquirkを足してケースを抜き差しする(下の「注意点」のRTL9210の所。**ここからは再起動しない**、quirkが消える)。
 
@@ -645,11 +645,12 @@ ifconfig re0 | grep 'inet '
 <span style="color:#0097a7">Select Installation type</span> ＞ [Packages](16.0-CURRENTの時。下の注意点を参照。15.x等は[Distribution Sets]で、<span style="color:#0097a7">Distribution Select</span>は何も足さずに[OK])  
 (「src」も選ぶ。2.のスクリプトがportsからドライバを組み立てる時に要る。下の[Shell]でstorageの`fbsd-src`を`/mnt/usr/src`につなぐので、そちらへ入る)
 
-<span style="color:#0097a7">Network Installation</span> ＞ [OK]
+<span style="color:#0097a7">Network or Offline Installation</span> ＞ **Network** ＞ [OK]
 
-<span style="color:#0097a7">Network Configuration</span> ＞ **re0 RTL8111**等(環境による) ＞ [Auto]
+<span style="color:#0097a7">Network Configuration</span> ＞ **re0 RTL8111**等(環境による。上の *ifconfig -l* でつながったもの。`ue0`は選ばない) ＞ [Auto] ＞  
+<span style="color:#0097a7">Resolver Configuration</span> ＞ 「Search」は空白のまま *Enter*
 
-<span style="color:#0097a7">Partitioning</span> ＞ [Shell]。*gpart show -l ada0* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから(SATAのSSDは`ada0`、NVMeは`nda0`、USBは`da1`等)、sshで:
+<span style="color:#0097a7">Partitioning</span> ＞ [Shell]。*gpart show -l da1* と *ls /dev/gpt* で`fbsdroot`・`storage`が見えるのを確かめてから(USBの外付けSSDは`da1`等、内蔵のSATAのSSDは`ada0`、NVMeは`nda0`)、sshで下を貼る。下のコマンドは区画を`/dev/gpt/fbsdroot`・`/dev/gpt/storage`(名前)で指すので、`da1`等の装置の名前は確かめたり書き換えたりしなくてよい:
 
 ```key
 zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
@@ -680,7 +681,8 @@ zfs list -o name,mountpoint
 
 本体の画面で *exit* すると、ダウンロードと展開に進む。
 
-※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→[Restart]。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。
+※*exit* しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→<span style="color:#0097a7">Abort</span>で[Restart]。<span style="color:#0097a7">Keymap Selection</span>からやり直しになる。<span style="color:#0097a7">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span style="color:#0097a7">Partitioning</span>で再び[Shell]を選んで何もせず *exit* すると、<span style="color:#0097a7">Select System Components</span>に進む(作ったプールはそのまま残っている)。  
+※<span style="color:#0097a7">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Restart]で<span style="color:#0097a7">Keymap Selection</span>に戻るので、上と同じく<span style="color:#0097a7">Partitioning</span>で[Shell]→何もせず *exit* で進める。それでもまた<span style="color:#0097a7">Abort</span>になって同じ所を回る時は、ネットにつながっていない(<span style="color:#0097a7">Network Configuration</span>で`ue0`等のつながらないNICを選んだ等)ことが多い。sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Restart]の後の<span style="color:#0097a7">Network Configuration</span>でつながるNIC(`re0`等)を選び直す(2026-12-09)。
 
 <span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
 
