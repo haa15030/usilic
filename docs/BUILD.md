@@ -19,7 +19,7 @@ macOS/Linuxマシンから実際にビルドできるようになるまでの手
 
 ## macOS
 
-(2026-12-10、まっさらなBig Surで試した時の気づいた点を元に書き直した。5.・6.はまだ通しで確かめていない。)
+(Sequoia・Big Surで確かめた。下の「解説」等のdocs/CHANGES.mdの項目の番号から、確かめた時の経緯をたどれる。)
 
 1\. ターミナルを開き、Command Line Tools(`clang++`・`make`・`git`。`ncurses`のヘッダとライブラリもSDKに入っている)を入れる:
 
@@ -98,42 +98,28 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
 1.〜6.の解説:
 
 - `softwareupdate`で更新するのは、古いCommand Line Toolsだと、コンパイラ(clang)より新しいSDKが既定になっていることがあるため。そのままだと`make usilic`が`mac_cursor.mm`の中で止まる(下の「Command Line ToolsのclangとSDKの版の不一致」)。名前が分からない時は *softwareupdate --list* の`Label:`の後を見る。
-- `xcode-select -s`で切り替えるのは、Xcode本体(App Store)も入っている時のため。`xcode-select -p`がXcode本体(`/Applications/Xcode.app/…`)を指していて、そのライセンスにまだ同意していないと、`make usilic`が`You have not agreed to the Xcode and Apple SDKs license.`で止まる(2026-11-18、Sequoia)。Xcode本体が無くても、この切り替えは通る。Xcode本体を使う時は、*sudo xcode-select -s /Applications/Xcode.app/Contents/Developer* で戻し、*sudo xcodebuild -license accept* で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。
-- ターミナルを開き直すのは、MacPortsが`/opt/local/bin`をPATHに足す設定(`~/.zprofile`)が、開いたままのウィンドウには効かないため。`sudo port …`が`sudo: port: command not found`になるのは、たいていこれ(2026-11-13、Sequoia)。最初からPATHにある`/usr/local/bin`は、macOSの`/etc/paths`によるもので、MacPortsとは関係ない。
-- MacPortsにしているのは、macOSの版やCPU(Intel・Apple Silicon)によらず、どのMacでも同じ手順にするため(2026-11-07、ユーザー判断)。Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられない(2026-11-06、インストーラが`Homebrew on macOS is only supported on Apple Silicon processors!`で止まる)。2027年9月以降は、Intel MacではHomebrew自体が動かなくなる予定。既にHomebrewで`pkgconf sdl2 sdl2_ttf`を入れてあるMacは、そのままでもビルドできる(`pkg-config`が見つけた方を使う)。
+- `xcode-select -s`で切り替えるのは、Xcode本体(App Store)も入っている時のため。`xcode-select -p`がXcode本体(`/Applications/Xcode.app/…`)を指していて、そのライセンスにまだ同意していないと、`make usilic`が`You have not agreed to the Xcode and Apple SDKs license.`で止まる(docs/CHANGES.md項目1296)。Xcode本体が無くても、この切り替えは通る。Xcode本体を使う時は、*sudo xcode-select -s /Applications/Xcode.app/Contents/Developer* で戻し、*sudo xcodebuild -license accept* で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。
+- ターミナルを開き直すのは、MacPortsが`/opt/local/bin`をPATHに足す設定(`~/.zprofile`)が、開いたままのウィンドウには効かないため。`sudo port …`が`sudo: port: command not found`になるのは、たいていこれ(項目1290)。最初からPATHにある`/usr/local/bin`は、macOSの`/etc/paths`によるもので、MacPortsとは関係ない。
+- MacPortsにしているのは、macOSの版やCPU(Intel・Apple Silicon)によらず、どのMacでも同じ手順にするため(項目1266)。Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられない(項目1230)。2027年9月以降は、Intel MacではHomebrew自体が動かなくなる予定。既にHomebrewで`pkgconf sdl2 sdl2_ttf`を入れてあるMacは、そのままでもビルドできる(`pkg-config`が見つけた方を使う)。
 - `make test`(単体テスト一式、doctest)の実行は任意。テスト用のビルドと実行にかなり時間がかかる(テストは1400件近い)。usilicを使うだけなら要らない。
 - macOSのzshは、打ち込んだ行の`#`を注釈として扱わない(`interactivecomments`が既定で無効)。注釈付きの行を貼ると`zsh: no matches found`等になるので、このファイルの枠には注釈を書かない。
 - GitHubの公開鍵の登録は、自分の変更をGitHubに置く時だけ要る(下の「ソースを手元で変更する」の4.)。
 
 ### Command Line ToolsのclangとSDKの版の不一致
 
-Big Sur(mpr、2026-11-06)で、`make usilic`が次のエラーで止まった:
+`make usilic`が次のエラーで止まる時は、Command Line Toolsのclangが、既定のSDKより古い(usilicのソースの問題ではない。項目1232):
 ```
 NSBundle.h:91:143: error: function does not return NSString
 ```
-clangは12.0.5(Xcode 12.5の世代、合うSDKは11.3)なのに、既定のSDK(`xcrun --show-sdk-path`)は
-`MacOSX12.1.sdk`だった。古いclangが12.1のSDKの`NS_FORMAT_ARGUMENT`を読めない。usilicのソースの問題ではない。
 上の手順1.でCommand Line Toolsを更新すれば版が揃う。更新できない時は、
-`ls /Library/Developer/CommandLineTools/SDKs/`でclangに合う版のSDKを探して指定する:
+`ls /Library/Developer/CommandLineTools/SDKs/`でclangに合う版のSDKを探して指定する(Big Surのclang 12.0.5なら11.3):
 ```
 SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX11.3.sdk make usilic
 ```
 
-### Intel Mac(Sequoia)固有の注意点
+### リンクのエラー
 
-(Homebrewで入れたSDL2を使っていた頃の記録。MacPortsのSDL2でも`-ld_classic`はそのまま付く。)
-Xcode 15以降のデフォルトリンカ(通称ld-prime)が、Homebrew製の
-一部dylib構成(`sdl2_ttf`が`sdl2`ではなく`sdl2-compat`を参照する
-構成など)で「ライブラリもリンクコマンドも正しいのにシンボルが
-見つからない」という既知の非互換を起こすことがある
-(docs/CHANGES.md項目419で実際に発生・特定)。対策として
-`Makefile`のDarwin向け`LDLIBS`に`-Wl,-ld_classic`(旧リンカの
-強制指定)を組み込み済みなので、**上記の手順通りに`make`すれば
-追加の対応は不要**。万一同種のリンクエラーが再発した場合は、
-`pkg-config --cflags --libs sdl2 SDL2_ttf`の出力・`file`/
-`lipo -info`でのアーキテクチャ・`nm -gU`でのシンボルの実
-エクスポート状況、の3点を順に確認するとよい(docs/CHANGES.md
-項目419の調査ログに実例あり)。
+Makefileは、macOSでは旧リンカ(`-Wl,-ld_classic`)を使う。Xcode 15以降の新しいリンカが、一部のSDL2の組み合わせで、ライブラリがあるのにシンボルが見つからないというエラーを出すことがあるため(項目419)。同じようなリンクのエラーが出たら、`pkg-config --cflags --libs sdl2 SDL2_ttf`の出力、`file`・`lipo -info`でのアーキテクチャ、`nm -gU`でのシンボル、の順に見る。
 
 ## Linux (Ubuntu/Debian系)
 
