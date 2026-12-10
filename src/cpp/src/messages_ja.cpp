@@ -46,6 +46,7 @@ const std::vector<std::pair<std::string, std::string>> &exactMessages() {
       {"No other windows", "ほかのウィンドウがありません"},
       {"No string", "見つかりません"},
       {"Not found: ", "見つかりません: "},
+      {"Not installed: ", "入りませんでした: "},
       {"Not available in pager", "ページャーでは使えません"},
       {"Not defining kbd macro", "キーボードマクロを記録していません"},
       {"Not enough buffer", "バッファが足りません"},

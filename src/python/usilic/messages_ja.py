@@ -78,6 +78,7 @@ _EXACT = {
 
 _TEMPLATES = [
     ('Not found: {}', '見つかりません: {}'),
+    ('Not installed: {}', '入りませんでした: {}'),
     ('Cannot read: {}', '読めません: {}'),
     ('Cannot list: {}', '一覧できません: {}'),
     ('HELP not found: {} (make install)', 'HELP が見つかりません: {}（make install）'),

@@ -97,6 +97,20 @@ def scroll_thumb_row_range(top_index, height, total):
     return thumb_top, thumb_height
 
 
+
+def install_command_packages(command):
+    """インストールのコマンドから、入れるものの名前を", "でつないで出す(C++のinstallCommandPackages())。"""
+    names = ['font-ipafont'] if 'IPAfont' in command else []
+    at = command.rfind(' install')
+    if at >= 0:
+        for word in command[at + 8:].split():
+            if word.startswith('2>') or word == '|':
+                break
+            word = word.rstrip("'")
+            if word and not word.startswith('-'):
+                names.append(word)
+    return ', '.join(names)
+
 class Application:
     def __init__(self, display, key_input, configuration=None):
         self.display = display
@@ -2400,6 +2414,7 @@ class Application:
         return True
 
     def poll_shell_offer(self):
+        """置いた行の続き(C++のpollShellOfferFollowUp())。"""
         offer = self.shell_offer
         if offer is None:
             return False
@@ -2415,8 +2430,12 @@ class Application:
         following = offer['follow_up']()
         if not following or offer['retries'] <= 0:
             self.shell_offer = None
-            if self.first_start_pager and not following and self.current_mode == SHELL:
-                self.go_back()  # 最初の起動: 全部入れ終えたらHELPへ戻る(C++のfinishFirstStartInstall())
+            # 最初の起動: 全部入れ終えたらHELPへ戻る(C++のfinishFirstStartInstall())。やり直しても入らないものが
+            # 残った時も戻り、入らなかったものを知らせる(2026-12-10、C++のinstallCommandPackages())。
+            if self.first_start_pager and self.current_mode == SHELL:
+                self.go_back()
+                if following:
+                    self.show_transient_notice('Not installed: ' + install_command_packages(following))
             return True
         offer['retries'] -= 1
         offer['offered'] = following

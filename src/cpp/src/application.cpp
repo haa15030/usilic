@@ -22507,6 +22507,26 @@ int Application::epubImageBandRows(const std::string &key, int width) {
 void Application::finishFirstStartInstall() {
   stopShellBanner();
   if (currentMode_ == ApplicationMode::Shell) returnFromShell();
+  // 入らなかったものがあれば知らせる(SHELLの出力は^[sで見られる)。
+  if (!firstStartMissing_.empty())
+    showTransientNotice(activeView(), localized("Not installed: ") + std::exchange(firstStartMissing_, std::string()));
+}
+
+// 2026-12-10: インストールのコマンド(main.cppのofferGroffInstallOnce()が作るもの)から、入れるものの名前を", "で
+// つないで出す。"install"の後の、"-"で始まらない語を、"2>&1"・"|"の前まで。IPAフォントの配布元からの分も。
+static std::string installCommandPackages(const std::string &command) {
+  std::string names;
+  auto add = [&names](const std::string &name) { names += (names.empty() ? "" : ", ") + name; };
+  if (command.find("IPAfont") != std::string::npos) add("font-ipafont");
+  std::size_t at = command.rfind(" install");
+  if (at == std::string::npos) return names;
+  std::istringstream words(command.substr(at + 8));
+  for (std::string word; words >> word;) {
+    if (word.rfind("2>", 0) == 0 || word == "|") break;
+    while (!word.empty() && word.back() == '\'') word.pop_back();
+    if (!word.empty() && word[0] != '-') add(word);
+  }
+  return names;
 }
 
 // 最初の起動のSHELLの表紙を、今の字の大きさで描き直す(インストールの途中でIPAゴシックに替えた時、main.cpp)。
@@ -22584,13 +22604,13 @@ void Application::pollShellOfferFollowUp() {
   if (next.empty() || shellOffer_->retries <= 0) {
     shellOffer_.reset();
     // 最初の起動の表紙(startShellBanner())を外し、全部入れ終えたらHELPへ戻る(SHELLの^Gと同じ)。
+    // 2026-12-10、直接のユーザー報告(まっさらなBig Surの最初の起動で、ダウンロードが終わっても何も起きずSHELLの
+    // プロンプトのまま、HELPにならなかった): やり直しても入らないものが残った時も、SHELLに置き去りにせずHELPへ戻り、
+    // 入らなかったものを知らせる(以前は表紙を外すだけでSHELLに残っていた)。
     if (shellBannerActive_) {
-      if (next.empty()) {
-        firstStartInstallDone_ = true;  // main.cppがフォントを替えてからfinishFirstStartInstall()
-        return;
-      }
-      stopShellBanner();
-      if (currentMode_ == ApplicationMode::Shell) activeView().redraw();
+      if (!next.empty()) firstStartMissing_ = installCommandPackages(next);
+      firstStartInstallDone_ = true;  // main.cppがフォントを替えてからfinishFirstStartInstall()
+      return;
     }
     return;
   }

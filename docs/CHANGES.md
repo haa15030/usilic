@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1544. **最初の起動のインストールで入らないものが残っても、SHELLに置き去りにせずHELPへ戻る**(2026-12-10、C++・Python)。ユーザーがまっさらなBig Surで`~/.local/bin/usilic -g`を初めて起動した時のこと。パスワードを入れた後、ダウンロードはSHELLの全画面で進んだが、終わっても何も起きなかった。SHELLのプロンプトのままで、HELPにならなかった。
+    - `pollShellOfferFollowUp()`は、やり直し(最大3回)の後もまだ足りないものがあると、表紙を外すだけでSHELLに残していた。HELPへ戻るのは、全部入った時だけだった。
+    - その時も`firstStartInstallDone_`を立ててHELPへ戻り、入らなかったものを知らせるようにした。知らせる文は「入りませんでした: groff, w3m」等で、SHELLの出力は^[sで見られる。
+    - 名前は、インストールのコマンドの"install"の後の語から`installCommandPackages()`で取る。IPAフォントの配布元からの分は`font-ipafont`。
+    - Python版の`poll_shell_offer()`にも同じ直しを入れた(`install_command_packages()`)。
+    - 何が入らなかったのか(Big SurのMacPortsで何が失敗したのか)は、ユーザーのSHELLの出力待ち。
+
 1543. **docs/BUILD.md: FreeBSDの1.の3.を、やることを先に、解説を後にまとめた**(2026-12-09)。ユーザーから「3.がやや意味不明」と指摘があった。
     - 「`/mnt`を外して打つと…」「本体の画面の[Yes]で書く時は…」等の解説が、コピペする手順の間に紛れ込んでいて、何をすればよいか分かりにくかった。
     - 「USBのケースの時は`kern.cam.boot_delay`とquirkの4行も(下の「注意点」)」は、注意点のどこを見ればよいか分からなかった。

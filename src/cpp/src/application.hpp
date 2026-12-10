@@ -3564,6 +3564,8 @@ private:
   void stopShellBanner();
   int epubImageBandRows(const std::string &key, int width);
   bool firstStartInstallDone_ = false;
+  // 最初の起動のインストールで、やり直しても入らなかったもの(finishFirstStartInstall()が知らせる)。
+  std::string firstStartMissing_;
   // feedCopyByte()自身のコメント参照: ApplicationMode::Copyの間だけ
   // 有効な、"^[w"/"^[p"(confirmMark()、2026-09-07に'p'追加)用の
   // 1バイト先読み状態。resolveCommand()側のescPending_とは意図的に
