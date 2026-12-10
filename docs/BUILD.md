@@ -8,16 +8,6 @@ macOS/Linuxマシンから実際にビルドできるようになるまでの手
 するため(2026-08-24、Intel Mac実機での`SDL2_ttf`リンクエラー
 [docs/CHANGES.md項目419]の調査を機に整備)。
 
-**ブランチに注意(2026-10-05追記)**: `git clone`で取り出されるのは既定のブランチ`master`
-(2026-08-29の版)で、それ以後の作業は`mpi-gui-fix`ブランチにある(まだ`master`へマージして
-いない)。cloneした後、ビルドの前に必ず
-```
-git checkout mpi-gui-fix
-git pull
-```
-とする(`git branch`で今のブランチを確かめられる)。2026-10-05、WSL2で`master`のままビルドした
-ため古い版(^Hが効かず^TがTUTORIAL)を試していた、という実例があった。
-
 ## 必要なもの(共通)
 
 - C++17対応コンパイラ(`clang++`または`g++`)と`make`
@@ -27,86 +17,93 @@ git pull
 - `pkg-config`
 - `SDL2`と`SDL2_ttf`のヘッダ/ライブラリ
 
-`SDL2`/`SDL2_ttf`は本来GUIモード(`-g`、`GraphicalDisplay`)専用の
-はずだが、`src/cpp/Makefile`は`src/`以下の`.cpp`を`make usilic`/
-`make test`どちらでも無条件に全部ビルドする作りで、
-`graphical_display.cpp`自身も`<SDL2/SDL.h>`/`<SDL2/SDL_ttf.h>`を
-`#ifdef`無しで無条件includeしている。**つまりCUIしか使わない場合
-でも、コンパイルを通すためだけにSDL2/SDL2_ttfのヘッダ/ライブラリが
-必須になる**(GUIウィンドウを一度も開かない場合でも)。
-
 ## macOS
 
-1. Xcode Command Line Tools(`clang++`/`make`/`git`、および
-   `ncurses`のヘッダ/ライブラリもSDKに同梱):
-   ```
-   xcode-select --install
-   ```
-   入っている場合も、更新があれば入れる(`Label:`の後の名前を`-i`に渡す。下は2026-11-06のBig Surの例):
-   ```
-   softwareupdate --list
-   ```
-   ```
-   sudo softwareupdate -i "Command Line Tools for Xcode-13.2"
-   ```
-   古いまま使うと、コンパイラ(clang)より新しいSDKが既定になっていることがあり、
-   `make usilic`が`mac_cursor.mm`の中で止まる(下の「Command Line ToolsのclangとSDKの版の不一致」)。
-   Xcode本体(App Store)も入っていると、`make usilic`が
-   `You have not agreed to the Xcode and Apple SDKs license.`で止まることがある(2026-11-18、Sequoiaのクリーンインストールで)。
-   `xcode-select -p`がXcode本体(`/Applications/Xcode.app/…`)を指していて、そのライセンスにまだ同意していない。同意する:
-   ```
-   sudo xcodebuild -license accept
-   ```
-   (Xcode本体を使わないなら、代わりに *sudo xcode-select -s /Library/Developer/CommandLineTools* でCommand Line Toolsへ切り換えてもよい)
-2. [MacPorts](https://www.macports.org/install.php)(未導入の場合): そのMacのmacOSの版に合う`.pkg`を入れたら、
-   **ターミナルを開き直す**(`/opt/local/bin`をPATHに足す`~/.zprofile`は、開いたままのウィンドウには反映されない)。
-   開き直さずに続けるなら`source ~/.zprofile`。`which port`が`/opt/local/bin/port`を出せばよい
-   (`sudo port …`が`sudo: port: command not found`になるのは、たいていこれ。2026-11-13、Sequoiaのクリーンインストールで)。
-   なお、最初から PATH にある`/usr/local/bin`は macOS の`/etc/paths`によるもので、MacPortsとは関係ない。
-   2026-11-07から、macOSの版やCPU(Intel・Apple Silicon)によらずMacPortsに一本化した(ユーザー判断)。
-   Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられず(2026-11-06、インストーラが
-   `Homebrew on macOS is only supported on Apple Silicon processors!`で止まる)、2027年9月以降はIntel Macでは
-   Homebrew自体が動かなくなる予定(https://docs.brew.sh/Support-Tiers)。使えたり使えなかったりするより、
-   どのMacでも同じ手順にする。最初の起動のインストール(groff等)もMacPortsで行う。
-3. `pkg-config`、`SDL2`、`SDL2_ttf`:
-   ```
-   sudo port selfupdate
-   ```
-   ```
-   sudo port install pkgconfig libsdl2 libsdl2_ttf
-   ```
-   既にHomebrewで`pkgconf sdl2 sdl2_ttf`を入れてあるMacは、そのままでもビルドできる(`pkg-config`が見つけた方を使う)。
-4. 公開鍵の登録(リポジトリが非公開の間だけ必要)。鍵を作り(プロンプトに戻るまではEnterのみ)、
-   公開鍵の1行をクリップボードへ入れる:
-   ```
-   ssh-keygen -t ed25519
-   pbcopy < ~/.ssh/id_ed25519.pub
-   ```
-   ブラウザで`https://github.com/settings/keys`を開いてGitHubにサインインし、
-   New SSH keyのKeyに貼って登録する(Titleは任意、Key typeはそのまま)。
-   登録できたか確かめる(初回は`yes`、Hi ...! と出ればよい):
-   ```
-   ssh -T git@github.com
-   ```
-5. クローンしてビルド(`make usilic`で`build/usilic`ができる):
-   ```
-   mkdir -p ~/git
-   cd ~/git
-   git clone -b mpi-gui-fix git@github.com:haa15030/usilic.git
-   cd usilic/src/cpp
-   make usilic
-   ```
-   `make test`(単体テスト一式、doctest)の実行は任意。テスト用のビルドと実行にかなり時間がかかる(テストは1400件近い)。
-   usilicを使うだけなら不要。
-   ※macOSのzshは、打ち込んだ行の`#`を注釈として扱わない(`interactivecomments`が既定で無効)。
-   注釈付きの行を貼ると`zsh: no matches found`等になるので、このファイルの枠には注釈を書かない。
-6. (任意)`/usr/local/bin/U`としてインストール(`INSTALL_NAME`が
-   `usilic`ではなく`U`なのは、`src/install.sh`が入れる旧C版
-   `/usr/local/bin/usilic`と衝突しないよう、日常的に試すための
-   短い専用名としてユーザー自身が選んだもの):
-   ```
-   sudo make install
-   ```
+(2026-12-10、まっさらなBig Surで試した時の気づいた点を元に書き直した。5.・6.はまだ通しで確かめていない。)
+
+1\. ターミナルを開き、Command Line Tools(`clang++`・`make`・`git`。`ncurses`のヘッダとライブラリもSDKに入っている)を入れる:
+
+```key
+xcode-select --install
+```
+
+入っていなければ別のウィンドウが出る ＞ [インストール] ＞ [同意する] ＞ 「ソフトウェアをダウンロード中」 ＞ 「ソフトウェアがインストールされました。」 ＞ [完了]。
+
+続けて、最新の版に更新する(下はBig Surの例。名前はmacOSの版で違う):
+
+```key
+sudo softwareupdate -i "Command Line Tools for Xcode-13.2"
+```
+
+「Finding available software」 ＞ 「Downloading Command Line Tools for Xcode」 ＞ 「Installing Command Line Tools for Xcode」 ＞ 「Done.」と出ればよい。
+
+Command Line Toolsを使うように切り替える:
+
+```key
+sudo xcode-select -s /Library/Developer/CommandLineTools
+```
+
+2\. MacPortsを入れる(入っていなければ)。Safariで配布元のページを開く:
+
+```key
+open -a Safari https://www.macports.org/install.php
+```
+
+macOSの版に合う`.pkg`(Big Surなら`MacPorts-2.x.x-11-BigSur.pkg`)をダウンロード ＞ ダウンロードした`.pkg`をクリック ＞ 「MacPortsのインストール」[続ける] ＞ 「大切な情報」[続ける] ＞ 「使用許諾契約」[続ける] ＞ [同意する] ＞ [インストール] ＞ パスワード ＞ 「インストールが完了しました。」 ＞ [閉じる]。
+
+**ターミナルを開き直す**。確かめる:
+
+```key
+which port
+```
+
+`/opt/local/bin/port`と出ればよい。
+
+3\. ビルドに要るもの(`pkg-config`・`SDL2`・`SDL2_ttf`)を入れる:
+
+```key
+sudo port selfupdate
+```
+
+```key
+sudo port install pkgconfig libsdl2 libsdl2_ttf
+```
+
+4\. ソースを取ってきてビルドし、入れる:
+
+```key
+mkdir -p ~/git
+cd ~/git
+git clone https://github.com/haa15030/usilic.git
+cd usilic/src/cpp
+make usilic
+make install
+make app
+```
+
+`make install`は`~/.local/bin/usilic`と`~/.local/lib/usilic/`に、`make app`は`/Applications/usilic.app`に入れる。
+
+5\. ターミナルから`usilic`で起動できるように、`~/.local/bin`をPATHに足す:
+
+```key
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
+```
+
+ターミナルを開き直す。
+
+6\. 起動する。Launchpadか`/Applications`の**usilic**をクリックする(ターミナルからなら *usilic -g*)。
+
+最初の起動では、HELPの表紙が出た後、usilicが使うもの(groff・mg・texinfo・7zip・w3m・fontconfig・IPAフォント)を入れる。パスワードを聞かれたら入れる。入れ終わるとHELPに戻る。
+
+1.〜6.の解説:
+
+- `softwareupdate`で更新するのは、古いCommand Line Toolsだと、コンパイラ(clang)より新しいSDKが既定になっていることがあるため。そのままだと`make usilic`が`mac_cursor.mm`の中で止まる(下の「Command Line ToolsのclangとSDKの版の不一致」)。名前が分からない時は *softwareupdate --list* の`Label:`の後を見る。
+- `xcode-select -s`で切り替えるのは、Xcode本体(App Store)も入っている時のため。`xcode-select -p`がXcode本体(`/Applications/Xcode.app/…`)を指していて、そのライセンスにまだ同意していないと、`make usilic`が`You have not agreed to the Xcode and Apple SDKs license.`で止まる(2026-11-18、Sequoia)。Xcode本体が無くても、この切り替えは通る。Xcode本体を使う時は、*sudo xcode-select -s /Applications/Xcode.app/Contents/Developer* で戻し、*sudo xcodebuild -license accept* で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。
+- ターミナルを開き直すのは、MacPortsが`/opt/local/bin`をPATHに足す設定(`~/.zprofile`)が、開いたままのウィンドウには効かないため。`sudo port …`が`sudo: port: command not found`になるのは、たいていこれ(2026-11-13、Sequoia)。最初からPATHにある`/usr/local/bin`は、macOSの`/etc/paths`によるもので、MacPortsとは関係ない。
+- MacPortsにしているのは、macOSの版やCPU(Intel・Apple Silicon)によらず、どのMacでも同じ手順にするため(2026-11-07、ユーザー判断)。Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられない(2026-11-06、インストーラが`Homebrew on macOS is only supported on Apple Silicon processors!`で止まる)。2027年9月以降は、Intel MacではHomebrew自体が動かなくなる予定。既にHomebrewで`pkgconf sdl2 sdl2_ttf`を入れてあるMacは、そのままでもビルドできる(`pkg-config`が見つけた方を使う)。
+- `make test`(単体テスト一式、doctest)の実行は任意。テスト用のビルドと実行にかなり時間がかかる(テストは1400件近い)。usilicを使うだけなら要らない。
+- macOSのzshは、打ち込んだ行の`#`を注釈として扱わない(`interactivecomments`が既定で無効)。注釈付きの行を貼ると`zsh: no matches found`等になるので、このファイルの枠には注釈を書かない。
+- GitHubの公開鍵の登録は、自分の変更をGitHubに置く時だけ要る(下の「ソースを手元で変更する」の4.)。
 
 ### Command Line ToolsのclangとSDKの版の不一致
 
@@ -1082,7 +1079,7 @@ cd git
 ```
 
 ```key
-git clone -b mpi-gui-fix git@github.com:haa15030/usilic.git
+git clone https://github.com/haa15030/usilic.git
 ```
 
 ```key
@@ -1241,12 +1238,10 @@ Linuxの手順でビルドする。違いは、外で開く・クリップボー
    入っていない。どちらも無ければ最初の起動時の案内にも出る)。
    `-g`の和文のゴシック体は、Windows側のメイリオ(`/mnt/c/Windows/Fonts/meiryo.ttc`)があればそれを
    使う(無ければNoto Sans CJK)。^Ofのフォント一覧にも`/mnt/c/Windows/Fonts`のフォントが出る。
-3. **ビルドとインストール**: リポジトリは非公開なので、`gh auth login`(GitHub CLI、
-   `sudo apt-get install gh`)かSSHの鍵を用意してから`git clone`し、
+3. **ビルドとインストール**:
    ```
-   cd usilic
-   git checkout mpi-gui-fix   # 冒頭の「ブランチに注意」参照
-   cd src/cpp
+   git clone https://github.com/haa15030/usilic.git
+   cd usilic/src/cpp
    make usilic
    make install          # ~/.local/bin/usilic、~/.local/lib/usilic/
    ```
@@ -1281,10 +1276,8 @@ SDL2が見つからないとMakefileが自動で`NO_GUI=1`になり、`src/graph
    ```
 3. **ビルド**:
    ```
-   git clone ...(WSL2の節と同じく、非公開なので認証を用意する)
-   cd usilic
-   git checkout mpi-gui-fix   # 冒頭の「ブランチに注意」参照
-   cd src/cpp
+   git clone https://github.com/haa15030/usilic.git
+   cd usilic/src/cpp
    make usilic                     # build/usilic.exe
    ```
 4. **MSYS2の端末で使う**: `make install`(`~/.local/bin/usilic`、MSYS2のホームは
@@ -1390,7 +1383,7 @@ open build/usilic.app   # 動作確認(実際にウィンドウが開く)
 
 `build/usilic.app`をFinderで`/Applications`や`Dock`へドラッグ
 すれば、以後は通常のアプリと同じ感覚でアイコンクリック起動できる。
-ターミナルからの`U`起動(`-c`でCUIも選択可)は影響を受けない。
+ターミナルからの`usilic`での起動(`-c`でCUIも選べる)は影響を受けない。
 
 **署名について**: `make app`は末尾で`.app`バンドル全体を
 ad-hoc署名し直す(`codesign --force --deep -s -`、単体実行
@@ -1439,7 +1432,6 @@ git clone https://github.com/haa15030/usilic.git
 cd usilic
 git switch -c my-fix        # 自分の変更用のブランチ(元のブランチと分けておくと更新を取り込みやすい)
 ```
-(冒頭の「ブランチに注意」も参照。)
 
 ### 2. AIに見てもらって直す
 
@@ -1457,7 +1449,7 @@ git switch -c my-fix        # 自分の変更用のブランチ(元のブラン�
 ```
 git stash                   # コミットしていない変更があれば退避(コミット済みなら不要)
 git fetch origin
-git rebase origin/<元のブランチ>   # 自分の変更を最新の上に載せ直す。ぶつかったらAIに解消を頼んでもよい
+git rebase origin/master   # 自分の変更を最新の上に載せ直す。ぶつかったらAIに解消を頼んでもよい
 git stash pop
 ```
 
@@ -1502,7 +1494,7 @@ git stash pop
 | `make clean` | `build/`を削除 |
 | `make WINDOWS=1 usilic` | `build-win/usilic.exe`(Windowsのネイティブ、-gだけ。MinGW-w64、windows.mk) |
 | `make WINDOWS=1 dist` | `build-win/usilic-win64.zip`(exe・SDLのDLL・HELP等) |
-| `sudo make install` | `build/usilic`を`/usr/local/bin/U`へインストール |
+| `make install` | `build/usilic`を`~/.local/bin/usilic`へ、HELP等を`~/.local/lib/usilic/`へ入れる |
 
 `make`(ターゲット省略)は`Makefile`内で最初に書かれている`test`が
 実行される(`usilic`ではない)ので注意。

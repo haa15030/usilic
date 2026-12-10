@@ -59,36 +59,43 @@ th { background: var(--box); }
 <nav><ul><li><a href="#s1">必要なもの(共通)</a></li><li><a href="#s2">macOS</a></li><li><a href="#s3">Linux (Ubuntu/Debian系)</a></li><li><a href="#s4">FreeBSD(2026-11-05、16.0-CURRENT・RTX 3050でインストールから通しで確認)</a></li><li><a href="#s5">Windows(WSL2)</a></li><li><a href="#s6">Windows(Git Bash / MSYS2)</a></li><li><a href="#s7">Windows(ネイティブ、MinGW-w64)</a></li><li><a href="#s8">Docker(<code>.devcontainer/</code>)</a></li><li><a href="#s9">macOS: Finderからアイコンクリックで起動する(<code>.app</code>バンドル)</a></li><li><a href="#s10">usilic-webをタブレットから開く(2026-12-08)</a></li><li><a href="#s11">ソースを手元で変更する(公開時の方針、2026-11-01)</a></li><li><a href="#s12">ビルドターゲット早見表</a></li></ul></nav>
 <p><code>src/cpp/</code>以下のC++移植版usilicを、何も入っていないまっさらなmacOS/Linuxマシンから実際にビルドできるようになるまでの手順。</p>
 <p>「なぜこれが要るのか」を各所に書いてあるのは、パッケージの過不足で無反応/謎のリンクエラーになったときに原因を追いやすくするため(2026-08-24、Intel Mac実機での<code>SDL2_ttf</code>リンクエラー[docs/CHANGES.md項目419]の調査を機に整備)。</p>
-<p><strong>ブランチに注意(2026-10-05追記)</strong>: <code>git clone</code>で取り出されるのは既定のブランチ<code>master</code> (2026-08-29の版)で、それ以後の作業は<code>mpi-gui-fix</code>ブランチにある(まだ<code>master</code>へマージしていない)。cloneした後、ビルドの前に必ず</p>
-<pre><code>git checkout mpi-gui-fix
-git pull</code></pre>
-<p>とする(<code>git branch</code>で今のブランチを確かめられる)。2026-10-05、WSL2で<code>master</code>のままビルドしたため古い版(^Hが効かず^TがTUTORIAL)を試していた、という実例があった。</p>
 <h2 id="s1">必要なもの(共通)</h2>
 <ul><li>C++17対応コンパイラ(<code>clang++</code>または<code>g++</code>)と<code>make</code></li><li><code>git</code></li><li><code>ncurses</code>のヘッダ/ライブラリ(<code>terminal_display.cpp</code>が<code>setupterm</code>/<code>tputs</code>/<code>tgoto</code>等のterminfo APIを使用)</li><li><code>pkg-config</code></li><li><code>SDL2</code>と<code>SDL2_ttf</code>のヘッダ/ライブラリ</li></ul>
-<p><code>SDL2</code>/<code>SDL2_ttf</code>は本来GUIモード(<code>-g</code>、<code>GraphicalDisplay</code>)専用のはずだが、<code>src/cpp/Makefile</code>は<code>src/</code>以下の<code>.cpp</code>を<code>make usilic</code>/ <code>make test</code>どちらでも無条件に全部ビルドする作りで、<code>graphical_display.cpp</code>自身も<code>&lt;SDL2/SDL.h&gt;</code>/<code>&lt;SDL2/SDL_ttf.h&gt;</code>を<code>#ifdef</code>無しで無条件includeしている。<strong>つまりCUIしか使わない場合でも、コンパイルを通すためだけにSDL2/SDL2_ttfのヘッダ/ライブラリが必須になる</strong>(GUIウィンドウを一度も開かない場合でも)。</p>
 <h2 id="s2">macOS</h2>
-<ol><li>Xcode Command Line Tools(<code>clang++</code>/<code>make</code>/<code>git</code>、および<code>ncurses</code>のヘッダ/ライブラリもSDKに同梱):
-<pre><code>xcode-select --install</code></pre>
-<p>入っている場合も、更新があれば入れる(<code>Label:</code>の後の名前を<code>-i</code>に渡す。下は2026-11-06のBig Surの例):</p>
-<pre><code>softwareupdate --list</code></pre>
-<pre><code>sudo softwareupdate -i "Command Line Tools for Xcode-13.2"</code></pre>
-<p>古いまま使うと、コンパイラ(clang)より新しいSDKが既定になっていることがあり、<code>make usilic</code>が<code>mac_cursor.mm</code>の中で止まる(下の「Command Line ToolsのclangとSDKの版の不一致」)。Xcode本体(App Store)も入っていると、<code>make usilic</code>が<code>You have not agreed to the Xcode and Apple SDKs license.</code>で止まることがある(2026-11-18、Sequoiaのクリーンインストールで)。<code>xcode-select -p</code>がXcode本体(<code>/Applications/Xcode.app/…</code>)を指していて、そのライセンスにまだ同意していない。同意する:</p>
-<pre><code>sudo xcodebuild -license accept</code></pre>
-<p>(Xcode本体を使わないなら、代わりに <em>sudo xcode-select -s /Library/Developer/CommandLineTools</em> でCommand Line Toolsへ切り換えてもよい)</p></li><li><a href="https://www.macports.org/install.php">MacPorts</a>(未導入の場合): そのMacのmacOSの版に合う<code>.pkg</code>を入れたら、<strong>ターミナルを開き直す</strong>(<code>/opt/local/bin</code>をPATHに足す<code>~/.zprofile</code>は、開いたままのウィンドウには反映されない)。開き直さずに続けるなら<code>source ~/.zprofile</code>。<code>which port</code>が<code>/opt/local/bin/port</code>を出せばよい(<code>sudo port …</code>が<code>sudo: port: command not found</code>になるのは、たいていこれ。2026-11-13、Sequoiaのクリーンインストールで)。なお、最初から PATH にある<code>/usr/local/bin</code>は macOS の<code>/etc/paths</code>によるもので、MacPortsとは関係ない。2026-11-07から、macOSの版やCPU(Intel・Apple Silicon)によらずMacPortsに一本化した(ユーザー判断)。Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられず(2026-11-06、インストーラが<code>Homebrew on macOS is only supported on Apple Silicon processors!</code>で止まる)、2027年9月以降はIntel MacではHomebrew自体が動かなくなる予定(https://docs.brew.sh/Support-Tiers)。使えたり使えなかったりするより、どのMacでも同じ手順にする。最初の起動のインストール(groff等)もMacPortsで行う。</li><li><code>pkg-config</code>、<code>SDL2</code>、<code>SDL2_ttf</code>:
-<pre><code>sudo port selfupdate</code></pre>
-<pre><code>sudo port install pkgconfig libsdl2 libsdl2_ttf</code></pre>
-<p>既にHomebrewで<code>pkgconf sdl2 sdl2_ttf</code>を入れてあるMacは、そのままでもビルドできる(<code>pkg-config</code>が見つけた方を使う)。</p></li><li>公開鍵の登録(リポジトリが非公開の間だけ必要)。鍵を作り(プロンプトに戻るまではEnterのみ)、公開鍵の1行をクリップボードへ入れる:
-<pre><code>ssh-keygen -t ed25519
-pbcopy &lt; ~/.ssh/id_ed25519.pub</code></pre>
-<p>ブラウザで<code>https://github.com/settings/keys</code>を開いてGitHubにサインインし、New SSH keyのKeyに貼って登録する(Titleは任意、Key typeはそのまま)。登録できたか確かめる(初回は<code>yes</code>、Hi ...! と出ればよい):</p>
-<pre><code>ssh -T git@github.com</code></pre></li><li>クローンしてビルド(<code>make usilic</code>で<code>build/usilic</code>ができる):
-<pre><code>mkdir -p ~/git
+<p>(2026-12-10、まっさらなBig Surで試した時の気づいた点を元に書き直した。5.・6.はまだ通しで確かめていない。)</p>
+<p>1. ターミナルを開き、Command Line Tools(<code>clang++</code>・<code>make</code>・<code>git</code>。<code>ncurses</code>のヘッダとライブラリもSDKに入っている)を入れる:</p>
+<pre class="key"><code>xcode-select --install</code></pre>
+<p>入っていなければ別のウィンドウが出る ＞ [インストール] ＞ [同意する] ＞ 「ソフトウェアをダウンロード中」 ＞ 「ソフトウェアがインストールされました。」 ＞ [完了]。</p>
+<p>続けて、最新の版に更新する(下はBig Surの例。名前はmacOSの版で違う):</p>
+<pre class="key"><code>sudo softwareupdate -i "Command Line Tools for Xcode-13.2"</code></pre>
+<p>「Finding available software」 ＞ 「Downloading Command Line Tools for Xcode」 ＞ 「Installing Command Line Tools for Xcode」 ＞ 「Done.」と出ればよい。</p>
+<p>Command Line Toolsを使うように切り替える:</p>
+<pre class="key"><code>sudo xcode-select -s /Library/Developer/CommandLineTools</code></pre>
+<p>2. MacPortsを入れる(入っていなければ)。Safariで配布元のページを開く:</p>
+<pre class="key"><code>open -a Safari https://www.macports.org/install.php</code></pre>
+<p>macOSの版に合う<code>.pkg</code>(Big Surなら<code>MacPorts-2.x.x-11-BigSur.pkg</code>)をダウンロード ＞ ダウンロードした<code>.pkg</code>をクリック ＞ 「MacPortsのインストール」[続ける] ＞ 「大切な情報」[続ける] ＞ 「使用許諾契約」[続ける] ＞ [同意する] ＞ [インストール] ＞ パスワード ＞ 「インストールが完了しました。」 ＞ [閉じる]。</p>
+<p><strong>ターミナルを開き直す</strong>。確かめる:</p>
+<pre class="key"><code>which port</code></pre>
+<p><code>/opt/local/bin/port</code>と出ればよい。</p>
+<p>3. ビルドに要るもの(<code>pkg-config</code>・<code>SDL2</code>・<code>SDL2_ttf</code>)を入れる:</p>
+<pre class="key"><code>sudo port selfupdate</code></pre>
+<pre class="key"><code>sudo port install pkgconfig libsdl2 libsdl2_ttf</code></pre>
+<p>4. ソースを取ってきてビルドし、入れる:</p>
+<pre class="key"><code>mkdir -p ~/git
 cd ~/git
-git clone -b mpi-gui-fix git@github.com:haa15030/usilic.git
+git clone https://github.com/haa15030/usilic.git
 cd usilic/src/cpp
-make usilic</code></pre>
-<p><code>make test</code>(単体テスト一式、doctest)の実行は任意。テスト用のビルドと実行にかなり時間がかかる(テストは1400件近い)。usilicを使うだけなら不要。※macOSのzshは、打ち込んだ行の<code>#</code>を注釈として扱わない(<code>interactivecomments</code>が既定で無効)。注釈付きの行を貼ると<code>zsh: no matches found</code>等になるので、このファイルの枠には注釈を書かない。</p></li><li>(任意)<code>/usr/local/bin/U</code>としてインストール(<code>INSTALL_NAME</code>が<code>usilic</code>ではなく<code>U</code>なのは、<code>src/install.sh</code>が入れる旧C版<code>/usr/local/bin/usilic</code>と衝突しないよう、日常的に試すための短い専用名としてユーザー自身が選んだもの):
-<pre><code>sudo make install</code></pre></li></ol>
+make usilic
+make install
+make app</code></pre>
+<p><code>make install</code>は<code>~/.local/bin/usilic</code>と<code>~/.local/lib/usilic/</code>に、<code>make app</code>は<code>/Applications/usilic.app</code>に入れる。</p>
+<p>5. ターミナルから<code>usilic</code>で起動できるように、<code>~/.local/bin</code>をPATHに足す:</p>
+<pre class="key"><code>echo 'export PATH="$HOME/.local/bin:$PATH"' &gt;&gt; ~/.zprofile</code></pre>
+<p>ターミナルを開き直す。</p>
+<p>6. 起動する。Launchpadか<code>/Applications</code>の<strong>usilic</strong>をクリックする(ターミナルからなら <em>usilic -g</em>)。</p>
+<p>最初の起動では、HELPの表紙が出た後、usilicが使うもの(groff・mg・texinfo・7zip・w3m・fontconfig・IPAフォント)を入れる。パスワードを聞かれたら入れる。入れ終わるとHELPに戻る。</p>
+<p>1.〜6.の解説:</p>
+<ul><li><code>softwareupdate</code>で更新するのは、古いCommand Line Toolsだと、コンパイラ(clang)より新しいSDKが既定になっていることがあるため。そのままだと<code>make usilic</code>が<code>mac_cursor.mm</code>の中で止まる(下の「Command Line ToolsのclangとSDKの版の不一致」)。名前が分からない時は <em>softwareupdate --list</em> の<code>Label:</code>の後を見る。</li><li><code>xcode-select -s</code>で切り替えるのは、Xcode本体(App Store)も入っている時のため。<code>xcode-select -p</code>がXcode本体(<code>/Applications/Xcode.app/…</code>)を指していて、そのライセンスにまだ同意していないと、<code>make usilic</code>が<code>You have not agreed to the Xcode and Apple SDKs license.</code>で止まる(2026-11-18、Sequoia)。Xcode本体が無くても、この切り替えは通る。Xcode本体を使う時は、<em>sudo xcode-select -s /Applications/Xcode.app/Contents/Developer</em> で戻し、<em>sudo xcodebuild -license accept</em> で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。</li><li>ターミナルを開き直すのは、MacPortsが<code>/opt/local/bin</code>をPATHに足す設定(<code>~/.zprofile</code>)が、開いたままのウィンドウには効かないため。<code>sudo port …</code>が<code>sudo: port: command not found</code>になるのは、たいていこれ(2026-11-13、Sequoia)。最初からPATHにある<code>/usr/local/bin</code>は、macOSの<code>/etc/paths</code>によるもので、MacPortsとは関係ない。</li><li>MacPortsにしているのは、macOSの版やCPU(Intel・Apple Silicon)によらず、どのMacでも同じ手順にするため(2026-11-07、ユーザー判断)。Homebrewは古いmacOS(Big Sur等)に対応しておらず、Intel Macには新しく入れられない(2026-11-06、インストーラが<code>Homebrew on macOS is only supported on Apple Silicon processors!</code>で止まる)。2027年9月以降は、Intel MacではHomebrew自体が動かなくなる予定。既にHomebrewで<code>pkgconf sdl2 sdl2_ttf</code>を入れてあるMacは、そのままでもビルドできる(<code>pkg-config</code>が見つけた方を使う)。</li><li><code>make test</code>(単体テスト一式、doctest)の実行は任意。テスト用のビルドと実行にかなり時間がかかる(テストは1400件近い)。usilicを使うだけなら要らない。</li><li>macOSのzshは、打ち込んだ行の<code>#</code>を注釈として扱わない(<code>interactivecomments</code>が既定で無効)。注釈付きの行を貼ると<code>zsh: no matches found</code>等になるので、このファイルの枠には注釈を書かない。</li><li>GitHubの公開鍵の登録は、自分の変更をGitHubに置く時だけ要る(下の「ソースを手元で変更する」の4.)。</li></ul>
 <h3>Command Line ToolsのclangとSDKの版の不一致</h3>
 <p>Big Sur(mpr、2026-11-06)で、<code>make usilic</code>が次のエラーで止まった:</p>
 <pre><code>NSBundle.h:91:143: error: function does not return NSString</code></pre>
@@ -541,7 +548,7 @@ EOF</code></pre>
 <p><em>ssh -T git@github.com</em> ＞ 初回は <em>yes</em>(Hi ...! と出ればよい)</p>
 <pre class="key"><code>mkdir git</code></pre>
 <pre class="key"><code>cd git</code></pre>
-<pre class="key"><code>git clone -b mpi-gui-fix git@github.com:haa15030/usilic.git</code></pre>
+<pre class="key"><code>git clone https://github.com/haa15030/usilic.git</code></pre>
 <pre class="key"><code>cd usilic/src/cpp</code></pre>
 <pre class="key"><code>gmake usilic &amp;&amp; gmake install</code></pre>
 <pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile</code></pre>
@@ -593,10 +600,9 @@ hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"</code></pre>
 <pre><code>sudo apt-get update
 sudo apt-get install -y build-essential libncurses-dev pkg-config \
     libsdl2-dev libsdl2-ttf-dev git fonts-noto-cjk unzip</code></pre>
-<p><code>fonts-noto-cjk</code>は<code>-g</code>の日本語の表示用、<code>unzip</code>はEPUBと.zip(ARC)用(WSLのUbuntuには最初は入っていない。どちらも無ければ最初の起動時の案内にも出る)。<code>-g</code>の和文のゴシック体は、Windows側のメイリオ(<code>/mnt/c/Windows/Fonts/meiryo.ttc</code>)があればそれを使う(無ければNoto Sans CJK)。^Ofのフォント一覧にも<code>/mnt/c/Windows/Fonts</code>のフォントが出る。</p></li><li><strong>ビルドとインストール</strong>: リポジトリは非公開なので、<code>gh auth login</code>(GitHub CLI、<code>sudo apt-get install gh</code>)かSSHの鍵を用意してから<code>git clone</code>し、
-<pre><code>cd usilic
-git checkout mpi-gui-fix   # 冒頭の「ブランチに注意」参照
-cd src/cpp
+<p><code>fonts-noto-cjk</code>は<code>-g</code>の日本語の表示用、<code>unzip</code>はEPUBと.zip(ARC)用(WSLのUbuntuには最初は入っていない。どちらも無ければ最初の起動時の案内にも出る)。<code>-g</code>の和文のゴシック体は、Windows側のメイリオ(<code>/mnt/c/Windows/Fonts/meiryo.ttc</code>)があればそれを使う(無ければNoto Sans CJK)。^Ofのフォント一覧にも<code>/mnt/c/Windows/Fonts</code>のフォントが出る。</p></li><li><strong>ビルドとインストール</strong>:
+<pre><code>git clone https://github.com/haa15030/usilic.git
+cd usilic/src/cpp
 make usilic
 make install          # ~/.local/bin/usilic、~/.local/lib/usilic/</code></pre>
 <p><code>~/.local/bin</code>がPATHに無ければ<code>~/.profile</code>に<code>export PATH="$HOME/.local/bin:$PATH"</code>を足す。リポジトリはWSLの中(<code>~/</code>の下)に置く。<code>/mnt/c/...</code>(Windows側のドライブ)の下はファイルの読み書きが遅く、パーミッションも正しく扱えない。</p></li><li><strong>-g(GUI)</strong>: WSLg(Windows 11、またはWindows 10の新しい版のWSL)があれば<code>usilic -g</code>でWindowsのデスクトップにウィンドウが出る(X/Waylandの設定は要らない)。</li><li><strong>Windows側とのつながり</strong>(usilicがWSLの中かを実行時に判定する、<code>src/cpp/src/platform.hpp</code>):
@@ -606,10 +612,8 @@ make install          # ~/.local/bin/usilic、~/.local/lib/usilic/</code></pre>
 <ol><li><strong>MSYS2を入れる</strong>: <a href="https://www.msys2.org/">https://www.msys2.org/</a> のインストーラで<code>C:\msys64</code>へ。スタートメニューの<strong>「MSYS2 MSYS」</strong>の端末を開く(「MINGW64」「UCRT64」ではない。それらはWindowsネイティブのexeを作る環境で、usilicが使うforkや擬似端末が無い)。</li><li><strong>パッケージ</strong>(MSYS2 MSYSの端末で):
 <pre><code>pacman -Syu                     # 初回は端末を閉じて開き直し、もう一度
 pacman -S --needed gcc make ncurses-devel pkgconf git unzip</code></pre></li><li><strong>ビルド</strong>:
-<pre><code>git clone ...(WSL2の節と同じく、非公開なので認証を用意する)
-cd usilic
-git checkout mpi-gui-fix   # 冒頭の「ブランチに注意」参照
-cd src/cpp
+<pre><code>git clone https://github.com/haa15030/usilic.git
+cd usilic/src/cpp
 make usilic                     # build/usilic.exe</code></pre></li><li><strong>MSYS2の端末で使う</strong>: <code>make install</code>(<code>~/.local/bin/usilic</code>、MSYS2のホームは<code>C:\msys64\home\&lt;名前&gt;</code>)。<code>~/.bashrc</code>に<code>export PATH="$HOME/.local/bin:$PATH"</code>。</li><li><strong>Git Bashで使う</strong>: Git Bashのホームは<code>C:\Users\&lt;名前&gt;</code>(MSYS2からは<code>/c/Users/&lt;名前&gt;</code>)なので、
 <pre><code>make install PREFIX=/c/Users/&lt;名前&gt;/.local</code></pre>
 <p>で入れ、Git Bashの<code>~/.bashrc</code>に<code>export PATH="$HOME/.local/bin:$PATH"</code>。libstdc++/libgccは静的にリンクしてある。それ以外に足りないDLLがあれば、MSYS2の端末で<code>ldd build/usilic.exe</code>を見て、<code>/usr/bin/msys-*.dll</code>のうちGit Bashの<code>/usr/bin</code>に無いもの(例えば<code>msys-ncursesw6.dll</code>)を<code>/c/Users/&lt;名前&gt;/.local/bin/</code>へコピーする。<code>msys-2.0.dll</code>はGit Bashのものを使う(コピーしない)。版の違いで動かなければ、4.のMSYS2の端末で使う。</p></li><li><strong>Windows側とのつながり</strong>(<code>src/cpp/src/platform.hpp</code>のisMsys()): 動画・url2pdfのPDF・EPUBのWebのリンク(Open)は<code>explorer.exe</code>でWindowsの既定のアプリで開き(パスは<code>cygpath -w</code>)、COPYとEPUBのリンクのCopyは<code>/dev/clipboard</code>でWindowsのクリップボードへ入る。</li><li><strong>最初の起動時の案内</strong>: MSYS2の端末(<code>pacman</code>がある)では、groff・texinfo・p7zipのうち無いものを<code>pacman -S --needed</code>で入れるコマンドを置く。Git Bashでは案内しない。</li><li><strong>文字の大きさ</strong>: Git BashもMSYS2の端末もmintty。usilic側ではなく端末で変える。その場では<code>Ctrl</code>+<code>+</code>/<code>-</code>(<code>Ctrl</code>+ホイール、<code>Ctrl</code>+<code>0</code>で戻す。閉じると元に戻る)。ずっと変えるには、ウィンドウを右クリック→Options→Text→Fontで選んでSave (<code>~/.minttyrc</code>に<code>FontHeight=14</code>のように入る)。Git Bash(<code>C:\Users\&lt;名前&gt;</code>)とMSYS2(<code>C:\msys64\home\&lt;名前&gt;</code>)はホームが別なので、それぞれで設定する。</li></ol>
@@ -633,7 +637,7 @@ make WINDOWS=1 dist           # build-win/usilic/ と build-win/usilic-win64.zip
 make app        # build/usilic.app ができる
 open build/usilic.app   # 動作確認(実際にウィンドウが開く)</code></pre>
 <p><code>usilic</code>は引数無し起動だとmacOSでは元々GUIモード(SDL2の独立ウィンドウ、ターミナル不要)がデフォルトになる設計になっているため、<code>make usilic</code>が作る<code>build/usilic</code>をそのまま<code>.app</code>バンドルへ包むだけで、Finderからのダブルクリック起動に対応できる(2026-08-24、docs/CHANGES.md項目421)。GUI側の追加実装は不要だった。</p>
-<p><code>build/usilic.app</code>をFinderで<code>/Applications</code>や<code>Dock</code>へドラッグすれば、以後は通常のアプリと同じ感覚でアイコンクリック起動できる。ターミナルからの<code>U</code>起動(<code>-c</code>でCUIも選択可)は影響を受けない。</p>
+<p><code>build/usilic.app</code>をFinderで<code>/Applications</code>や<code>Dock</code>へドラッグすれば、以後は通常のアプリと同じ感覚でアイコンクリック起動できる。ターミナルからの<code>usilic</code>での起動(<code>-c</code>でCUIも選べる)は影響を受けない。</p>
 <p><strong>署名について</strong>: <code>make app</code>は末尾で<code>.app</code>バンドル全体をad-hoc署名し直す(<code>codesign --force --deep -s -</code>、単体実行ファイル用の署名をバンドル構造にそのまま流用すると<code>spctl -a</code>がrejectedになるため必須)。有償のDeveloper ID証明書による署名・公証(notarization)は行っていないため、他のMacへコピーした場合や<code>com.apple.quarantine</code>属性が付いた場合は、初回起動時にGatekeeperの確認(右クリック→「開く」)が必要になることがある。ローカルでビルドしたものをそのまま使う分にはこの確認は出ない(quarantine属性が付かないため)。</p>
 <p>アイコンは未設定(Finderの汎用実行ファイルアイコンのまま)。<code>.icns</code>を<code>src/cpp/packaging/</code>へ追加し<code>Info.plist</code>の<code>CFBundleIconFile</code>を設定すれば、以後の<code>make app</code>で自動的に反映される。</p>
 <h2 id="s10">usilic-webをタブレットから開く(2026-12-08)</h2>
@@ -650,19 +654,18 @@ ln -s /srv/usilic-web/texts ~/.local/usilic-web/texts</code></pre>
 <pre><code>git clone https://github.com/haa15030/usilic.git
 cd usilic
 git switch -c my-fix        # 自分の変更用のブランチ(元のブランチと分けておくと更新を取り込みやすい)</code></pre>
-<p>(冒頭の「ブランチに注意」も参照。)</p>
 <h3>2. AIに見てもらって直す</h3>
 <ul><li>cloneしたディレクトリで起動する(Claude Codeなら<code>claude</code>)。症状・再現の手順・OS(と<code>usilic -v</code>等の版)を伝える。</li><li>手がかりになるもの: このファイル(ビルド)、<code>docs/CHANGES.md</code>(機能ごと・モードごとの経緯。項目番号で引ける)、<code>src/HELP_.txt</code>等のHELPの原稿。</li><li><strong>リポジトリ直下の<code>CLAUDE.md</code>と<code>.claude/</code>は作者の作業用の取り決め</strong>で、Claude Codeが自動で読み込む。特に<code>.claude/settings.json</code>のStopフック(<code>.claude/hooks/history_sync.py</code>)は、会話を<code>docs/HISTORY.md</code>へ追記し続ける。要らなければ<code>.claude/settings.json</code>の<code>"hooks"</code>を消し、<code>CLAUDE.md</code>も自分の環境に合わせて書き換えてよい。</li><li>直したら、自分のブランチでビルドし直す(<code>make usilic</code>・<code>make install</code>。FreeBSDでは<code>gmake</code>)。</li></ul>
 <h3>3. 作者側の更新を取り込む</h3>
 <pre><code>git stash                   # コミットしていない変更があれば退避(コミット済みなら不要)
 git fetch origin
-git rebase origin/&lt;元のブランチ&gt;   # 自分の変更を最新の上に載せ直す。ぶつかったらAIに解消を頼んでもよい
+git rebase origin/master   # 自分の変更を最新の上に載せ直す。ぶつかったらAIに解消を頼んでもよい
 git stash pop</code></pre>
 <h3>4. 自分の変更をGitHubに置く・作者に送る(ここからアカウントが要る)</h3>
 <div class="table"><table><thead><tr><th>やりたいこと</th><th>GitHubのアカウント</th><th>鍵・認証</th></tr></thead><tbody><tr><td>公開リポジトリを<code>https://</code>でcloneする・更新を取り込む</td><td>不要</td><td>不要</td></tr><tr><td>自分の変更を自分のGitHubに置く(fork→push)</td><td>必要</td><td>SSHの鍵、または<code>gh auth login</code></td></tr><tr><td>作者に変更を送る(Pull Request)・不具合を報告する(Issue)</td><td>必要</td><td>(ブラウザでサインイン)</td></tr></tbody></table></div>
 <ul><li>SSHの鍵はアカウントに登録するもので、<code>https://github.com/settings/keys</code>はサインインしないと開けない。</li><li>鍵は使うマシンで<code>ssh-keygen -t ed25519</code>で作り、<code>~/.ssh/id_ed25519.pub</code>の1行を上のページのNew SSH keyに貼る。そのマシンにまだブラウザが無ければ(FreeBSDを入れた直後等)、sshでつないだ別のマシンの端末でこの1行をコピーし、そちらのブラウザ(サインイン済み)で登録してもよい。</li><li><code>gh auth login</code>(GitHub CLI)なら鍵を作らずに済み、表示されたコードを別のマシンのブラウザで入力しても通る。</li><li><strong>鍵とURLの組み合わせに注意</strong>: SSHの鍵が使われるのは<code>git@github.com:haa15030/usilic.git</code>の形のURLだけ。<code>https://github.com/...</code>で非公開のリポジトリをclone(や自分のforkへpush)すると<code>Username for 'https://github.com':</code>と聞かれ、パスワードの欄には<strong>GitHubのパスワードではなくトークン</strong>を入れる(パスワードは受け付けない)。鍵を登録したなら、URLを<code>git@github.com:</code>の形にすればトークンは要らない(2026-11-01、FreeBSDで鍵を登録した後に<code>https://</code>でcloneしてこれに当たった。既にcloneしたものは<code>git remote set-url origin git@github.com:…</code>で切り替えられる)。</li><li><strong>トークンの作り方</strong>(<code>https://</code>のまま使う場合): GitHubにサインイン→右上のアイコン→Settings→ (左の一番下)Developer settings→Personal access tokens→<strong>Fine-grained tokens</strong>→Generate new token。Token name(何でもよい)、Expiration(有効期限)、Repository accessは<strong>Only select repositories</strong>で<code>usilic</code>を選び、Permissions→Repository permissionsの<strong>Contents</strong>を<code>Read-only</code>(cloneだけ)か<code>Read and write</code>(pushもする)に。Generate tokenで表示される<code>github_pat_…</code>は<strong>その時しか表示されない</strong>のでコピーしておく。cloneの<code>Username:</code>に自分のアカウント名、<code>Password:</code>にこのトークンを貼る。毎回聞かれないようにするには<code>git config --global credential.helper store</code>(<code>~/.git-credentials</code>に平文で保存される。気になるなら<code>cache</code>で一定時間だけ覚えさせる)。<code>gh auth login</code>を済ませておけば、ghがこの役目も引き受ける。</li><li>手順: GitHubで作者のリポジトリをFork → <code>git remote add mine git@github.com:&lt;自分&gt;/usilic.git</code> → <code>git push mine my-fix</code> → GitHubのページからPull Request。</li><li>作者以外が1つのリポジトリだけを読む機械用には、リポジトリの所有者が登録するDeploy key(Settings→Deploy keys)もある(非公開の間に、作者が自分の別マシンへ取ってくる時等)。</li></ul>
 <h2 id="s12">ビルドターゲット早見表</h2>
-<div class="table"><table><thead><tr><th>コマンド</th><th>内容</th></tr></thead><tbody><tr><td><code>make usilic</code></td><td><code>build/usilic</code>(実行可能バイナリ)を生成</td></tr><tr><td><code>make app</code></td><td><code>build/usilic.app</code>(Finderから起動できる<code>.app</code>バンドル、macOS用)を生成</td></tr><tr><td><code>make test</code></td><td><code>build/run_tests</code>を生成し、そのまま実行(doctest)</td></tr><tr><td><code>make clean</code></td><td><code>build/</code>を削除</td></tr><tr><td><code>make WINDOWS=1 usilic</code></td><td><code>build-win/usilic.exe</code>(Windowsのネイティブ、-gだけ。MinGW-w64、windows.mk)</td></tr><tr><td><code>make WINDOWS=1 dist</code></td><td><code>build-win/usilic-win64.zip</code>(exe・SDLのDLL・HELP等)</td></tr><tr><td><code>sudo make install</code></td><td><code>build/usilic</code>を<code>/usr/local/bin/U</code>へインストール</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>コマンド</th><th>内容</th></tr></thead><tbody><tr><td><code>make usilic</code></td><td><code>build/usilic</code>(実行可能バイナリ)を生成</td></tr><tr><td><code>make app</code></td><td><code>build/usilic.app</code>(Finderから起動できる<code>.app</code>バンドル、macOS用)を生成</td></tr><tr><td><code>make test</code></td><td><code>build/run_tests</code>を生成し、そのまま実行(doctest)</td></tr><tr><td><code>make clean</code></td><td><code>build/</code>を削除</td></tr><tr><td><code>make WINDOWS=1 usilic</code></td><td><code>build-win/usilic.exe</code>(Windowsのネイティブ、-gだけ。MinGW-w64、windows.mk)</td></tr><tr><td><code>make WINDOWS=1 dist</code></td><td><code>build-win/usilic-win64.zip</code>(exe・SDLのDLL・HELP等)</td></tr><tr><td><code>make install</code></td><td><code>build/usilic</code>を<code>~/.local/bin/usilic</code>へ、HELP等を<code>~/.local/lib/usilic/</code>へ入れる</td></tr></tbody></table></div>
 <p><code>make</code>(ターゲット省略)は<code>Makefile</code>内で最初に書かれている<code>test</code>が実行される(<code>usilic</code>ではない)ので注意。</p>
 </body>
 </html>

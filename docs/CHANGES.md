@@ -33408,6 +33408,19 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1545. **docs/BUILD.md: 公開リポジトリが前提の書き方にし、macOSの章を書き直した**(2026-12-10)。ユーザーがまっさらなBig Surで試し、気づいた点と、macOSの章の素案をくれた。
+    - 冒頭の「ブランチに注意」を消した。公開の時は全部を一つにまとめたリポジトリにするので、要らない。WSL2・Git Bash・FreeBSD・「ソースを手元で変更する」の`git checkout mpi-gui-fix`・`-b mpi-gui-fix`・「冒頭の「ブランチに注意」参照」も消した。`git clone https://github.com/haa15030/usilic.git`にし、rebaseの先は`origin/master`にした。
+    - 「必要なもの」の「SDL2/SDL2_ttfは本来GUIモード専用のはずだが…」を消した。C++版はGUIだけにする予定のため。
+    - macOSの章は、ユーザーの素案に沿って、やることを1.〜6.に並べ、理由は最後の「1.〜6.の解説」にまとめた。
+        - `softwareupdate --list`は手順から外した。`-i`だけで「Finding available software」から進むため。名前が分からない時の手がかりとして、解説には残した。
+        - Xcode本体が無いと`xcodebuild -license accept`は「tool 'xcodebuild' requires Xcode」で止まる。一方、`xcode-select -s /Library/Developer/CommandLineTools`はXcode本体の有無にかかわらず通る。そこで、手順はこの切り替えだけにした。Xcode本体を使う時の戻し方(`xcode-select -s /Applications/Xcode.app/Contents/Developer`とlicense accept)は解説に書いた。
+        - MacPortsのページは、リンクではなく`open -a Safari https://www.macports.org/install.php`にした。まっさらなMacにはgitもBUILD.htmlも無いため。`.pkg`のインストールの画面の流れも書いた。
+        - `source ~/.zprofile`は外した。
+        - 公開鍵の登録の手順(旧4.)は外し、解説の最後で「ソースを手元で変更する」の4.を指すだけにした。
+        - 旧C版と並べるための`sudo make install`(`/usr/local/bin/U`)の手順(旧6.)は外した。旧C版はusilic_oldでmake installするため。
+        - 代わりに次を足した。`make install`と`make app`(`/Applications/usilic.app`)、`~/.local/bin`をPATHに足すこと(`~/.zprofile`)、起動の仕方、最初の起動で入るもの。ユーザーの報告では、`/Applications`にアイコンが無く、`usilic -g`も見つからなかったため。
+    - 「.appバンドル」の節の`U`での起動と、早見表の`sudo make install`(`/usr/local/bin/U`)も、今の`make install`に合わせて直した。
+
 1544. **最初の起動のインストールで入らないものが残っても、SHELLに置き去りにせずHELPへ戻る**(2026-12-10、C++・Python)。ユーザーがまっさらなBig Surで`~/.local/bin/usilic -g`を初めて起動した時のこと。パスワードを入れた後、ダウンロードはSHELLの全画面で進んだが、終わっても何も起きなかった。SHELLのプロンプトのままで、HELPにならなかった。
     - `pollShellOfferFollowUp()`は、やり直し(最大3回)の後もまだ足りないものがあると、表紙を外すだけでSHELLに残していた。HELPへ戻るのは、全部入った時だけだった。
     - その時も`firstStartInstallDone_`を立ててHELPへ戻り、入らなかったものを知らせるようにした。知らせる文は「入りませんでした: groff, w3m」等で、SHELLの出力は^[sで見られる。
