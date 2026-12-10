@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1551. **FreeBSD: 日本語入力のパッケージを`ja-fcitx5-mozc3`から`ja-fcitx5-mozc`にした**(2026-12-10)。ユーザーがH67MでFreeBSD 16.0-CURRENTに`tools/setup-freebsd.sh`を実行すると、1.のパッケージの所で「pkg: No packages available to install matching 'ja-fcitx5-mozc3' have been found in the repositories」と出て止まった。
+    - FreshPortsによると、2026-10-17に`japanese/*mozc3*`(Mozc 3.x)が新しいportとして入った。2026-10-19には`japanese/mozc-server`自体が2.23から3.35.6354.101に上がり、Fcitx 4の代わりにFcitx 5に対応した。`japanese/fcitx5-mozc`(パッケージ名`ja-fcitx5-mozc`)はその時に`japanese/fcitx-mozc`から移ってきたもので、`ja-fcitx5-mozc3`とは同時に入れられない(CONFLICTS_INSTALL)。
+    - FreeBSD:16:latestのamd64には、`ja-fcitx5-mozc` 3.35.6354.101_1が出来ている(quarterlyにはまだ無い)。`ja-fcitx5-mozc3`は今のリポジトリには無い。
+    - `tools/setup-freebsd.sh`の`pkg_install`の行と、docs/BUILD.mdのFreeBSDの2.の`pkg install`の行を直した。
+
 1550. **docs/BUILD.md(区画を全部切る): Desktop版のUSBの手順と、古い区画を直す手順を消し、`mkfs.vfat`の後に`reboot`を足した**(2026-12-10)。ユーザーの指摘による。
     - 「Desktop版のISOのUSB(「Try Ubuntu」、またはU.shの-mで作ったもの)」の手順を消した。Server版のUSBはUbuntuを入れるのにどのみち要る。Desktop版の説明があると、今後もそれで進められると思われてしまう。
     - 「番号が2なら使えなかった」を「番号が2の場合は使えない」にした。試行錯誤の記録ではなく、事情を知っている書き方にするため。

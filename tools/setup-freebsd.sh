@@ -81,7 +81,7 @@ pkg_install() {
 pkg update -q
 pkg_install git gmake pkgconf sudo bash sdl2 sdl2_ttf xfce4-screenshooter-plugin firefox xdg-utils python3 \
   xorg xfce lightdm lightdm-gtk-greeter ja-font-ipa dejavu noto-jp \
-  fcitx5 fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 ja-fcitx5-mozc3 \
+  fcitx5 fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 ja-fcitx5-mozc \
   groff mg texinfo 7-zip w3m \
   mpv pulseaudio pavucontrol xfce4-pulseaudio-plugin dsbmixer || die "pkg install に失敗しました"
 
