@@ -71,10 +71,53 @@ export IGNORE_OSVERSION=yes
 say "1. パッケージ"
 # 入っていないものだけを入れる(入っているものも渡すと、後の段でpkg lockしたsdl2やドライバ・ファームウェアを
 # 入れ直そうとして「is locked and may not be modified」で止まる。2026-11-07、再実行で実際に)。
+# リポジトリに無い名前(portsの改名・整理で消えたもの。2026-12-10、ja-fcitx5-mozc3が無くなっていて
+# pkg install全体が止まった)は、末尾の数字を外した名前で似たものを探し、入れるかどうかを聞く。
+# 見つからない・入れないと答えたものは not_installed に残して、ほかは先へ進める(最後に一覧を出す)。
+not_installed=""
+ask_tty() {  # ask_tty 問い → 答えを $answer に。端末が無ければ空
+  answer=""
+  if [ -r /dev/tty ] && [ -w /dev/tty ]; then
+    printf '%s' "$1" > /dev/tty
+    read -r answer < /dev/tty || answer=""
+  fi
+}
+pkg_substitute() {  # pkg_substitute 名前 → 入れる名前を $sub に(無ければ空)
+  sub=""
+  base=$(printf '%s' "$1" | sed 's/[0-9]*$//')
+  cands=$(pkg rquery -x '%n' "^${base}[0-9]*\$" 2>/dev/null | grep -vx "$1" | sort -u)
+  if [ -z "$cands" ]; then
+    echo "*** 「$1」はリポジトリにありません(似た名前も見つかりません)。"
+    return
+  fi
+  n=$(printf '%s\n' "$cands" | wc -l | tr -d ' ')
+  if [ "$n" -eq 1 ]; then
+    ask_tty "「$1」はリポジトリにありません。代わりに「${cands}」が見つかりました。インストールしますか(y/N)? "
+    case "$answer" in [yY]*) sub=$cands ;; esac
+  else
+    echo "「$1」はリポジトリにありません。似た名前:"
+    printf '%s\n' "$cands" | awk '{ printf "  %d. %s\n", NR, $0 }'
+    ask_tty "どれをインストールしますか(番号、空ならインストールしない)? "
+    case "$answer" in
+      ''|*[!0-9]*) ;;
+      *) sub=$(printf '%s\n' "$cands" | sed -n "${answer}p") ;;
+    esac
+  fi
+}
 pkg_install() {
   missing=""
   for p in "$@"; do
-    pkg info -e "$p" || missing="$missing $p"
+    pkg info -e "$p" && continue
+    if [ -z "$(pkg rquery '%n' "$p" 2>/dev/null)" ]; then
+      pkg_substitute "$p"
+      if [ -z "$sub" ]; then
+        not_installed="$not_installed $p"
+        continue
+      fi
+      pkg info -e "$sub" && continue
+      p=$sub
+    fi
+    missing="$missing $p"
   done
   [ -z "$missing" ] || pkg install -y $missing
 }
@@ -319,6 +362,9 @@ EOF
 fi
 
 say "終わりました"
+if [ -n "$not_installed" ]; then
+  echo "入らなかったパッケージ:$not_installed(名前が変わったかもしれません。pkg search で探して、pkg install で入れてください)"
+fi
 if [ "${reboot_needed:-no}" = yes ]; then
   echo "ドライバかファームウェアをビルドし直したので、必ず reboot してください(読み込み直しは再起動の時)。"
 fi
