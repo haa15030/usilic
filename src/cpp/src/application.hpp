@@ -3564,6 +3564,8 @@ private:
   void stopShellBanner();
   int epubImageBandRows(const std::string &key, int width);
   bool firstStartInstallDone_ = false;
+  // 最初の起動のインストール(HELPの上のSHELL)の最中か。表紙(shellBannerActive_)は画像が無いと出ないので、別に持つ。
+  bool firstStartInstalling_ = false;
   // 最初の起動のインストールで、やり直しても入らなかったもの(finishFirstStartInstall()が知らせる)。
   std::string firstStartMissing_;
   // feedCopyByte()自身のコメント参照: ApplicationMode::Copyの間だけ

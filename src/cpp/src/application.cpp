@@ -22586,6 +22586,7 @@ void Application::pollShellOfferFollowUp() {
   if (!shellOffer_) return;
   if (!shell_.alive()) {
     shellOffer_.reset();
+    firstStartInstalling_ = false;
     return;
   }
   int generation = shell_.promptGeneration();
@@ -22607,7 +22608,7 @@ void Application::pollShellOfferFollowUp() {
     // 2026-12-10、直接のユーザー報告(まっさらなBig Surの最初の起動で、ダウンロードが終わっても何も起きずSHELLの
     // プロンプトのまま、HELPにならなかった): やり直しても入らないものが残った時も、SHELLに置き去りにせずHELPへ戻り、
     // 入らなかったものを知らせる(以前は表紙を外すだけでSHELLに残っていた)。
-    if (shellBannerActive_) {
+    if (std::exchange(firstStartInstalling_, false) || shellBannerActive_) {
       if (!next.empty()) firstStartMissing_ = installCommandPackages(next);
       firstStartInstallDone_ = true;  // main.cppがフォントを替えてからfinishFirstStartInstall()
       return;
@@ -22910,6 +22911,10 @@ void Application::pollChildChannel() {
     PendingShellOffer offer = std::move(*pendingShellOffer_);
     pendingShellOffer_.reset();
     if (helpOpenedInParent) startShellBanner();  // 最初の起動: 今開いたHELPの表紙をSHELLの上に
+    // 2026-12-10、直接のユーザー報告(まっさらなBig Sur、表紙のアイコンが出ず、インストールが終わってもSHELLのまま):
+    // 付属のgroffが古くHELPのEPUBを作れない時は表紙の画像が無く、startShellBanner()は表紙を出さない。HELPへ戻るかを
+    // 表紙で決めていたので、戻らなかった。最初の起動かどうかは表紙によらず持つ。
+    firstStartInstalling_ = helpOpenedInParent && offer.followUp != nullptr;
     if (offerShellCommand(offer.commandLine, std::move(offer.followUp), offer.retries) && offer.onOffered)
       offer.onOffered();
     activeView().redraw();

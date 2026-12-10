@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1546. **最初の起動のインストールの後、表紙が出ていなくてもHELPへ戻る**(2026-12-10、C++)。項目1544の後、ユーザーがBig Surで調べると、groff・7zz・w3m・fc-list・IPAフォントは全部入っていた。つまり入らないものは無く、項目1544で見た「やり直しても足りない」の筋ではなかった。
+    - 本当の原因は、HELPへ戻るかどうかを表紙(`shellBannerActive_`)で決めていたこと。
+    - Big Sur付属のgroff(1.19)ではHELPのEPUBを作れず、平文のHELPになるので、表紙の画像が無い。そのため`startShellBanner()`は表紙を出さない。これがユーザーの言う「アイコンが表示されず」にあたる。
+    - 表紙が出ていないと、全部入っても`firstStartInstallDone_`が立たず、SHELLのままだった。
+    - 最初の起動のインストールの最中かを`firstStartInstalling_`で表紙とは別に持ち、どちらかが立っていればHELPへ戻るようにした。
+    - Python版は`first_start_pager`で決めていて、表紙によらないので、直すところは無い。
+
 1545. **docs/BUILD.md: 公開リポジトリが前提の書き方にし、macOSの章を書き直した**(2026-12-10)。ユーザーがまっさらなBig Surで試し、気づいた点と、macOSの章の素案をくれた。
     - 冒頭の「ブランチに注意」を消した。公開の時は全部を一つにまとめたリポジトリにするので、要らない。WSL2・Git Bash・FreeBSD・「ソースを手元で変更する」の`git checkout mpi-gui-fix`・`-b mpi-gui-fix`・「冒頭の「ブランチに注意」参照」も消した。`git clone https://github.com/haa15030/usilic.git`にし、rebaseの先は`origin/master`にした。
     - 「必要なもの」の「SDL2/SDL2_ttfは本来GUIモード専用のはずだが…」を消した。C++版はGUIだけにする予定のため。
