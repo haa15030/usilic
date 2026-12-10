@@ -1,4 +1,4 @@
-"""U.sh(src/U_proto.sh、rescue-USB・RAMDISKの道具)のPython版。
+"""U.sh(src/U.sh、rescue-USB・RAMDISKの道具)のPython版。
 
 旧C版(old/)とC++版(src/cpp/)の関係と同じく、U.sh(旧シェル版)の機能をオプションごとに移す。移したオプションは
 PORTED、まだのものは今まで通りU.shで動かす(RESCUEのrescue.pyがどちらを呼ぶか決める)。/opt/BASE.uの状態には

@@ -138,14 +138,14 @@ C++版と違う所: ページャーの読み込み方。C++版は画面が要る
 
 ## RESCUE(2026-11-23、Python版だけ)
 
-- `^J^R`(K-156): /opt/U.sh(rescue-USB・RAMDISKの道具、src/U_proto.sh)のオプションの一覧。-a・-d・-f・-nは
+- `^J^R`(K-156): /opt/U.sh(rescue-USB・RAMDISKの道具、src/U.sh)のオプションの一覧。-a・-d・-f・-nは
   番号の一覧から選び、引数の要るもの(-s name等)はモードラインで打つ。U.shがその後に聞くこと(再起動するか等)も
   モードラインで聞く。sudoのパスワードはモードラインで(*で出す)。U.shは別のセッションで動かし、出力
   (/tmp/usilic-rescue.log)をSHELLの`tail -f`で見る(usilicを終えてもU.shは止まらない)。Linuxだけ
 
 ## U.shのPython版(2026-11-23、`ush.py`・`usilic/ush/`)
 
-- 旧C版(old/)とC++版の関係と同じく、U.sh(旧シェル版、src/U_proto.sh)の機能を全部移した(-a・-c・-d・-e・-f・-k・
+- 旧C版(old/)とC++版の関係と同じく、U.sh(シェル版、src/U.sh)の機能を全部移した(-a・-c・-d・-e・-f・-k・
   -m・-n・-o・-r・-s・-u・-v、オプション無しの一覧、mainの始めの下準備)。U.shの設定の部分(利用者が書き換える所、
   DOT_FILESも)は、今の/opt/U.shをbashで読んで使う
 - `. U`(/usr/local/bin/U)と起動の時のrc.localは、/usr/local/lib/usilic-py/ush.pyがあればPython版で、無ければU.shで

@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1554. **古い`src/U.sh`を`legacy/U_old.sh`に、`src/U_proto.sh`を`src/U.sh`にした**(2026-12-10)。ユーザーの提案「src/U.sh を legacy/U_old.sh、src/U_proto.sh を src/U.sh に変更では？」による。
+    - 項目1303で入れた`src/U.sh`は、11/19の元の版のまま一度も直していなかった。一方、その後の「U.sh -u: …」等の変更(項目1517〜1519等)は全部`src/U_proto.sh`に入っていた。そのため、BUILD.mdの「U.shの`GRUB_CUSTOM`」(FreeBSDの項目)がどちらのファイルのことか紛らわしかった。実機の`/opt/U.sh`は、前から`U_proto.sh`を写したもの。
+    - 古い版は、旧C版(usilic_old)と同じlegacyとして`legacy/U_old.sh`に残した。
+    - `src/python/README.md`・`ush.py`・`usilic/rescue.py`・`usilic/ush/__init__.py`の「src/U_proto.sh」を「src/U.sh」にした。docs/CHANGES.mdの過去の項目は、当時の名前のまま残した。
+
 1553. **tools/setup-freebsd.sh: リポジトリに無いパッケージは、似た名前を探して入れるかどうかを聞く**(2026-12-10)。ユーザーの提案「その場で検索し、`〜が見つかりました。インストールしますか（Yes/No）？`みたいのはできない？」による。項目1551の`ja-fcitx5-mozc3`のように、portsの改名・整理でパッケージが消えると、`pkg update`をしていても`pkg install`全体が止まるため。
     - `pkg_install`は、入っていない名前ごとに`pkg rquery '%n' 名前`でリポジトリにあるかを見る。無ければ`pkg_substitute`が、末尾の数字を外した名前に数字を付けたもの(`pkg rquery -x '%n' '^ja-fcitx5-mozc[0-9]*$'`)を探す。
     - 候補が1つなら「「ja-fcitx5-mozc3」はリポジトリにありません。代わりに「ja-fcitx5-mozc」が見つかりました。インストールしますか(y/N)?」と聞く。複数なら番号で選ばせる。問いと答えは`/dev/tty`で受ける(出力は`tee`でログへ流しているため)。端末が無い時は入れない。
