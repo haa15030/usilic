@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1549. **docs/BUILD.md(Debian): インストーラを日本語に戻し、「Undefined video mode number: 314」ではVESAの行を選ぶようにした**(2026-12-10)。ユーザーがZ390UD+RTX 3050とH67Mで試して、Japaneseが出るかどうかは画面のモードで決まると分かった。
+    - Z390UD+RTX 3050では「Undefined video mode number: 314」と聞かれる。「0」(80x25のVGA)を選ぶと、Graphical installでもJapaneseは出なかった。「i」(1920x1080x32のVESA)を選ぶと出た。テキストのInstallで「1」(80x50のVGA)を選んでも出なかったので、行数は関係ない。H67Mの内蔵GPUでは聞かれず、テキストのInstallでもJapaneseが出た。項目1522の「BIOSでは日本語が出なかった(H67M)」は、実際にはZ390UDでのことだった。
+    - 原因: localechooserの`languagelist`で、Japaneseは`ja;Japanese;日本語;3;JP;ja_JP.UTF-8;;`とレベル3(フレームバッファの端末が要る言語)になっている。`localechooser`は、GTKかsshならレベル4、`TERM_FRAMEBUFFER`があればレベル3、無ければレベル2か1(「Keep only Latin1 languages if we don't have a framebuffer」)として、`grep "^[0-$level]:"`でそれ以下の言語だけを一覧に出す(d-iのi18nガイド3.5の区分0〜4)。BIOSのメニューは`vga=788`(0x314、800x600x16)を渡すので、ビデオBIOSにこのモードが無いカードではカーネルが聞いてくる。VGAの行を選ぶと文字だけの画面になってレベル2になる。
+    - 手順は項目1522より前の日本語の画面の名前に戻した。項目1522以降に足した点(テキストのインストーラのキー、USBのイーサネット、*↓* を押し続ける、ソフトウェアの選択の *Tab*、`grub-pc`の理由)はそのまま残した。日本語にしたので「ロケールの設定」の画面は出ない。「GRUB ブートローダをプライマリドライブにインストールしますか?」等、項目1522以降に足した画面の日本語の文言はまだ実機で確かめていない。
+    - ユーザーの指摘「`BIOSでは出なかった`、では試行錯誤で終わったようにしか見えない」を受けて、「注意点(Linux)」に仕組みを書いた。「インストーラをEnglishで進めた時」はUbuntu等向けとして残した。
+
 1548. **docs/BUILD.md(macOS): 日付つきの経緯を、docs/CHANGES.mdの項目の番号に置き換えた**(2026-12-10)。ユーザーから次の方針を示された。「公開時は、SequoiaとBig Surで検証、のみ触れた上で、`make usilicが〜で止まることがある(2026-11-18、Sequoiaの...)`みたいなコメントはCHANGES.mdに行番号付きで載せればいい。たぶんほとんどのユーザーは関心ないし、調べたければCHANGES.mdの行番号から辿れる」。
     - 章の冒頭は「Sequoia・Big Surで確かめた」だけにした。
     - 解説の「(2026-11-18、Sequoia)」等は、「(docs/CHANGES.md項目1296)」「(項目1290)」「(項目1266)」「(項目1230)」にした。
