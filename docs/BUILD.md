@@ -152,9 +152,7 @@ Makefileは、macOSでは旧リンカ(`-Wl,-ld_classic`)を使う。Xcode 15以�
 
 #### 区画を全部切る
 
-UbuntuのUSBで起動する。`sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。USBがServer版のISOかDesktop版のISOかで、sshで入れるようにする手順が違う。
-
-**Server版のISOのUSB**(下でUbuntuを入れるのと同じUSB)。Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする(2026-12-09に確かめた):
+UbuntuのServer版のISOのUSB(下でUbuntuを入れるのと同じUSB)で起動する。`sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする:
 
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server** ＞ 最初の画面で *↑* で右上の **[Help]** へ移って *Enter* ＞ *↓* で **Enter shell** ＞ *Enter*。出たシェル(root)で:
 
@@ -184,33 +182,7 @@ echo 'PermitRootLogin yes' > /etc/ssh/sshd_config.d/root.conf
 systemctl restart ssh
 ```
 
-別のマシンから *ssh root@\<IP\>* で入る(パスワードは今決めたもの)。区画を切り終えたら、このシェルで *reboot* してDebianのUSBで起動する。
-
-**Desktop版のISOのUSB**(「Try Ubuntu」、またはU.shの`-m`で作ったもの)。端末を開いて:
-
-```key
-sudo -i
-```
-
-(`su -`はrootのパスワードを聞かれるが、LiveのUSBのrootにはパスワードが無い。`sudo -i`(または *sudo su -*)ならパスワードは要らない)
-
-```key
-apt-get install -y ssh
-```
-
-(「…の新しいバージョンが利用可能です」等と設定ファイルのことを聞かれたら、**現在インストールされているローカルバージョンを保持**)
-
-```key
-passwd ubuntu
-```
-
-(LiveのUSBのユーザー`ubuntu`に、sshで入るためのパスワードを決める)
-
-```key
-ip -4 addr
-```
-
-(`inet`のIPアドレスを見る)。別のマシンから *ssh ubuntu@\<IP\>* で入り(パスワードは今決めたもの)、*sudo -i* でrootになる。
+別のマシンから *ssh root@\<IP\>* で入る(パスワードは今決めたもの)。
 
 以下はこのページからコピペする:
 
@@ -234,23 +206,13 @@ mkfs.vfat -F 32 -n EFI /dev/sda2 && sgdisk -p /dev/sda
 
 (`a504`はFreeBSDのZFSの区画の種類。区画をLinuxで切るのは、前にFreeBSDのgpartで書いた時、USBが切れて書いた内容が消えたため)
 
-※biosbootは**1番の区画で、ディスクの先頭**に置く。UbuntuのServer版のインストーラ(subiquity)は、BIOSで起動した時、既にある区画は**番号の順**に見て、1番目の区画が`bios_grub`(biosboot)でなければ、SSDの行の **Use As Boot Device** を薄字にして選ばせず(またはInfo・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの`get_boot_device_plan_bios()`と、既定の`storage_version`1の`find_disk_gaps_v1()`)。ディスクの上で先頭にあっても、番号が2なら使えなかった。
-
-※2026-12-09より前の行(p1がEFI、p2がbiosboot)で切ってDebianまで入れてしまった時は、p1とp2だけ直す(p3以降・Debianはそのまま。EFIの区画は空、biosbootのDebianのGRUBは次のUbuntuが置き換える)。*sgdisk -p /dev/sda* で、biosboot(`EF02`)の行の「Start」を見る。
-
-`2048`なら(ディスクの上では先頭で、番号だけ2)、番号を入れ替えるだけ(中身はそのまま):
-
 ```key
-sgdisk -r 1:2 /dev/sda && sgdisk -p /dev/sda
+reboot
 ```
 
-`1050624`なら(EFIが先頭)、2つとも作り直す:
+(USBを抜いてDebianのUSBで起動する)
 
-```key
-sgdisk -d 1 -d 2 /dev/sda && sgdisk -n 1:2048:4095 -t 1:ef02 -c 1:biosboot -n 2:4096:1052671 -t 2:ef00 -c 2:EFI /dev/sda && mkfs.vfat -F 32 -n EFI /dev/sda2 && sgdisk -p /dev/sda
-```
-
-(UbuntuのServer版のインストーラの中のシェルから切った時は、*reboot* してインストーラを始めからやり直す。インストーラは起動した時のディスクの様子を覚えているため)
+※biosbootは**1番の区画で、ディスクの先頭**に置く。UbuntuのServer版のインストーラ(subiquity)は、BIOSで起動した時、既にある区画は**番号の順**に見て、1番目の区画が`bios_grub`(biosboot)でなければ、SSDの行の **Use As Boot Device** を薄字にして選ばせず(またはInfo・Reformatだけ)、[Done]も選べない(2026-12-09、subiquityの`get_boot_device_plan_bios()`と、既定の`storage_version`1の`find_disk_gaps_v1()`)。ディスクの上で先頭にあっても、番号が2の場合は使えない。
 
 #### Debian 13(netinstのISO)
 

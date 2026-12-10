@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1550. **docs/BUILD.md(区画を全部切る): Desktop版のUSBの手順と、古い区画を直す手順を消し、`mkfs.vfat`の後に`reboot`を足した**(2026-12-10)。ユーザーの指摘による。
+    - 「Desktop版のISOのUSB(「Try Ubuntu」、またはU.shの-mで作ったもの)」の手順を消した。Server版のUSBはUbuntuを入れるのにどのみち要る。Desktop版の説明があると、今後もそれで進められると思われてしまう。
+    - 「番号が2なら使えなかった」を「番号が2の場合は使えない」にした。試行錯誤の記録ではなく、事情を知っている書き方にするため。
+    - 「※2026-12-09より前の行(p1がEFI、p2がbiosboot)で切ってDebianまで入れてしまった時は」から、Debian 13の節の手前までを消した。今の手順なら区画は正しく切られるので要らない。
+    - `mkfs.vfat -F 32 …`の後に、`reboot`のブロックと「(USBを抜いてDebianのUSBで起動する)」を足した。前にsshの手順の最後にあった「区画を切り終えたら、このシェルで reboot して」はこれに置き換えた。
+
 1549. **docs/BUILD.md(Debian): インストーラを日本語に戻し、「Undefined video mode number: 314」ではVESAの行を選ぶようにした**(2026-12-10)。ユーザーがZ390UD+RTX 3050とH67Mで試して、Japaneseが出るかどうかは画面のモードで決まると分かった。
     - Z390UD+RTX 3050では「Undefined video mode number: 314」と聞かれる。「0」(80x25のVGA)を選ぶと、Graphical installでもJapaneseは出なかった。「i」(1920x1080x32のVESA)を選ぶと出た。テキストのInstallで「1」(80x50のVGA)を選んでも出なかったので、行数は関係ない。H67Mの内蔵GPUでは聞かれず、テキストのInstallでもJapaneseが出た。項目1522の「BIOSでは日本語が出なかった(H67M)」は、実際にはZ390UDでのことだった。
     - 原因: localechooserの`languagelist`で、Japaneseは`ja;Japanese;日本語;3;JP;ja_JP.UTF-8;;`とレベル3(フレームバッファの端末が要る言語)になっている。`localechooser`は、GTKかsshならレベル4、`TERM_FRAMEBUFFER`があればレベル3、無ければレベル2か1(「Keep only Latin1 languages if we don't have a framebuffer」)として、`grep "^[0-$level]:"`でそれ以下の言語だけを一覧に出す(d-iのi18nガイド3.5の区分0〜4)。BIOSのメニューは`vga=788`(0x314、800x600x16)を渡すので、ビデオBIOSにこのモードが無いカードではカーネルが聞いてくる。VGAの行を選ぶと文字だけの画面になってレベル2になる。
