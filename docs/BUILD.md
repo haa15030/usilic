@@ -293,11 +293,11 @@ Desktop版ではなく**Server版**のISO(Desktop版は最小のインストー�
 
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
 
-<span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べない時は、上の「区画を全部切る」の※) ＞  
+<span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べなくても、下の[Done]が選べればそのまま進めてよい。[Done]も選べない時は、上の「区画を全部切る」の※) ＞  
 p4の行を選んで *Enter* ＞ **Edit** ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
 
 ※区画の名前(`ubuntu`等)は出ない。p4は`partition 4  existing, already formatted as ext4, not mounted  14.000G`のように番号と大きさで出る(2026-12-09)。  
-※**[Done]はBoot Deviceと`/`の両方を決めるまで選べない**(何が足りないかは画面の上の方に出る)。`/`だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。
+※**[Done]はBoot Deviceと`/`の両方を決めるまで選べない**(何が足りないかは画面の上の方に出る)。`/`だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、`/`を決めると[Done]が選べるようになることがある。そのまま進めて、UbuntuのGRUBから起動できる(H67Mで確かめた)。
 
 ※Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがある。上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。ほかの区画には触らない。
 

@@ -176,10 +176,10 @@ p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキスト�
 <p><span class="item-orange">Ubuntu archive mirror configuration</span> ＞ 「Mirror address:」<code>http://jp.archive.ubuntu.com/ubuntu/</code> ＞<br>
 「... Reading package lists...」＞ [Done]</p>
 <p><span class="item-orange">Guided storage configuration</span> ＞ <strong>Custom storage layout</strong> ＞ [Done]</p>
-<p><span class="item-orange">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、<code>/dev/sda</code>等とディスクの大きさの出ている行)で <em>Enter</em> ＞ <strong>Use As Boot Device</strong>(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べない時は、上の「区画を全部切る」の※) ＞<br>
+<p><span class="item-orange">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、<code>/dev/sda</code>等とディスクの大きさの出ている行)で <em>Enter</em> ＞ <strong>Use As Boot Device</strong>(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。薄字で選べなくても、下の[Done]が選べればそのまま進めてよい。[Done]も選べない時は、上の「区画を全部切る」の※) ＞<br>
 p4の行を選んで <em>Enter</em> ＞ <strong>Edit</strong> ＞ 「Format:」<strong>ext4</strong> ＞ 「Mount:」<strong>/</strong> ＞ [Save] ＞ [Done]</p>
 <p class="note">※区画の名前(<code>ubuntu</code>等)は出ない。p4は<code>partition 4  existing, already formatted as ext4, not mounted  14.000G</code>のように番号と大きさで出る(2026-12-09)。<br>
-※<strong>[Done]はBoot Deviceと<code>/</code>の両方を決めるまで選べない</strong>(何が足りないかは画面の上の方に出る)。<code>/</code>だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。</p>
+※<strong>[Done]はBoot Deviceと<code>/</code>の両方を決めるまで選べない</strong>(何が足りないかは画面の上の方に出る)。<code>/</code>だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、<code>/</code>を決めると[Done]が選べるようになることがある。そのまま進めて、UbuntuのGRUBから起動できる(H67Mで確かめた)。</p>
 <p class="note">※Ubuntuのインストーラは同じSSDを画面の上と下の2か所に出し、下の方には区画が出ないことがある。上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。ほかの区画には触らない。</p>
 <p><span class="item-orange">Confirm destructive action</span> ＞ [Continue]</p>
 <p><span class="item-orange">Profile configuration</span> ＞ 「Your name:」<code>Yu Silic</code> ＞ 「Your servers name:」<code>HOST</code> ＞<br>

@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1552. **docs/BUILD.md(Ubuntu): Use As Boot Deviceが薄字でも、[Done]が選べればそのまま進めてよいと書いた**(2026-12-10)。ユーザーがH67M(BIOSだけ)で、項目1550の手順で区画を切って入れた。SSDの行の **Use As Boot Device** は薄字のままだったが、`/`を決めると[Done]が選べた。そのまま進めると、UbuntuのGRUBからちゃんと起動できた。Debian 13は問題なかった。
+    - 「Storage configuration」の行の「薄字で選べない時は、上の※」を、「薄字で選べなくても[Done]が選べれば進めてよい。[Done]も選べない時は※」にした。下の「[Done]は…選べない」の※にも、このことを足した。
+    - 項目1533・1534の、biosbootが2番目の時に[Done]も選べなかった件とは別の状態。おそらく、1番目の区画が`bios_grub`なので、subiquityが`/`を置いたディスクを自分で起動ディスクにしたのだと思う(subiquityのソースではまだ確かめていない)。
+
 1551. **FreeBSD: 日本語入力のパッケージを`ja-fcitx5-mozc3`から`ja-fcitx5-mozc`にした**(2026-12-10)。ユーザーがH67MでFreeBSD 16.0-CURRENTに`tools/setup-freebsd.sh`を実行すると、1.のパッケージの所で「pkg: No packages available to install matching 'ja-fcitx5-mozc3' have been found in the repositories」と出て止まった。
     - FreshPortsによると、2026-10-17に`japanese/*mozc3*`(Mozc 3.x)が新しいportとして入った。2026-10-19には`japanese/mozc-server`自体が2.23から3.35.6354.101に上がり、Fcitx 4の代わりにFcitx 5に対応した。`japanese/fcitx5-mozc`(パッケージ名`ja-fcitx5-mozc`)はその時に`japanese/fcitx-mozc`から移ってきたもので、`ja-fcitx5-mozc3`とは同時に入れられない(CONFLICTS_INSTALL)。
     - FreeBSD:16:latestのamd64には、`ja-fcitx5-mozc` 3.35.6354.101_1が出来ている(quarterlyにはまだ無い)。`ja-fcitx5-mozc3`は今のリポジトリには無い。
