@@ -182,7 +182,7 @@ HELP_TXT ?= $(HOME)/HELP.txt
 help-epub: $(BUILD_DIR)/usilic
 	USILIC_EPUB_RC=../usilicrc USILIC_EPUB_NOTES=../../doc/HELP.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
 	  $(BUILD_DIR)/usilic -e $(HELP_TXT) > ../../doc/HELP.epub
-	# 2026-10-29: ^HのHELPはusilicがHELP.1から作る(Application::helpEpubPath())ので、doc/HELP.epubは確かめ用で入れない。
+# 2026-10-29: ^HのHELPはusilicがHELP.1から作る(Application::helpEpubPath())ので、doc/HELP.epubは確かめ用で入れない。
 # 2026-10-19、直接のユーザー依頼(^Ojで英語にした^HのHELPが古い平文だった): 英語版HELP.en.epub(^Ojの後の^H)。原稿は
 # src/HELP_en_.txtからユーザーのスクリプトで作る~/HELP_en.txt、注釈はusilicrc.enのコメントとdoc/HELP.en.notes。
 HELP_EN_TXT ?= $(HOME)/HELP_en.txt
@@ -192,8 +192,8 @@ help-epub-en: $(BUILD_DIR)/usilic
 # 2026-10-26、直接のユーザー依頼(~/HELP.txt・~/HELP_en.txtを直したら、make 1回でHELPを全部最新に): -H・^T^Hの子が
 # 開く平文のHELP(HELP.1、英語はHELP_en.1)もusilic -nで原稿から作って入れる(以前は手で作ってdoc/に置いていた)。
 help-man: $(BUILD_DIR)/usilic
-	# 2026-10-29: 注釈の元のHELP.notes・usilicrc(英語はHELP.en.notes・usilicrc.en)と表紙の画像もHELP.1へroffの
-	# コメントで埋め込む(usilic -e HELP.1だけで表紙・注釈まで同じHELP.epubになる)。
+# 2026-10-29: 注釈の元のHELP.notes・usilicrc(英語はHELP.en.notes・usilicrc.en)と表紙の画像もHELP.1へroffの
+# コメントで埋め込む(usilic -e HELP.1だけで表紙・注釈まで同じHELP.epubになる)。
 	USILIC_EPUB_RC=../usilicrc USILIC_EPUB_NOTES=../../doc/HELP.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
 	  $(BUILD_DIR)/usilic -n $(HELP_TXT) > ../../doc/HELP.1
 	USILIC_EPUB_RC=../usilicrc.en USILIC_EPUB_NOTES=../../doc/HELP.en.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
@@ -208,51 +208,51 @@ install: $(BUILD_DIR)/usilic
 	install -d $(LIB_DIR)
 	install -m 644 ../usilicrc $(LIB_DIR)/usilicrc
 	install -m 644 ../usilicrc.en $(LIB_DIR)/usilicrc.en  # 英語コメント版(2026-09-25、設定値はusilicrcと同一)
-	# 2026-10-02: TUTORIALはHELPへ改名し、正本はリポジトリ直下のdoc/HELP(HELP.enがあればそれも)。
+# 2026-10-02: TUTORIALはHELPへ改名し、正本はリポジトリ直下のdoc/HELP(HELP.enがあればそれも)。
 	install -m 644 ../../doc/HELP $(LIB_DIR)/HELP
 	if [ -f ../../doc/HELP.en ]; then install -m 644 ../../doc/HELP.en $(LIB_DIR)/HELP.en; fi
-	# 2026-10-06: usilicのmanファイル(usilic -nで英語のHELPの原稿から作る、画面の幅に追随する)。usilic自身のMANの
-	# "usilic"はHELPの本文を出すので使わない、usilicの外の`man ~/.local/lib/usilic/HELP.1`用。公的なmanの
-	# ディレクトリには入れない。日本語版は同梱しない(groffが濁点付きの仮名の幅を数え違え、78桁に決め打ちになる)。
-	# 2026-10-21: 日本語版がHELP.1、英語版がHELP_en.1(以前はHELP.ja.1・HELP.1)。
+# 2026-10-06: usilicのmanファイル(usilic -nで英語のHELPの原稿から作る、画面の幅に追随する)。usilic自身のMANの
+# "usilic"はHELPの本文を出すので使わない、usilicの外の`man ~/.local/lib/usilic/HELP.1`用。公的なmanの
+# ディレクトリには入れない。日本語版は同梱しない(groffが濁点付きの仮名の幅を数え違え、78桁に決め打ちになる)。
+# 2026-10-21: 日本語版がHELP.1、英語版がHELP_en.1(以前はHELP.ja.1・HELP.1)。
 	if [ -f ../../doc/HELP_en.1 ]; then install -m 644 ../../doc/HELP_en.1 $(LIB_DIR)/HELP_en.1; fi
-	# 2026-10-09: HELPのroff版(usilic -nで作る、日本語)。あればusilicはHELPをこれからgroffで今の幅に組む。
+# 2026-10-09: HELPのroff版(usilic -nで作る、日本語)。あればusilicはHELPをこれからgroffで今の幅に組む。
 	if [ -f ../../doc/HELP.1 ]; then install -m 644 ../../doc/HELP.1 $(LIB_DIR)/HELP.1; fi
-	# 2026-10-14: usilic -e(HELPのEPUB版)の注釈の文。HELPの原稿の隣に無ければここを読む。
+# 2026-10-14: usilic -e(HELPのEPUB版)の注釈の文。HELPの原稿の隣に無ければここを読む。
 	install -m 644 ../../doc/HELP.notes $(LIB_DIR)/HELP.notes
 	install -m 644 ../../doc/HELP.en.notes $(LIB_DIR)/HELP.en.notes
-	# 2026-10-30: HELPの表紙(手でusilic -n・-eを使った時も、$$USILIC_EPUB_COVERが無ければこれ)。
+# 2026-10-30: HELPの表紙(手でusilic -n・-eを使った時も、$$USILIC_EPUB_COVERが無ければこれ)。
 	install -m 644 packaging/usilic_icon_256.png $(LIB_DIR)/usilic_icon_256.png
-	# 2026-10-18〜10-28: HELPのEPUB版(doc/HELP.epub)を入れていた。2026-10-29、直接のユーザー依頼("HELP.epubは同梱
-	# せず、内部的にHELP.1からHELP.epubを作成して表示"): usilicが~/.usilic/HELP.epubをHELP.1から作る
-	# (Application::helpEpubPath())ので入れず、以前に入れたものは消す。
+# 2026-10-18〜10-28: HELPのEPUB版(doc/HELP.epub)を入れていた。2026-10-29、直接のユーザー依頼("HELP.epubは同梱
+# せず、内部的にHELP.1からHELP.epubを作成して表示"): usilicが~/.usilic/HELP.epubをHELP.1から作る
+# (Application::helpEpubPath())ので入れず、以前に入れたものは消す。
 	rm -f $(LIB_DIR)/HELP.epub $(LIB_DIR)/HELP.en.epub
-	# 2026-10-04: EPUBのWebのリンクのPdf(usilicrcのURL節)。Playwrightの準備はtools/url2pdf自身のコメント参照。
+# 2026-10-04: EPUBのWebのリンクのPdf(usilicrcのURL節)。Playwrightの準備はtools/url2pdf自身のコメント参照。
 	install -m 755 tools/url2pdf $(LIB_DIR)/url2pdf
 	install -m 644 tools/url2pdf.py $(LIB_DIR)/url2pdf.py
-	# 2026-10-11: 「小説家になろう」の作品をEPUB3にする(NarouToEpub3、Apache-2.0を改変、tools/narou2epub自身のコメント参照)。
+# 2026-10-11: 「小説家になろう」の作品をEPUB3にする(NarouToEpub3、Apache-2.0を改変、tools/narou2epub自身のコメント参照)。
 	install -m 755 tools/narou2epub $(LIB_DIR)/narou2epub
 	install -m 644 tools/narou2epub.py $(LIB_DIR)/narou2epub.py
 	install -d $(LIB_DIR)/narou2epub-assets
 	install -m 644 tools/narou2epub-assets/stylesheet.css tools/narou2epub-assets/cover.css tools/narou2epub-assets/LICENSE $(LIB_DIR)/narou2epub-assets/
-	# 2026-10-04: ページの中のリンク先をまとめてPDFにする(tools/urls2pdf.py参照、加えてpypdfが要る)。
+# 2026-10-04: ページの中のリンク先をまとめてPDFにする(tools/urls2pdf.py参照、加えてpypdfが要る)。
 	install -m 755 tools/urls2pdf $(LIB_DIR)/urls2pdf
 	install -m 644 tools/urls2pdf.py $(LIB_DIR)/urls2pdf.py
-	# 2026-10-14: usilic-web(src/web/)の原稿置き場(^J^Eのhttp://localhost/usilic-web/から落とした本もここ、macOSの
-	# src/web/config.phpもここを使う)と、見本の.epub(既にあれば上書きしない)。
-	# 2026-11-25: .deb(DESTDIRあり)では入れない(利用者ごとのもの。usilicは^J^Eで落とす時にtextsを作る)。
+# 2026-10-14: usilic-web(src/web/)の原稿置き場(^J^Eのhttp://localhost/usilic-web/から落とした本もここ、macOSの
+# src/web/config.phpもここを使う)と、見本の.epub(既にあれば上書きしない)。
+# 2026-11-25: .deb(DESTDIRあり)では入れない(利用者ごとのもの。usilicは^J^Eで落とす時にtextsを作る)。
 	if [ -z "$(DESTDIR)" ]; then install -d $(HOME)/.local/usilic-web/texts $(HOME)/.local/usilic-web/books $(HOME)/.local/usilic-web/marks; fi
 	if [ -z "$(DESTDIR)" ] && [ ! -f $(HOME)/.local/usilic-web/texts/sample.epub ]; then install -m 644 ../web/sample/sample.epub $(HOME)/.local/usilic-web/texts/sample.epub; fi
 # 2026-10-31、直接のユーザー依頼(FreeBSD+Xfceでも"最初からアイコン起動"): FreeBSDも同じXDGのランチャー。
 ifneq ($(filter Linux FreeBSD,$(shell uname)),)
 ifneq ($(NO_GUI),1)
-	# 2026-10-16、直接のユーザー依頼(Ubuntu、アイコンからの起動): デスクトップのランチャー(-gで起動。制御端末の無い
-	# 起動はmain()がGUIにする)とアイコン。パスは絶対で書く(デスクトップのセッションのPATHに~/.local/binが無い
-	# ことがある)。端末から-g・^Ogで使った時の色・フォント・大きさ(~/.usilic/history)で開く。
+# 2026-10-16、直接のユーザー依頼(Ubuntu、アイコンからの起動): デスクトップのランチャー(-gで起動。制御端末の無い
+# 起動はmain()がGUIにする)とアイコン。パスは絶対で書く(デスクトップのセッションのPATHに~/.local/binが無い
+# ことがある)。端末から-g・^Ogで使った時の色・フォント・大きさ(~/.usilic/history)で開く。
 	install -m 644 packaging/usilic_icon_1024.png $(LIB_DIR)/usilic.png
 	install -d $(DESTDIR)$(PREFIX)/share/applications
-	# 2026-11-04、直接のユーザー依頼(FreeBSD、"最初のアイコン起動は明朝に"): -gを付けるとmain()のアイコンからの起動の判定
-	# (制御端末が無い)を通らず、-gの組(ゴシック体の既定等)になっていた。$$USILIC_ICON_LAUNCHで明示する。
+# 2026-11-04、直接のユーザー依頼(FreeBSD、"最初のアイコン起動は明朝に"): -gを付けるとmain()のアイコンからの起動の判定
+# (制御端末が無い)を通らず、-gの組(ゴシック体の既定等)になっていた。$$USILIC_ICON_LAUNCHで明示する。
 	printf '[Desktop Entry]\nType=Application\nName=usilic\nComment=Text-based file manager\nExec=env USILIC_ICON_LAUNCH=1 %s -g\nIcon=%s\nTerminal=false\nCategories=Utility;FileManager;\n' \
 	  "$(PREFIX)/bin/$(INSTALL_NAME)" "$(PREFIX)/lib/usilic/usilic.png" > $(DESTDIR)$(PREFIX)/share/applications/usilic.desktop
 	chmod 644 $(DESTDIR)$(PREFIX)/share/applications/usilic.desktop
@@ -328,21 +328,21 @@ $(APP_BUNDLE): $(BUILD_DIR)/usilic packaging/Info.plist packaging/usilic.icns
 	cp packaging/usilic.icns $(APP_BUNDLE)/Contents/Resources/usilic.icns
 	cp $(BUILD_DIR)/usilic $(APP_BUNDLE)/Contents/MacOS/usilic
 ifeq ($(shell uname), Darwin)
-	# Re-signs the WHOLE bundle (Info.plist + executable together) with
-	# a fresh ad-hoc signature -- `make usilic`'s own binary already
-	# carries the Xcode toolchain's own linker-applied ad-hoc signature
-	# (needed just to RUN at all on Apple Silicon), but that signature
-	# was computed for a bare executable, not this bundle shape; left
-	# as-is, `codesign -dv`/`spctl` on the assembled .app both flag
-	# "code has no resources but signature indicates they must be
-	# present" -- confirmed by trying it. `--force` replaces the
-	# inherited one; `--deep` reaches the nested executable; `-s -`
-	# is codesign's own "ad-hoc" (no real identity) shorthand, same
-	# trust level the bare binary already had.
+# Re-signs the WHOLE bundle (Info.plist + executable together) with
+# a fresh ad-hoc signature -- `make usilic`'s own binary already
+# carries the Xcode toolchain's own linker-applied ad-hoc signature
+# (needed just to RUN at all on Apple Silicon), but that signature
+# was computed for a bare executable, not this bundle shape; left
+# as-is, `codesign -dv`/`spctl` on the assembled .app both flag
+# "code has no resources but signature indicates they must be
+# present" -- confirmed by trying it. `--force` replaces the
+# inherited one; `--deep` reaches the nested executable; `-s -`
+# is codesign's own "ad-hoc" (no real identity) shorthand, same
+# trust level the bare binary already had.
 	codesign --force --deep -s - $(APP_BUNDLE)
 endif
-	# 2026-10-20、直接のユーザー報告("タイムスタンプが2026年9月21日 23:29のままなんだが。miniでの話。"): 中のファイルを
-	# 上書きしても.appのフォルダ自体の日時は変わらない(Finderはこの日時を出す)ので、作り直したら更新する。
+# 2026-10-20、直接のユーザー報告("タイムスタンプが2026年9月21日 23:29のままなんだが。miniでの話。"): 中のファイルを
+# 上書きしても.appのフォルダ自体の日時は変わらない(Finderはこの日時を出す)ので、作り直したら更新する。
 	touch $(APP_BUNDLE)
 
 $(BUILD_DIR)/run_tests: $(SRCS) $(TESTS) $(HDRS) | $(BUILD_DIR)
