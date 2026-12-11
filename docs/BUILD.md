@@ -522,6 +522,23 @@ sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/
 sudo mount /dev/disk/by-partlabel/debian /mnt && sudo cp /mnt/opt/U.sh /opt/U.sh && sudo umount /mnt
 ```
 
+U.shを最初に実行する前に、パッケージを新しくして再起動し、古いカーネルを外す(カーネルを1つにする):
+
+```key
+sudo apt-get update && sudo apt-get full-upgrade -y && sudo reboot
+```
+
+再起動したら、もう一度sshでつないで:
+
+```key
+sudo apt-get autoremove --purge -y
+```
+
+※インストーラが入れたカーネルのまま更新すると、新しいカーネルが入って2つになる。
+U.shの`-u`は、ZFSのモジュール(zfs-dkms)を入っているカーネルの数だけビルドし(「Building for 7.3.0-9-generic and 7.3.0-15-generic」)、1つ分(モジュール・initrd等)で250〜300MBほど場所も取る。
+`autoremove`は、動いているカーネルと一番新しいカーネルだけを残すので、新しいカーネルで起動し直してから行う(`uname -r`で確かめられる)。
+U.shが自前のカーネルを作る時は、動いているカーネルの設定(`/boot/config-$(uname -r)`)を元にするので、`-u`の最中には古いカーネルを外さない。
+
 続けて:
 
 ```key
