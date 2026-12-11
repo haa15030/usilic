@@ -6,6 +6,8 @@
 #   ```key    キー入力のコマンドの枠(斜体)
 #   ```screen 画面に出る文字の枠
 #   段落の中の改行は、日本語の隣なら空白にせずにつなぐ
+#   目次(##・###・####)と、最後の「コピペ集」(```keyの枠を ## の章ごとに集めたもの、本文へのリンク付き)を
+#   自動で作る。コピペ集は本文から作るので、直すのは本文だけでよい(2026-12-11)
 import html
 import re
 import sys
@@ -42,6 +44,10 @@ ul, ol { padding-left: 1.5rem; }
 li { margin: .3rem 0; }
 nav { padding: .5rem 1rem; background: var(--box); border: 1px solid var(--line); border-radius: 6px; }
 nav ul { margin: .2rem 0; list-style: none; padding: 0; }
+nav ul ul { padding-left: 1.2rem; font-size: .92em; }
+nav details > summary { cursor: pointer; }
+.from { margin: 1.6rem 0 .2rem; font-weight: bold; }
+.lead { margin: .6rem 0 0; font-size: .85em; color: var(--muted); }
 .item { color: var(--item); }
 .item-orange { color: var(--item-orange); }
 strong { white-space: pre-wrap; }
@@ -160,6 +166,11 @@ def parse_list(lines, i):
     return "<%s>%s</%s>" % (tag, "".join("<li>%s</li>" % item for item in items), tag), i
 
 
+# 見出し(level, id, 題名)と、```keyの枠(id, その時の見出しの並び, HTML)。main()で空にしてから作る。
+HEADINGS = []
+KEYS = []
+
+
 def parse(lines, tight=False, headings=None):
     out = []
     i = 0
@@ -178,16 +189,27 @@ def parse(lines, tight=False, headings=None):
                 i += 1
             i += 1
             css = ' class="%s"' % kind if kind in ("key", "screen") else ""
-            out.append("<pre%s><code>%s</code></pre>" % (css, html.escape("\n".join(text), quote=False)))
+            block = "<pre%s><code>%s</code></pre>" % (css, html.escape("\n".join(text), quote=False))
+            if kind == "key":
+                anchor = "k%d" % (len(KEYS) + 1)
+                path = []
+                for level, hid, title in HEADINGS:  # 今いる所の見出しの並び(##から)
+                    path = [h for h in path if h[0] < level] + [(level, hid, title)]
+                previous = out[-1] if out else ""
+                before = "" if previous.startswith("<pre") else re.sub(r"<[^>]+>", "", previous).strip()  # 前置き
+                before = html.unescape(before).split("\n")[-1]
+                KEYS.append((anchor, path, block, before))
+                block = block.replace("<pre", '<pre id="%s"' % anchor, 1)
+            out.append(block)
             continue
         heading = re.match(r"(#{1,6}) (.*)", line)
         if heading:
             level = len(heading.group(1))
             title = inline(heading.group(2))
-            if level == 2 and headings is not None:
-                anchor = "s%d" % (len(headings) + 1)
-                headings.append((anchor, title))
-                out.append('<h2 id="%s">%s</h2>' % (anchor, title))
+            if 2 <= level <= 4:
+                anchor = "s%d" % (len(HEADINGS) + 1)
+                HEADINGS.append((level, anchor, title))
+                out.append('<h%d id="%s">%s</h%d>' % (level, anchor, title, level))
             else:
                 out.append("<h%d>%s</h%d>" % (level, title, level))
             i += 1
@@ -223,13 +245,64 @@ def parse(lines, tight=False, headings=None):
     return "\n".join(out)
 
 
+def toc(items):
+    """見出しの入れ子の目次。##ごとに<details>で畳み、###・####を中に並べる。"""
+    out = []
+    i = 0
+    while i < len(items):
+        level, hid, title = items[i]
+        j = i + 1
+        while j < len(items) and items[j][0] > level:
+            j += 1
+        link = '<a href="#%s">%s</a>' % (hid, title)
+        if j > i + 1 and level == 2:
+            out.append("<li><details><summary>%s</summary><ul>%s</ul></details></li>" % (link, toc(items[i + 1:j])))
+        elif j > i + 1:
+            out.append("<li>%s<ul>%s</ul></li>" % (link, toc(items[i + 1:j])))
+        else:
+            out.append("<li>%s</li>" % link)
+        i = j
+    return "".join(out)
+
+
+def copy_paste():
+    """```keyの枠を##の章ごとに並べた「コピペ集」。枠の上に、本文のその所へのリンク(見出しの並び)。"""
+    if not KEYS:
+        return ""
+    out = ['<h2 id="copy">コピペ集</h2>',
+           '<p class="note">※本文の打ち込む枠を、章ごとに本文の順に並べたもの(自動で作る)。'
+           '枠の上の見出しを押すと、本文のその枠へ移る。前後の説明・条件(BIOSの時だけ等)は本文で確かめる。</p>']
+    chapter = None
+    place = None
+    for anchor, path, block, before in KEYS:
+        top = path[0] if path else (2, "", "(章の前)")
+        if top[1] != chapter:
+            chapter = top[1]
+            place = None
+            out.append('<h3 id="copy-%s">%s</h3>' % (chapter or "top", top[2]))
+        if path and path[-1][1] != place and len(path) > 1:
+            place = path[-1][1]
+            names = " ＞ ".join(t for _, _, t in path[1:])
+            out.append('<p class="from"><a href="#%s">%s</a></p>' % (place, names))
+        lead = before if len(before) <= 50 else before[:50] + "…"
+        out.append('<p class="lead"><a href="#%s">%s</a></p>' % (anchor, html.escape(lead or "続けて", quote=False)))
+        out.append(block)
+    return "\n".join(out)
+
+
 def main():
     source = Path(sys.argv[1])
     target = Path(sys.argv[2]) if len(sys.argv) > 2 else source.with_suffix(".html")
     lines = source.read_text(encoding="utf-8").split("\n")
-    headings = []
-    body = parse(lines, headings=headings)
-    nav = '<nav><ul>%s</ul></nav>' % "".join('<li><a href="#%s">%s</a></li>' % h for h in headings)
+    HEADINGS.clear()
+    KEYS.clear()
+    body = parse(lines)
+    copies = copy_paste()
+    items = list(HEADINGS)
+    if copies:
+        items.append((2, "copy", "コピペ集"))
+        body += "\n" + copies
+    nav = '<nav><ul>%s</ul></nav>' % toc(items)
     body = body.replace("</h1>", "</h1>\n" + nav, 1)
     title = re.sub(r"^# ", "", lines[0])
     target.write_text(
