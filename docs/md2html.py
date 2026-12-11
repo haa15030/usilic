@@ -293,7 +293,7 @@ def copy_paste():
 def main():
     source = Path(sys.argv[1])
     target = Path(sys.argv[2]) if len(sys.argv) > 2 else source.with_suffix(".html")
-    lines = source.read_text(encoding="utf-8").split("\n")
+    lines = [l for l in source.read_text(encoding="utf-8").split("\n") if not l.startswith("<!--")]
     HEADINGS.clear()
     KEYS.clear()
     body = parse(lines)

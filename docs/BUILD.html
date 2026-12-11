@@ -401,7 +401,7 @@ df -h /mnt /mnt/usr/src</code></pre>
 <p><span class="item">System Hardening</span> ＞ [OK]</p>
 <p><span class="item">FreeBSD firmware installation</span> ...</p>
 <p><span class="item">Add User Accounts</span> ＞ [Yes]</p>
-<pre class="screen"><code>「FreeBSD Installer
+<pre><code>「FreeBSD Installer
 ========================
 Add Users」</code></pre>
 <p>Username: <code>usilic</code> ＞<br>
@@ -420,7 +420,7 @@ Use a random password? (yes/no) [no]: ＞<br>
 Enter password: <code>U</code><br>
 Enter password again: <code>U</code><br>
 Lock out the account after creation? [no]: ＞</p>
-<pre class="screen"><code>「Username    : usilic
+<pre><code>「Username    : usilic
   Password    : *****
   Full Name   : Yu Silic
   Uid         : 1001
@@ -498,7 +498,7 @@ df -h /usr/src /storage</code></pre>
 <p class="note">※終わったら <em>reboot</em> し、9.・10.へ進む。</p>
 <p>以下は、スクリプトを使わずに手で進める場合の手順。</p>
 <h3 id="s24">2. パッケージ</h3>
-<pre class="screen"><code>「FreeBSD/amd64 (HOST) (ttyv0)
+<pre><code>「FreeBSD/amd64 (HOST) (ttyv0)
  login: 」</code></pre>
 <p class="note">※ここから先は、別のマシン(Mac等)からsshでつなぐと、この手順書のコマンドをブラウザからコピー&amp;ペーストでき、打ち間違いを避けられる。作ったユーザーでログインして <em>ifconfig | grep broadcast</em> を実行し、「inet」の次の値(例: <code>192.168.1.23</code>)がこのマシンのIPアドレス。別のマシンの端末で <em>ssh <code>usilic</code>@&lt;IP&gt;</em> とつなぎ、以降はそこで続ける(sshdはインストーラのSystem Configurationで既定で有効。無効なら、このマシンのrootで <em>sysrc sshd_enable=YES; service sshd start</em>)。</p>
 <pre id="k64" class="key"><code>su -</code></pre>
