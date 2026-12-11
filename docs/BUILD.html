@@ -116,6 +116,7 @@ make app</code></pre>
 <ul><li>大きさはGiB(sgdiskの<code>G</code>)。14GiBなのは、U.shの<code>-m</code>がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(<code>ROOT_GB=14</code>。Debianのインストーラでは「15.0 GB」と出る)。</li><li>STRAGEをこのSSDの中に取るのは、U.shのテンプレート(<code>-d</code>・<code>-s</code>で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。</li><li>起動は<strong>UbuntuのGRUB</strong>で、そのメニューからDebianとFreeBSDも選ぶ。BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで<code>/boot/loader</code>を起動する。DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。そのため<strong>Debianを先に、Ubuntuを後に</strong>入れる(区画もその順にp3・p4)。</li><li>スワップは作らない。Ubuntuのインストーラは<code>/swap.img</code>を作るが、U.shの<code>-u</code>が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。</li></ul>
 <h4 id="s7">区画を全部切る</h4>
 <p>UbuntuのServer版のISOのUSB(下でUbuntuを入れるのと同じUSB)で起動する。<code>sgdisk</code>の行は長く打ち間違えやすいので、<strong>別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする</strong>。Liveにユーザー<code>ubuntu</code>が無いので、rootで直接入れるようにする:</p>
+<p class="note">※sshの画面で打つ時は、別のマシンの日本語入力を切って(macOSなら「英数」)から打つ。日本語入力のままだと、空白や記号が全角で送られ、コマンドにならない(インストーラ等の画面では、全角の空白では「( )」を選べない)。</p>
 <p><span class="item-orange">GNU GRUB</span> ＞ <strong>Try or Install Ubuntu Server</strong> ＞ 最初の画面で <em>↑</em> で右上の <strong>[Help]</strong> へ移って <em>Enter</em> ＞ <em>↓</em> で <strong>Enter shell</strong> ＞ <em>Enter</em>。出たシェル(root)で:</p>
 <pre id="k10" class="key"><code>apt-get install -y ssh</code></pre>
 <pre id="k11" class="key"><code>ip -4 addr</code></pre>
@@ -185,7 +186,7 @@ Use UP, DOWN and ENTER keys to select your language.
                     [ Español
                     [ Français
                     …(Ελληνικά等が続く)</code></pre>
-<p class="note">※本体の画面の一覧には、日本語(と中国語)が無い。インストーラ(subiquity)は、本体の画面(Linuxのコンソール)で表示できない言語を一覧から外し、それらはsshでつないだ時だけ出す(言語の一覧の<code>ssh:ja_JP.UTF-8:日本語</code>)。右上の[Help] ＞ <strong>Help on SSH access</strong> に出る<code>ssh installer@&lt;IP&gt;</code>と20桁のパスワードで別のマシンからつなぐと日本語を選べるが、画面の文字は英語のままで(変わるのはキーボードの初期値がJapaneseになることくらい)、sshの画面では「( )」の選択が <em>Space</em> で選べなかった。そのため本体の画面で<strong>English</strong>を選んで進める(日本語の言語・時刻は2.のスクリプトかU.shが設定する)。</p>
+<p class="note">※本体の画面の一覧には、日本語(と中国語)が無い。インストーラ(subiquity)は、本体の画面(Linuxのコンソール)で表示できない言語を一覧から外し、それらはsshでつないだ時だけ出す(言語の一覧の<code>ssh:ja_JP.UTF-8:日本語</code>)。右上の[Help] ＞ <strong>Help on SSH access</strong> に出る<code>ssh installer@&lt;IP&gt;</code>と20桁のパスワードで別のマシンからつなぐと日本語を選べるが、画面の文字は英語のままで(変わるのはキーボードの初期値がJapaneseになることくらい)、20桁のパスワードを打つのも手間がかかる。そのため本体の画面で<strong>English</strong>を選んで進める(日本語の言語・時刻は2.のスクリプトかU.shが設定する)。</p>
 <p><span class="item-orange">Keyboard configuration</span> ＞ <em>Tab</em> で「Layout:」へ ＞ <strong>Japanese</strong> ＞<br>
 「Variant:」＞ <strong>Japanese</strong> ＞ [Done]</p>
 <p><span class="item-orange">Choose the type of installation</span> ＞ <strong>Ubuntu Server (minimized)</strong> を <em>Space</em> で選ぶ ＞ [Done]<br>

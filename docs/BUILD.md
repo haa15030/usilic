@@ -210,6 +210,9 @@ UbuntuのServer版のISOのUSB(下でUbuntuを入れるのと同じUSB)で起動
 `sgdisk`の行は長く打ち間違えやすいので、**別のマシン(macOS等)からsshで入り、このページ(BUILD.html)からコピペする**。
 Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにする:
 
+※sshの画面で打つ時は、別のマシンの日本語入力を切って(macOSなら「英数」)から打つ。
+日本語入力のままだと、空白や記号が全角で送られ、コマンドにならない(インストーラ等の画面では、全角の空白では「( )」を選べない)。
+
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server** ＞ 最初の画面で *↑* で右上の **[Help]** へ移って *Enter* ＞ *↓* で **Enter shell** ＞ *Enter*。
 出たシェル(root)で:
 
@@ -382,7 +385,7 @@ Use UP, DOWN and ENTER keys to select your language.
 
 ※本体の画面の一覧には、日本語(と中国語)が無い。
 インストーラ(subiquity)は、本体の画面(Linuxのコンソール)で表示できない言語を一覧から外し、それらはsshでつないだ時だけ出す(言語の一覧の`ssh:ja_JP.UTF-8:日本語`)。
-右上の[Help] ＞ **Help on SSH access** に出る`ssh installer@<IP>`と20桁のパスワードで別のマシンからつなぐと日本語を選べるが、画面の文字は英語のままで(変わるのはキーボードの初期値がJapaneseになることくらい)、sshの画面では「( )」の選択が *Space* で選べなかった。
+右上の[Help] ＞ **Help on SSH access** に出る`ssh installer@<IP>`と20桁のパスワードで別のマシンからつなぐと日本語を選べるが、画面の文字は英語のままで(変わるのはキーボードの初期値がJapaneseになることくらい)、20桁のパスワードを打つのも手間がかかる。
 そのため本体の画面で**English**を選んで進める(日本語の言語・時刻は2.のスクリプトかU.shが設定する)。
 
 <span style="color:#e95420">Keyboard configuration</span> ＞ *Tab* で「Layout:」へ ＞ **Japanese** ＞  
