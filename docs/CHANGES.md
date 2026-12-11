@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1561. **BUILD_.txt(Ubuntu): Ubuntu Serverのインストーラは、sshで日本語にしても画面は英語のままなので、本体の画面でEnglishで進めると書いた**(2026-12-11)。ユーザーがH67Mで、[Help] ＞ Help on SSH accessの`ssh installer@<IP>`からつないで試した結果。
+    - 日本語を選ぶと、Keyboard configurationの「Layout:」は最初からJapaneseになっていたが、メニュー等の文字は英語のままだった(subiquityの日本語の訳がほとんど無いと思われる。訳の範囲までは確かめていない)。
+    - sshの画面では、「Ubuntu Server (minimized)」等の「( )」が *Space* で選べなかった。パスワードは20桁で打つのも大変。ユーザーの判断は「sshは却下だな」。
+    - 項目1560の※の最後の「日本語で入れるなら…sshでつなぐ」を、上の結果と、本体の画面でEnglishを選んで進める(日本語の言語・時刻は2.のスクリプトかU.shが設定する)ことに書き換えた。
+
 1560. **BUILD_.txt(Ubuntu): インストーラの最初のWelcome!の画面を文字で書き写し、本体の画面の一覧に日本語が無いことを書いた**(2026-12-11)。ユーザーがH67Mで撮った写真(赤い帯の「Willkommen! Bienvenue! Welcome! Добро пожаловать! Welkom!」と「Use UP, DOWN and ENTER keys to select your language.」の下に、Asturianu〜Ελληνικάの一覧)について、「これってマニュアルに載せられる？」と聞かれた。写真のままだと、md2html.pyの画像対応と、`usilic -e`(表紙の画像だけ)への画像の追加が要るので、文字で書き写すことを勧め、ユーザーも「文字でいい」とした。
     - 「Welcome! ＞ English」の後に、⑬(画面の文字の枠)で画面の書き写しを足した。続けて、本体の画面の一覧には日本語(と中国語)が無い理由(subiquityが本体の画面で表示できない言語を外し、sshの時だけ出す。言語の一覧の`ssh:ja_JP.UTF-8:日本語`)と、日本語で入れるなら[Help] ＞ Help on SSH accessの`ssh installer@<IP>`でつなぐことを、※で書いた。
     - sshでの日本語の手順(画面の名前)は、ユーザーがH67Mで控えたものを受けてから書く。

@@ -382,7 +382,8 @@ Use UP, DOWN and ENTER keys to select your language.
 
 ※本体の画面の一覧には、日本語(と中国語)が無い。
 インストーラ(subiquity)は、本体の画面(Linuxのコンソール)で表示できない言語を一覧から外し、それらはsshでつないだ時だけ出す(言語の一覧の`ssh:ja_JP.UTF-8:日本語`)。
-日本語で入れるなら、この画面で右上の[Help] ＞ **Help on SSH access** に出る`ssh installer@<IP>`とパスワードで、別のマシンからつなぐ。
+右上の[Help] ＞ **Help on SSH access** に出る`ssh installer@<IP>`と20桁のパスワードで別のマシンからつなぐと日本語を選べるが、画面の文字は英語のままで(変わるのはキーボードの初期値がJapaneseになることくらい)、sshの画面では「( )」の選択が *Space* で選べなかった。
+そのため本体の画面で**English**を選んで進める(日本語の言語・時刻は2.のスクリプトかU.shが設定する)。
 
 <span style="color:#e95420">Keyboard configuration</span> ＞ *Tab* で「Layout:」へ ＞ **Japanese** ＞  
 「Variant:」＞ **Japanese** ＞ [Done]
