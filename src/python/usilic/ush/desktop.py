@@ -95,14 +95,14 @@ def apt_sources_ubuntu(env, out):
             out('mv /etc/apt/sources.list /etc/apt/sources.list.U-bak')
             system.run(['mv', '/etc/apt/sources.list', '/etc/apt/sources.list.U-bak'])
         out('apt update -y')
-        system.stream(['apt', 'update', '-y'], out)
+        system.stream(['apt-get', 'update', '-y'], out)
     elif not re.search(r'^Types:.*deb-src', text, re.M) or not re.search(r'^Components:.*universe', text, re.M):
         out('sed -i %s (deb-src, universe multiverse)' % src)
         text = re.sub(r'^Types: deb$', 'Types: deb deb-src', text, flags=re.M)
         text = re.sub(r'^Components:.*$', 'Components: main restricted universe multiverse', text, flags=re.M)
         system.write_text(src, text)
         out('apt update -y')
-        system.stream(['apt', 'update', '-y'], out)
+        system.stream(['apt-get', 'update', '-y'], out)
 
 
 def no_snap_ubuntu(env, out):
@@ -123,7 +123,7 @@ def no_snap_ubuntu(env, out):
     system.write_text('/etc/apt/preferences.d/U-mozilla',
                       'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n')
     out('apt update -y')
-    system.stream(['apt', 'update', '-y'], out)
+    system.stream(['apt-get', 'update', '-y'], out)
 
 
 def install_standard(env, out):

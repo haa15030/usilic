@@ -101,7 +101,7 @@ def compile_kernel(env, log, option, args, out, lap):
         return False
     fs(env, log, 'mount', env.mnt_debian)
     mount_build_img(env, log, out)
-    system.stream(['apt', 'update'], out)
+    system.stream(['apt-get', 'update'], out)
     errors = env.tmp + '/build-dep.err'
     system.makedirs(env.tmp)
     command = 'apt %s -y' % env.conf('BUILD_LIST', 'build-dep linux')
@@ -109,8 +109,8 @@ def compile_kernel(env, log, option, args, out, lap):
     system.stream(['sh', '-c', '%s 2>%s' % (command, errors)], out)
     src = '/usr/src/' + source
     if not system.exists(src) or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'make']):
-        system.stream(['apt', 'update'], out)
-        system.stream(['apt', 'install', '-y', 'fakeroot', 'libncurses-dev'], out)
+        system.stream(['apt-get', 'update'], out)
+        system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev'], out)
         error_text = system.read_text(errors) or ''
         purge = env.conf('PURGE_LIST', '').split()
         if error_text.strip() and purge:
@@ -127,7 +127,7 @@ def compile_kernel(env, log, option, args, out, lap):
                     fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=2200000K', '/dev/shm', '/usr/src')
                 if installed:
                     system.stream(['dpkg', '--purge', 'linux-source', source], out)
-                system.stream(['apt', 'install', '-y', 'linux-source'], out)
+                system.stream(['apt-get', 'install', '-y', 'linux-source'], out)
                 out('Extracting %s.tar.bz2 ...' % source)
                 system.shell('mv %s/%s.tar.bz2 .. && tar xfj ../%s.tar.bz2 && rm ../%s.tar.bz2'
                              % (source, source, source, source), cwd='/usr/src')
@@ -136,7 +136,7 @@ def compile_kernel(env, log, option, args, out, lap):
                 fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=2200000K', '/dev/shm', '/usr/src')
                 if installed:
                     system.stream(['dpkg', '--purge', 'linux-source', source, 'linux-config-' + version_name], out)
-                system.stream(['apt', 'install', '-y', 'linux-source'], out)
+                system.stream(['apt-get', 'install', '-y', 'linux-source'], out)
                 config = env.conf('LINUX_CONFIG', 'linux-config-' + version_name)
                 none = env.conf('CONFIG_NONE', 'config.amd64_none_amd64')
                 out('Extracting %s.tar.xz ...' % source)

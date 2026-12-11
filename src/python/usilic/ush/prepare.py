@@ -43,7 +43,7 @@ def prepare(env, log, option, out):
         system.write_text('/opt/U.opt', 'STRAGE=""\nSH=bash\n')
     if not system.exists('/etc/systemd/timesyncd.conf') and \
             (not env.on_ubuntu or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'chrony'])):
-        for cmd in (['apt', 'update', '-y'], ['apt', 'upgrade', '-y'], ['apt', 'install', '-y', 'systemd-timesyncd']):
+        for cmd in (['apt-get', 'update', '-y'], ['apt-get', 'upgrade', '-y'], ['apt-get', 'install', '-y', 'systemd-timesyncd']):
             system.stream(cmd, out)
         conf = system.read_text('/etc/systemd/timesyncd.conf') or ''
         system.write_text('/etc/systemd/timesyncd.conf', conf.replace('#NTP=', 'NTP=ntp.nict.jp'))
@@ -60,17 +60,17 @@ def prepare(env, log, option, out):
                 sources = re.sub(r'^(Components:(?!.*non-free-firmware).*)$', r'\1 non-free-firmware', sources, flags=re.M)
                 sources = re.sub(r'^Types: deb$', 'Types: deb deb-src', sources, flags=re.M)
                 system.write_text('/etc/apt/sources.list.d/debian.sources', sources)
-                system.stream(['apt', 'update', '-y'], out)
+                system.stream(['apt-get', 'update', '-y'], out)
         else:
             sources = system.read_text('/etc/apt/sources.list') or ''
             if 'non-free-firmware' not in sources:
                 sources = sources.replace(' main', ' main non-free-firmware')
                 system.write_text('/etc/apt/sources.list', sources)
-                system.stream(['apt', 'update', '-y'], out)
+                system.stream(['apt-get', 'update', '-y'], out)
             if 'deb-src' not in sources:
                 extra = ''.join('deb-src ' + l[4:] + '\n' for l in sources.splitlines() if l.startswith('deb '))
                 system.write_text('/etc/apt/sources.list', sources + extra)
-                system.stream(['apt', 'update', '-y'], out)
+                system.stream(['apt-get', 'update', '-y'], out)
         from .update import apt_nvidia_components
         apt_nvidia_components(env, out)  # NVIDIAのGPUがあればcontrib・non-free(純正ドライバ)
     if env.on_none and not env.on_ubuntu:

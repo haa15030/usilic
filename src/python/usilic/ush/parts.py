@@ -75,9 +75,10 @@ def list_zfs(env, first, out):
                      if not d.startswith('/dev/ram'))
     if not devices:
         return []
-    if not zfs.ready(env, out):
-        out('  -)zfs (no ZFS module: zfs-dkms)')
-        return []
+    # モジュールの組み立て(Debianはzfs-dkmsで数分〜)は、一覧の前ではなく選んだ後に(zfs.dataset→import_pool→ready)。
+    # 2026-12-12、ユーザー報告: -uや最初の-aで、選ぶ前に組み立てを待たされた。一覧はblkidだけで出せる
+    if system.run(['which', 'zpool'])[0] != 0 or system.run(['modprobe', 'zfs'])[0] != 0:
+        out('  (zfs: the ZFS module is set up after you choose it, a few minutes on Debian)')
     parts, number, done = [], first, set()
     for device in devices:
         uuid = system.output(['blkid', '-c', '/dev/null', '-s', 'UUID', '-o', 'value', device]).strip()

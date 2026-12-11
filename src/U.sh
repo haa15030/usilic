@@ -2257,9 +2257,11 @@ _list_zfs() { # _list_strage の ZFS（プールごとに1行）。読み込ん�
     if [ ! "`blkid -o device -t TYPE=zfs_member 2>/dev/null`" ]; then
 	return
     fi
-    if ! _zfs_ready; then
-	echo "  -)zfs (no ZFS module: zfs-dkms)"
-	return
+    # モジュールの組み立て（Debian は zfs-dkms で数分〜）は、一覧の前ではなく選んだ後に（_zfs_dataset → _zfs_import → _zfs_ready）。
+    # 2026-12-12、直接のユーザー報告: STRAGE の無い -u・最初の -a で、選ぶ前に組み立てを待たされ、-u を始めて離れられなかった。
+    # 一覧は blkid だけで出せる（読み込んでいないプールの空きは前から「?」）。モジュールが無ければ、読み込まれたプールも無い
+    if ! command -v zpool > /dev/null 2>&1 || ! modprobe zfs > /dev/null 2>&1; then
+	echo "  (zfs: the ZFS module is set up after you choose it, a few minutes on Debian)"
     fi
     for _device in `blkid -o device -t TYPE=zfs_member 2>/dev/null | grep -v '^/dev/ram' | sort`
     do

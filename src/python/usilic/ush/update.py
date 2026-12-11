@@ -254,7 +254,7 @@ def apt_nvidia_components(env, out):
     if new != text:
         out('sed -i %s (contrib, non-free)' % path)
         system.write_text(path, new)
-        system.stream(['apt', 'update', '-y'], out)
+        system.stream(['apt-get', 'update', '-y'], out)
 
 
 def zfs_wanted(env):

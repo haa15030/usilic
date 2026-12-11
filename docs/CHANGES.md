@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1569. **-a・-u: ZFSのモジュールの組み立ては、STRAGEの一覧の前ではなく、選んだ後に。Python版はaptをapt-getに**(2026-12-12、src/U.sh・src/python)。ユーザーがH67MのDebianで、STRAGEの無い所から`-a`を先に済ませてから`-u`をした(171分、無事に終わった)。ユーザーの報告と問い(直接): STRAGEが無いと、`-u`が`-a`をする前にモジュールの更新等で時間がかかるので、`-a`を先に済ませたが、`-a`だけでもそれが先に来て待たされる。「zfsの場合、exfat、ntfsのように必要なツールのみダウンドードでは済まないの？」
+    - 答え: 済まない。ZFSはライセンス(CDDL)の都合でDebianのカーネルに入っておらず、モジュールをzfs-dkmsで今のカーネル向けに組み立てる必要がある(Ubuntuは配布のカーネルに組み立て済みのものが付く)。ただ、組み立てを待つ所は変えられる。
+    - `_list_zfs`(Python版はparts.list_zfs)は、一覧の前に`_zfs_ready`(zfsutils-linux・headers・zfs-dkmsを入れて組み立て)をしていた。一覧はblkidだけで出せ、読み込んでいないプールの空きは前から「?」なので、`_zfs_ready`を外した。モジュールが無ければ、「(zfs: the ZFS module is set up after you choose it, a few minutes on Debian)」と出す。組み立ては、選んだ後の`_zfs_dataset`→`_zfs_import`→`_zfs_ready`で行われる(前からそうなっている)。STRAGEの無い`-u`も、始めに選んでから離れられる。
+    - 同じログの「-u: WARNING: apt does not have a stable CLI interface. Use with caution in scripts.」: Python版が`apt update`・`apt install`等を使っていて、その警告がログに入っていた。Python版の`apt`をすべて`apt-get`にした(desktop・kernel・prepare・update)。シェル版は出力が端末へ行くだけなので、そのまま。
+    - 同じログの他の行(build用のgcc等・sphinx等を「-o 〜 -p: not purged」、nvidia.koをビルドしなかった)は、前からのもので触っていない。H67MのDebianでは配布のカーネルが1つだけ(6.12.121+deb13-amd64)だったので、項目1568の古いカーネルを外す処理は何もしなかった。
+
 1568. **U.sh: 最初の実行で最新にしてから記録し、最初の実行と-uの始め・終わりで古い配布のカーネルを外す**(2026-12-11、src/U.sh・src/python・src/BUILD_.txt)。ユーザーの問い:「7.3.0-15-genericと旧genericが混在するケースはどうする？」、続けて「今回空きを作るために手動で旧genericを削除して8GB-baseをSTRAGEから書き戻した手順が自動でなされるなら。ubuntuをインストールした時点で最新にはできないの？」。
     - 混在は、Ubuntuでは最初の`-u`で`linux-generic`(UBUNTU_PURGE_LIST)を外す前だけ起きる(外した後は新しい番号のカーネルが入らない)。Debianは`linux-image-amd64`と`linux-headers-amd64`(ZFS_LIST)が残るので、Debianが新しい版を出すたびに`-u`の更新で増える。インストーラ(subiquity)は最新にしない。
     - 新しい`_distro_kernels`: 入っている配布のカーネルの版(`linux-image-`・`linux-image-unsigned-`の後が数字で始まり、-genericか-amd64で終わるもの)を`sort -V`で古い順に。自前のカーネル(+4gb等)とメタ(linux-image-generic)は入らない。
