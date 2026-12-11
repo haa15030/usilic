@@ -135,7 +135,7 @@ class UshTest(unittest.TestCase):
         self.assertNotIn('vfat', out)                                   # -aはntfs・exfat・ext4だけ
         self.assertEqual(system.files['/opt/U.opt'], 'SH=bash\nSTRAGE=/mnt/ext4 UUID=DDD\n')
         self.assertEqual(system.files['/mnt/debian/opt/U.opt'], system.files['/opt/U.opt'])  # RAMDISK: DEBIAN区画へも
-        self.assertIn('UUID=DDD /mnt/ext4 ext4 rw,noauto 0 1', system.files['/etc/fstab'])
+        self.assertIn('UUID=DDD /mnt/ext4 ext4 rw,nofail,x-systemd.device-timeout=10s 0 2', system.files['/etc/fstab'])
         self.assertIn('UUID=ROOT /mnt/debian ext4 noauto 0 1', system.files['/etc/fstab'])
         self.assertEqual(system.mounted.get('/mnt/ext4'), '/dev/sdd1')
         self.assertNotIn(['cp', '-uv', '/mnt/debian/opt/BUILD_DEBIAN.img', '/mnt/ext4/img.debian'], system.calls)  # 7GBは10GB以下
@@ -406,7 +406,7 @@ class UshTest(unittest.TestCase):
         system.files['/etc/apt/sources.list.d/debian.sources'] = 'Types: deb deb-src\nComponents: main non-free-firmware\n'
         lines = []
         ush_main.run(['-v', '--batch'], system=system, uname='6.12.57+8gb', out=lines.append)
-        self.assertIn('UUID=DDD /mnt/ext4 ext4 rw,noauto', system.files['/etc/fstab'])
+        self.assertIn('UUID=DDD /mnt/ext4 ext4 rw,nofail', system.files['/etc/fstab'])
         self.assertIn('STRAGE(/mnt/ext4/img.debian):', '\n'.join(lines))
         system = self.save_fake()  # STRAGEの区画が無い: 使わない
         system.results['blkid'] = (0, '')

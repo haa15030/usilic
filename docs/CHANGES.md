@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1566. **STRAGEの/etc/fstabの行を`noauto`から`nofail`にし、SSDのroot(NONE-KERNEL)で起動した時にマウントする**(2026-12-11、src/U.sh・src/python)。ユーザーがH67MのUbuntu(7.3.0-15-generic)で、項目1564の8GBの土台を`sudo mv /mnt/zfs/img.ubuntu/RAM-7.3.5+8gb-base.lz4 /opt/`で移そうとしたら、STRAGEがマウントされておらず「No such file or directory」。`. U -v`(マウントする)の後なら移せた。ユーザーの提案(直接):「NONE-KERNEL時はSTRAGEがあれば常時マウントでもいいかもね。」
+    - `_strage_fstab`(Python版はzfs.fstab_line)の行を変えた。
+        - ZFS: `データセット /mnt/zfs zfs rw,nofail,x-systemd.requires=zfs-import.target 0 0`(プールの読み込みの後で)。
+        - ext4・ntfs・exfat: `UUID=… /mnt/種類 種類 rw,nofail,x-systemd.device-timeout=10s 0 2`。rootでないので、fsckの順番は2にした。
+    - nofailなので、STRAGEの無い機械(rescue-USBを別の機械で起動した時等)でも、起動は止まらない(UUIDは10秒で諦める)。RAMの土台のfstabからは、前からSTRAGEの行を除いている(_tmp_debianの`fgrep -v`、Python版も同じ)ので、RAMDISKは前のまま。U.shの`_fs mount`は、既にマウントされていれば使い続けるので、他の所はそのまま。`_umount_disks`(-f -)は、fstabで起動の時にマウントするものを除くが、ZFSは/dev/sd*ではないので当たらない(ext4等のSTRAGEは、-f -で外れなくなる)。
+    - 前に書いたfstabの行は、次に`. U -a`でSTRAGEを選び直した時に書き直される。
+    - Python版のtests(test_ush)の期待値を直した。40件とも通る。
+
 1565. **BUILD_.txt(rescue-USB): 古いカーネルは`autoremove`ではなく、動いているカーネル以外の一覧を作って`purge`する**(2026-12-11)。項目1563の手順の訂正。
     - ユーザーがH67Mで、7.3.0-15-genericで起動して`sudo apt-get clean && sudo apt-get autoremove --purge -y`をしたが、「削除: 0 個」で、7.3.0-9のlinux-headers-7.3.0-9・linux-headers-7.3.0-9-generic・linux-image-unsigned-7.3.0-9-generic・linux-main-modules-v4l2loopback-7.3.0-9-generic・linux-main-modules-zfs-7.3.0-9-generic・linux-modules-7.3.0-9-genericが残った。Ubuntuは、動いているカーネルと一番新しいカーネルの他に、1つ前のカーネルも残す決まり(apt-auto-removal)なので。
     - 手順を、`dpkg -l`の名前に「-X.Y.Z-N」を含むもののうち、`uname -r`(-genericを外したもの)を含まないものを`/tmp/old-kernel.txt`に書き出して表示し、`sudo apt-get purge -y $(cat /tmp/old-kernel.txt) && sudo apt-get clean`で外す形にした。U.shの自前のカーネル(7.3.5+4gb等)・linux-libc-dev・linux-firmwareは当たらない。上のH67Mの名前と-15・7.3.5+4gb等を並べて、-9の5つだけが出ることを手元で確かめた。※の説明も直した。

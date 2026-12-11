@@ -88,5 +88,6 @@ def fstab_line(env, uuid, strage, out=None):
     """_strage_fstab(): STRAGEの/etc/fstabの行(ZFSはデータセットで。読み込めなければ'')。"""
     if strage == STRAGE:
         name = dataset(env, uuid, out)
-        return '%s %s zfs rw,noauto 0 0' % (name, strage) if name else ''
-    return 'UUID=%s %s %s rw,noauto 0 1' % (uuid, strage, strage.split('/')[2])
+        return '%s %s zfs rw,nofail,x-systemd.requires=zfs-import.target 0 0' % (name, strage) if name else ''
+    # 起動の時にマウントする(nofailで、STRAGEの無い機械でも止まらない。2026-12-11、ユーザー提案)
+    return 'UUID=%s %s %s rw,nofail,x-systemd.device-timeout=10s 0 2' % (uuid, strage, strage.split('/')[2])

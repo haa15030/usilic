@@ -1034,11 +1034,15 @@ _zfs_dataset() { # guid $1 のプールの STRAGE にするデータセット（
 }
 
 _strage_fstab() { # STRAGE の /etc/fstab の行（$1: UUID、$2: マウントポイント /mnt/種類）
+    # 2026-12-11、直接のユーザー提案:「NONE-KERNEL時はSTRAGEがあれば常時マウントでもいいかもね」（H67M で、マウントしていない
+    # /mnt/zfs から mv しようとして「No such file」）。noauto をやめて起動の時にマウントする。nofail で、STRAGE の無い機械
+    # （rescue-USB を別の機械で起動した時等）でも起動は止まらない（UUID は 10 秒で諦める）。ZFS はプールの読み込み
+    # （zfs-import.target）の後で。RAM の土台の fstab からは STRAGE の行を除いている（_tmp_debian の fgrep）ので、RAMDISK は前のまま
     local _dataset
     if [ "$2" = "/mnt/zfs" ]; then
-        _dataset=`_zfs_dataset $1` && echo "$_dataset $2 zfs rw,noauto 0 0"
+        _dataset=`_zfs_dataset $1` && echo "$_dataset $2 zfs rw,nofail,x-systemd.requires=zfs-import.target 0 0"
     else
-        echo "UUID=$1 $2 `echo $2 | awk -F/ '{print $3}'` rw,noauto 0 1"
+        echo "UUID=$1 $2 `echo $2 | awk -F/ '{print $3}'` rw,nofail,x-systemd.device-timeout=10s 0 2"
     fi
 }
 
