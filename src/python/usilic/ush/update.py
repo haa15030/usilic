@@ -263,6 +263,49 @@ def zfs_wanted(env):
         bool(env.system.output(['blkid', '-o', 'device', '-t', 'TYPE=zfs_member']).strip())
 
 
+def _version_key(v):
+    """sort -Vに近い並べ方(数字は数として)。"""
+    return [(0, int(x), '') if x.isdigit() else (1, 0, x) for x in re.findall(r'[0-9]+|[^0-9]+', v)]
+
+
+def distro_kernels(system):
+    """_distro_kernels(): 入っている配布のカーネルの版(7.3.0-15-generic・6.12.43+deb13-amd64等)を古い順に。
+    自前のもの(+4gb等)は入らない。"""
+    vers = set()
+    for line in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n', 'linux-image-*']).splitlines():
+        f = line.split()
+        if len(f) == 2 and f[0] == 'ii':
+            m = re.match(r'^linux-image-(?:unsigned-)?([0-9].*-(?:generic|amd64))$', f[1])
+            if m:
+                vers.add(m.group(1))
+    return sorted(vers, key=_version_key)
+
+
+def purge_old_kernels(env, log, option, out):
+    """_purge_old_kernels(): 配布のカーネルのうち、動いているものと一番新しいもの以外を(image・modules・headers等ごと)外す
+    (2026-12-11、H67MのUbuntuで7.3.0-9と7.3.0-15が並び、zfs-dkmsが2つ分ビルドし、/の空きが足りなかった。autoremoveは
+    1つ前のカーネルを残すので外れない)。動いているカーネルは外さない(新しい方で起動した後に外れる)。"""
+    system = env.system
+    vers = distro_kernels(system)
+    if not vers:
+        return
+    new = vers[-1]
+    names = [l.split()[1] for l in system.output(['dpkg-query', '-W', '-f=${db:Status-Abbrev} ${Package}\n',
+                                                  'linux-*']).splitlines()
+             if len(l.split()) == 2 and l.split()[0] in ('ii', 'rc')]
+    pkgs = []
+    for v in vers:
+        if v in (new, env.uname):
+            continue
+        b = '-' + re.sub(r'-(generic|amd64)$', '', v)  # 7.3.0-9(linux-headers-7.3.0-9等も)
+        pkgs += [n for n in names if re.search(re.escape(b) + r'(-|$)', n) and n not in pkgs]
+    if pkgs:
+        out('apt-get purge -y %s (old kernels)' % ' '.join(pkgs))
+        system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + pkgs, out)
+    if new != env.uname and env.on_none:
+        log.add("%s: Running %s, newest %s: reboot (into %s) before '. U -u'." % (option, env.uname, new, new))
+
+
 def nvidia_none_kernel(env, out):
     """_nvidia_none_kernel(): Debianの配布のカーネル(NONE-KERNEL)のnvidiaのモジュールを外す(2026-12-01)。ZFSのために
     linux-headers-amd64を入れたので、dkmsが配布のカーネルにもnvidiaを組み立て、SSDにはnvidia-driverもnouveauを止める
@@ -521,6 +564,7 @@ def update_base(env, log, option, ask, out):
     lap = Lap(env)
     lap.begin(option)
     no_swap_file(env, out)
+    purge_old_kernels(env, log, option, out)  # zfs-dkms等が古いカーネルの分もビルドしないよう、先に(2026-12-11)
     rescue_gb = env.rescue_gb
     strage = env.strage or env.mnt_debian
     if not system.exists('/opt/BASE.u'):
@@ -708,6 +752,9 @@ def update_base(env, log, option, ask, out):
             log.add('%s: %s.img: not created.' % (option, rescue))
             return False
     from .kernel import base_more, base_only_move, BASE_MORE_CMD, free_kb_of
+    # 土台を/optへ移す前に、古い配布のカーネルとダウンロードしたパッケージを消して空きを作る(2026-12-11)
+    purge_old_kernels(env, log, option, out)
+    system.stream(['apt-get', 'clean'], out)
     # 全部を.gzと並べる空きが無ければ、どれも置き換える(2026-12-02)
     need_kb = 0
     for base in later:

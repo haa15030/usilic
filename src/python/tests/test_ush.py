@@ -40,6 +40,26 @@ def run(system, *argv):
 
 
 class UshTest(unittest.TestCase):
+    def test_purge_old_kernels(self):  # 2026-12-11: 動いているものと一番新しいもの以外の配布のカーネルを外す
+        from usilic.ush.env import Env
+        from usilic.ush.update import distro_kernels, purge_old_kernels
+        system = fake()
+        names = ['linux-headers-7.3.0-9', 'linux-headers-7.3.0-9-generic', 'linux-image-unsigned-7.3.0-9-generic',
+                 'linux-main-modules-zfs-7.3.0-9-generic', 'linux-modules-7.3.0-9-generic', 'linux-image-7.3.0-15-generic',
+                 'linux-modules-7.3.0-15-generic', 'linux-headers-7.3.0-15', 'linux-image-7.3.0-17-generic',
+                 'linux-image-7.3.5+4gb', 'linux-image-generic', 'linux-libc-dev']
+        text = ''.join('ii  %s\n' % n for n in names)
+        system.results['dpkg-query -W -f=${db:Status-Abbrev} ${Package}\n linux-image-*'] = (0, text)
+        system.results['dpkg-query -W -f=${db:Status-Abbrev} ${Package}\n linux-*'] = (0, text)
+        self.assertEqual(distro_kernels(system), ['7.3.0-9-generic', '7.3.0-15-generic', '7.3.0-17-generic'])
+        env = Env(system, uname='7.3.0-15-generic')
+        lines, logs = [], []
+        log = type('L', (), {'add': lambda self, t: logs.append(t)})()
+        purge_old_kernels(env, log, '-u', lines.append)
+        purge = [c for c in system.calls if 'purge' in c][0]
+        self.assertEqual(purge[purge.index('-y') + 1:], names[:5])
+        self.assertIn('newest 7.3.0-17-generic', logs[0])
+
     def test_shell_value(self):
         self.assertEqual(shell_value('readonly DEBIAN=debian \t# x\n', 'DEBIAN'), 'debian')
         self.assertEqual(shell_value('STRAGE="/mnt/ntfs"\nUUID=AB-12\n', 'STRAGE'), '/mnt/ntfs')

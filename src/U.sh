@@ -605,6 +605,37 @@ _on_line() { # 現在のネット接続状態（readonly の $ON_LINE は起動�
     ip a | grep 'inet ' | grep global
 }
 
+_distro_kernels() { # 入っている配布のカーネルの版（7.3.0-15-generic・6.12.43+deb13-amd64 等）を古い順に。自前のもの（+4gb 等）は入らない
+    dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-image-*' 2>/dev/null | awk '$1 == "ii" {print $2}' | \
+        sed -n -e 's/^linux-image-unsigned-//p' -e 's/^linux-image-//p' | grep -E '^[0-9].*-(generic|amd64)$' | sort -uV
+}
+
+_purge_old_kernels() { # 配布のカーネルのうち、動いているものと一番新しいもの以外を（image・modules・headers 等ごと）外す
+    # 2026-12-11、直接のユーザー報告: H67M の Ubuntu で、インストーラのカーネル（7.3.0-9）と -u の更新で入った 7.3.0-15 が並び、
+    # zfs-dkms が2つ分ビルドし、/ の空きが足りず 8GB の土台を /opt へ移せなかった。apt-get autoremove は1つ前のカーネルを残す
+    # 決まりなので外れない。動いているカーネルは外さない（その ZFS 等のモジュールを使っている。新しい方で起動した後に外れる）
+    local _new _v _b _pkgs=""
+
+    _new=`_distro_kernels | tail -n1`
+    for _v in `_distro_kernels`
+    do
+        if [ "$_v" = "$_new" ] || [ "$_v" = "$UNAME_R" ]; then
+            continue
+        fi
+        _b=-`echo $_v | sed -e 's/-generic$//' -e 's/-amd64$//'` # 7.3.0-9（linux-headers-7.3.0-9 等も）
+        _pkgs="$_pkgs `dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-*' 2>/dev/null | \
+            awk -v b="$_b" '$1 ~ /^(ii|rc)/ {i = index($2, b); e = i + length(b); if (i && (e > length($2) || substr($2, e, 1) == "-")) print $2}'`"
+    done
+    _pkgs=`echo $_pkgs`
+    if [ "$_pkgs" ]; then
+        echo "apt-get purge -y $_pkgs (old kernels)"
+        env DEBIAN_FRONTEND=noninteractive apt-get purge -y $_pkgs < /dev/null
+    fi
+    if [ "$_new" ] && [ "$_new" != "$UNAME_R" ] && [ "$ON_NONE" ]; then
+        echo "$1: Running $UNAME_R, newest $_new: reboot (into $_new) before '. U -u'. : $LINENO" >> /tmp/log.$TMP_LABEL
+    fi
+}
+
 _netplan_ether() { # Ubuntu: どの有線（名前が e*）でも DHCP で繋ぐ netplan の設定（$NETPLAN_ETHER）を置く。レンダラは他の設定のまま
     # （networkd か、デスクトップでは NetworkManager）。optional: 繋がっていない有線で起動を待たない
     # 2026-12-05、直接のユーザー報告: H67M の Ubuntu（4GB-rescue）で enp6s0 が DOWN のままネットに繋がらなかった（Debian では繋がった。Z390UD は Ubuntu でも繋がる）。Ubuntu の netplan の設定はインストーラが作った機械の有線の名前だけを書くので、名前の違う有線は誰も上げない（rescue は NetworkManager が無く networkd）
@@ -4484,6 +4515,7 @@ update_base() { # -u)
     export DEBIAN_FRONTEND=noninteractive
     _lap_start $1
     _no_swap_file
+    _purge_old_kernels $1 # zfs-dkms 等が古いカーネルの分もビルドしないよう、先に（2026-12-11）
     cd /opt
     if [ ! -f /opt/BASE.u ]; then
         _output_u DEBIAN.u -p $LINENO
@@ -4826,6 +4858,9 @@ EOF
             return
         fi
     fi
+    # 土台を /opt へ移す前に、古い配布のカーネルとダウンロードしたパッケージを消して空きを作る（2026-12-11、H67M で手でしていたこと）
+    _purge_old_kernels $1
+    apt-get clean
     # 全部を .gz と並べる空きが無ければ、どれも置き換える（2026-12-02）
     _k=0
     for _x in $U_BASE_MORE_LATER
@@ -5082,6 +5117,15 @@ EOF
 	apt-get install -y --allow-remove-essential coreutils-from-gnu coreutils-from-uutils-
     fi
     if [ "$ON_NONE" ] && [ ! -f /opt/DEBIAN.u ]; then # 入れたばかりの状態の記録（Ubuntu も。-u がここへ戻してから BASE を作る）
+	# 記録の前に最新にし、古いカーネルを外す（2026-12-11、直接のユーザー依頼:「ubuntuをインストールした時点で最新にはできないの？」。
+	# インストーラは最新にしない。後の -u の更新で新しいカーネルが入ると、カーネルが2つになっていた）
+	if [ "`_on_line`" ]; then
+	    echo "apt-get update -y; apt-get full-upgrade -y"
+	    apt-get update -y
+	    env DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y < /dev/null
+	fi
+	_purge_old_kernels U.sh
+	apt-get clean
 	_output_u DEBIAN.u $LINENO
     fi
     if [ ! "`ip a | grep \<BROADCAST`" ]; then # ネットに繋がってないかまたは有効なethデバイス設定が無い

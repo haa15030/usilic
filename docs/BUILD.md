@@ -522,34 +522,16 @@ sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/
 sudo mount /dev/disk/by-partlabel/debian /mnt && sudo cp /mnt/opt/U.sh /opt/U.sh && sudo umount /mnt
 ```
 
-U.shを最初に実行する前に、パッケージを新しくして再起動し、古いカーネルを外す(カーネルを1つにする):
-
-```key
-sudo apt-get update && sudo apt-get full-upgrade -y && sudo reboot
-```
-
-再起動したら、もう一度sshでつないで、動いているカーネル以外のカーネルのパッケージを一覧にし(`/tmp/old-kernel.txt`)、それを外す:
-
-```key
-dpkg -l | awk '$1 == "ii" {print $2}' | grep -E -- '-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+' | grep -v -- "-$(uname -r | sed 's/-generic$//')" | tee /tmp/old-kernel.txt
-```
-
-```key
-sudo apt-get purge -y $(cat /tmp/old-kernel.txt) && sudo apt-get clean
-```
-
-※インストーラが入れたカーネルのまま更新すると、新しいカーネルが入って2つになる。
-U.shの`-u`は、ZFSのモジュール(zfs-dkms)を入っているカーネルの数だけビルドし(「Building for 7.3.0-9-generic and 7.3.0-15-generic」)、1つ分(モジュール・initrd等)で250〜300MBほど場所も取る。
-`apt-get autoremove`では外れない(Ubuntuは1つ前のカーネルも残す決まりなので、H67Mでは7.3.0-9のimage・modules・headers等が残った)ので、名前を指定して外す。
-一覧は、新しいカーネルで起動し直してから作る(`uname -r`で確かめられる)。
-一覧に動いているカーネルが無いことを確かめてから、`purge`する。
-U.shが自前のカーネルを作る時は、動いているカーネルの設定(`/boot/config-$(uname -r)`)を元にするので、`-u`の最中には古いカーネルを外さない。
-
 続けて:
 
 ```key
 sudo bash /opt/U.sh
 ```
+
+※最初の実行は、パッケージの一覧を記録する前に、*apt-get full-upgrade*で最新にし、古い配布のカーネルを外す(インストーラは最新にしないので、後の更新で新しいカーネルが入って2つになり、zfs-dkmsが2つ分ビルドし、場所も取っていた)。
+新しいカーネルが入った時は、最後に「Running 〜, newest 〜: reboot (into 〜) before '. U -u'.」と出るので、*sudo reboot*で新しいカーネルで起動し直してから次へ進む(古い方は`-u`の始めに外れる)。
+動いているカーネルは外さないので、`-u`の始めと終わりでも、動いているものと一番新しいもの以外の配布のカーネルを外す(`apt-get autoremove`は1つ前のカーネルを残す決まりなので外れない)。
+終わりでは`apt-get clean`もして、STRAGEで作った土台を`/opt`へ移す空きを作る。
 
 ```key
 . U -a

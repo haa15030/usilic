@@ -86,6 +86,14 @@ def prepare(env, log, option, out):
         system.stream(['apt-get', 'install', '-y', '--allow-remove-essential', 'coreutils-from-gnu',
                        'coreutils-from-uutils-'], out)
     if env.on_none and not system.exists('/opt/DEBIAN.u'):  # 入れたばかりの状態の記録(Ubuntuも。-uがここへ戻してからBASEを作る)
+        # 記録の前に最新にし、古いカーネルを外す(2026-12-11、ユーザー依頼。インストーラは最新にしない)
+        if on_line(env):
+            out('apt-get update -y; apt-get full-upgrade -y')
+            system.stream(['apt-get', 'update', '-y'], out)
+            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'full-upgrade', '-y'], out)
+        from .update import purge_old_kernels
+        purge_old_kernels(env, log, 'U.sh', out)
+        system.stream(['apt-get', 'clean'], out)
         output_u(env, log, ['DEBIAN.u'], out)
     _network(env, log, out)
     if not system.exists('/opt/rc_systemd.txt'):  # BASEの有効なサービスの一覧(start_rc()で使う)
