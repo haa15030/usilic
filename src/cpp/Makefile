@@ -151,7 +151,7 @@ DESTDIR     ?=
 INSTALL_DIR  = $(DESTDIR)$(PREFIX)/bin
 LIB_DIR      = $(DESTDIR)$(PREFIX)/lib/usilic
 
-.PHONY: test usilic install clean app help-epub help-epub-en help-man help harness
+.PHONY: test usilic install clean app help-epub-en help-man-en harness
 
 test: $(BUILD_DIR)/run_tests
 	$(BUILD_DIR)/run_tests
@@ -178,10 +178,9 @@ usilic: $(BUILD_DIR)/usilic
 # HELPのEPUB版は開発の手順で作ってdoc/HELP.epubに置き、make installはそれを入れるだけ。原稿(HELP_TXT)と、
 # 注釈に使うリポジトリのusilicrc・doc/HELP.notesから作る。注釈の無い斜体の名前は"usilic -e: no note:"に出る。
 # 表紙はusilic.appのアイコンを256ピクセルに縮めたもの(packaging/usilic_icon_256.png、2026-10-20)。
-HELP_TXT ?= $(HOME)/HELP.txt
-help-epub: $(BUILD_DIR)/usilic
-	USILIC_EPUB_RC=../usilicrc USILIC_EPUB_NOTES=../../doc/HELP.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
-	  $(BUILD_DIR)/usilic -e $(HELP_TXT) > ../../doc/HELP.epub
+# 2026-12-12、直接のユーザー判断(docs/CHANGES.md項目1571): 日本語のHELP(doc/HELP.1・doc/HELP.epub)は、ユーザーの
+# `. f HELP ~/git/PastEnd`だけで作る(原稿~/git/PastEnd/HELP_.txt)。前はここのhelp-epub・help-man・helpが既定の
+# ~/HELP.txt(古いまま残っていた原稿)から作り、それをコミットしてrescueのHELPが古くなった(項目1527・1570)ので外した。
 # 2026-10-29: ^HのHELPはusilicがHELP.1から作る(Application::helpEpubPath())ので、doc/HELP.epubは確かめ用で入れない。
 # 2026-10-19、直接のユーザー依頼(^Ojで英語にした^HのHELPが古い平文だった): 英語版HELP.en.epub(^Ojの後の^H)。原稿は
 # src/HELP_en_.txtからユーザーのスクリプトで作る~/HELP_en.txt、注釈はusilicrc.enのコメントとdoc/HELP.en.notes。
@@ -189,18 +188,12 @@ HELP_EN_TXT ?= $(HOME)/HELP_en.txt
 help-epub-en: $(BUILD_DIR)/usilic
 	USILIC_EPUB_RC=../usilicrc.en USILIC_EPUB_NOTES=../../doc/HELP.en.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
 	  $(BUILD_DIR)/usilic -e $(HELP_EN_TXT) > ../../doc/HELP.en.epub
-# 2026-10-26、直接のユーザー依頼(~/HELP.txt・~/HELP_en.txtを直したら、make 1回でHELPを全部最新に): -H・^T^Hの子が
-# 開く平文のHELP(HELP.1、英語はHELP_en.1)もusilic -nで原稿から作って入れる(以前は手で作ってdoc/に置いていた)。
-help-man: $(BUILD_DIR)/usilic
-# 2026-10-29: 注釈の元のHELP.notes・usilicrc(英語はHELP.en.notes・usilicrc.en)と表紙の画像もHELP.1へroffの
-# コメントで埋め込む(usilic -e HELP.1だけで表紙・注釈まで同じHELP.epubになる)。
-	USILIC_EPUB_RC=../usilicrc USILIC_EPUB_NOTES=../../doc/HELP.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
-	  $(BUILD_DIR)/usilic -n $(HELP_TXT) > ../../doc/HELP.1
+# 2026-10-26: 英語の平文のHELP(HELP_en.1)もusilic -nで原稿から作って入れる。2026-10-29: 注釈の元(HELP.en.notes・
+# usilicrc.en)と表紙の画像もroffのコメントで埋め込む。日本語は`. f HELP`だけ(上、2026-12-12)。
+help-man-en: $(BUILD_DIR)/usilic
 	USILIC_EPUB_RC=../usilicrc.en USILIC_EPUB_NOTES=../../doc/HELP.en.notes USILIC_EPUB_COVER=packaging/usilic_icon_256.png \
 	  $(BUILD_DIR)/usilic -n $(HELP_EN_TXT) > ../../doc/HELP_en.1
-	install -d $(LIB_DIR) && install -m 644 ../../doc/HELP.1 ../../doc/HELP_en.1 $(LIB_DIR)/
-# make help: HELPの4つ(HELP.epub・HELP.en.epub・HELP.1・HELP_en.1)を原稿から作って入れる。
-help: help-epub help-epub-en help-man
+	install -d $(LIB_DIR) && install -m 644 ../../doc/HELP_en.1 $(LIB_DIR)/
 
 install: $(BUILD_DIR)/usilic
 	install -d $(INSTALL_DIR)

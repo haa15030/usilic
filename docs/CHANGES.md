@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1571. **src/cpp/Makefile: 日本語のHELPを作るhelp-epub・help-man・helpを外し、doc/HELP.1・doc/HELP.epubは`. f HELP ~/git/PastEnd`だけで作る**(2026-12-12)。項目1570の再発を防ぐため。ユーザーの判断(直接): 「2.でいい」(1. HELP_TXTの既定を~/git/PastEnd/HELP.txtに変える、2. make help-man・make helpをやめて`. f`だけにする、のうち)。
+    - help-epub・help-man・helpは既定の`HELP_TXT=~/HELP.txt`(11/9から直されていない原稿)から作っていて、項目1527でそれをコミットしたため、rescueのHELPが古くなっていた。日本語を作る道を`. f`の1本にした。
+    - 英語(HELP.en.epub・HELP_en.1)は`. f`で作る手順を確かめていないので、help-epub-enと、help-manの英語の部分だけを分けたhelp-man-enを残した(原稿は前のとおり`HELP_EN_TXT=~/HELP_en.txt`)。`make -n help-man-en`が通り、`make help`は「No rule」になることを確かめた。
+
 1570. **doc/HELP.1・HELP.epub: ユーザーが最新の原稿(~/git/PastEnd/HELP_.txt、12/9)から`. f HELP ~/git/PastEnd`で作り直したものをコミットした**(2026-12-12)。ユーザーの報告: H67MのDebianの4GB-rescueで、usilicのHELPが古いままだった(「make installしてないの？」)。
     - `make install`(setup-debian.sh)は、リポジトリの`doc/HELP.1`を`~/.local/lib/usilic/`へ写すだけ。その`doc/HELP.1`は、項目1527(12/8 12:32)で、`make help-man`が既定の`HELP_TXT`(`~/HELP.txt`、11/9の古い原稿)から作ったものをコミットしていた。Macの`~/.local/lib/usilic/HELP.1`は、12/8 11:02に`. f HELP ~/git/PastEnd`で作った別のもの(しかも原稿は12/9にまた直されていた)だったので、Macでだけ新しく見えていた。
     - 再発を防ぐため、Makefileの`HELP_TXT`の既定を変えるか`make help-man`を使わないかを、ユーザーに相談している(未決)。
