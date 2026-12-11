@@ -564,6 +564,21 @@ sudo bash /opt/U.sh
 USBメモリへは、そのrescueの上で *. U -m sdX*。
 時間・容量の目安とほかのオプションは`src/U_.txt`)
 
+※*sudo bash /opt/U.sh*は、`/usr/local/bin/U`(*. U 〜*の入口)を作る。
+*. U 〜*が動かすのは、`/usr/local/lib/usilic-py`のPython版(`-u`が`~/git/usilic/src/python`から入れる。
+入っていない時、または`/opt/U.opt`に`USH=sh`がある時は`/opt/U.sh`)。
+そのため`-u`の後は、`/opt/U.sh`だけを新しくしても*. U 〜*は変わらない。
+新しくする時は、Python版も入れ替える:
+
+```key
+cd ~/git/usilic && git pull && sudo cp -r src/python/ush.py src/python/usilic.py src/python/usilic /usr/local/lib/usilic-py/ && sudo cp src/U.sh /opt/U.sh
+```
+
+(シェル版に切り替えるには *. U 〜 -sh*、戻すには *. U 〜 -py*。
+どちらも、2つ以上の引数の最後に付ける)
+
+※STRAGEは、`-a`が`/etc/fstab`に`nofail`で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に`-a`をした時は`noauto`のままなので、*. U -a*でSTRAGEを選び直す)。
+
 ※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。
 メモリが8GBより十分多い機械で行う。
 

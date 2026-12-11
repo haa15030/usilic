@@ -265,25 +265,29 @@ EOF</code></pre>
 <pre id="k30" class="key"><code>. U -a</code></pre>
 <pre id="k31" class="key"><code>. U -u</code></pre>
 <p>(<code>-a</code>でSTRAGE(<code>storage</code>)を選ぶ。<code>-u</code>は、カーネル・<code>RAM-*-base</code>・4GB-rescue(usilicも入る)までを問い無しで作り、最後の「Reboot now?」に <em>y</em> でRAMDISKで起動する。USBメモリへは、そのrescueの上で <em>. U -m sdX</em>。時間・容量の目安とほかのオプションは<code>src/U_.txt</code>)</p>
+<p class="note">※<em>sudo bash /opt/U.sh</em>は、<code>/usr/local/bin/U</code>(<em>. U 〜</em>の入口)を作る。<em>. U 〜</em>が動かすのは、<code>/usr/local/lib/usilic-py</code>のPython版(<code>-u</code>が<code>~/git/usilic/src/python</code>から入れる。入っていない時、または<code>/opt/U.opt</code>に<code>USH=sh</code>がある時は<code>/opt/U.sh</code>)。そのため<code>-u</code>の後は、<code>/opt/U.sh</code>だけを新しくしても<em>. U 〜</em>は変わらない。新しくする時は、Python版も入れ替える:</p>
+<pre id="k32" class="key"><code>cd ~/git/usilic &amp;&amp; git pull &amp;&amp; sudo cp -r src/python/ush.py src/python/usilic.py src/python/usilic /usr/local/lib/usilic-py/ &amp;&amp; sudo cp src/U.sh /opt/U.sh</code></pre>
+<p>(シェル版に切り替えるには <em>. U 〜 -sh</em>、戻すには <em>. U 〜 -py</em>。どちらも、2つ以上の引数の最後に付ける)</p>
+<p class="note">※STRAGEは、<code>-a</code>が<code>/etc/fstab</code>に<code>nofail</code>で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に<code>-a</code>をした時は<code>noauto</code>のままなので、<em>. U -a</em>でSTRAGEを選び直す)。</p>
 <p class="note">※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。メモリが8GBより十分多い機械で行う。</p>
 <h3 id="s12">2. 3.〜6.をスクリプトで進める</h3>
 <p class="note">※rescue-USB(U.sh)も作る時は、これより前に上の「rescue-USB(U.sh)も作る時」を済ませる(その時は2.は行わない)。</p>
 <p>インストーラが終わって再起動したら、別のマシンから <em>ssh <code>usilic</code>@&lt;IP&gt;</em> でつなぐ(IPはこのマシンで <em>ip -4 addr</em> の<code>inet</code>)。</p>
 <p><em>sudo -i</em> でrootになり(Debianでrootのパスワードを設定した時は <em>su -</em>):</p>
-<pre id="k32" class="key"><code>apt-get update &amp;&amp; apt-get install -y git</code></pre>
-<pre id="k33" class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
-<pre id="k34" class="key"><code>sh ~usilic/git/usilic/tools/setup-debian.sh usilic</code></pre>
+<pre id="k33" class="key"><code>apt-get update &amp;&amp; apt-get install -y git</code></pre>
+<pre id="k34" class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
+<pre id="k35" class="key"><code>sh ~usilic/git/usilic/tools/setup-debian.sh usilic</code></pre>
 <p class="note">※<code>usilic</code>はインストーラで作ったユーザー名。DebianかUbuntuかは<code>/etc/os-release</code>で見分ける。GPUは<code>lspci</code>で見分ける(違う時は最後に<code>--gpu=nvidia</code>・<code>--gpu=amd</code>・<code>--gpu=intel</code>・<code>--gpu=none</code>)。キーボードがjpならjp106にし、Caps LockとCtrlを入れ替える(入れ替えない時は<code>--noswapcaps</code>)。途中で止まったら、同じコマンドをもう一度実行すれば続きから進む。記録は<code>/var/log/usilic-setup.log</code>。</p>
 <p class="note">※終わったら <em>reboot</em> し、6.へ進む(NVIDIAの合成表示はスクリプトが切ってある)。</p>
 <h3 id="s13">3.〜6.を手で進める</h3>
 <h4 id="s14">3. パッケージ</h4>
 <p>rootで(Ubuntu Server (minimized)なら先に <em>unminimize</em> して <em>y</em>):</p>
-<pre id="k35" class="key"><code>apt-get update</code></pre>
-<pre id="k36" class="key"><code>apt-get install -y git build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash xdg-utils python3 python3-venv pciutils locales man-db</code></pre>
-<pre id="k37" class="key"><code>apt-get install -y xorg xfce4 xfce4-terminal xfce4-screenshooter lightdm lightdm-gtk-greeter dbus-x11 dbus-user-session fonts-ipafont fonts-noto-cjk fonts-dejavu</code></pre>
-<pre id="k38" class="key"><code>apt-get install -y fcitx5 fcitx5-mozc fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt6</code></pre>
-<pre id="k39" class="key"><code>apt-get install -y groff mg info p7zip-full w3m unzip</code></pre>
-<pre id="k40" class="key"><code>apt-get install -y mpv pipewire pipewire-pulse pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin</code></pre>
+<pre id="k36" class="key"><code>apt-get update</code></pre>
+<pre id="k37" class="key"><code>apt-get install -y git build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash xdg-utils python3 python3-venv pciutils locales man-db</code></pre>
+<pre id="k38" class="key"><code>apt-get install -y xorg xfce4 xfce4-terminal xfce4-screenshooter lightdm lightdm-gtk-greeter dbus-x11 dbus-user-session fonts-ipafont fonts-noto-cjk fonts-dejavu</code></pre>
+<pre id="k39" class="key"><code>apt-get install -y fcitx5 fcitx5-mozc fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt6</code></pre>
+<pre id="k40" class="key"><code>apt-get install -y groff mg info p7zip-full w3m unzip</code></pre>
+<pre id="k41" class="key"><code>apt-get install -y mpv pipewire pipewire-pulse pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin</code></pre>
 <p>firefoxは、Debianは <em>apt-get install -y firefox-esr</em>、Ubuntuは <em>apt-get install -y firefox</em>(snapで入る)。</p>
 <p class="note">※<code>p7zip-full</code>が無い版では<code>7zip</code>。<code>fcitx5-frontend-qt6</code>が無い版では<code>fcitx5-frontend-qt5</code>。</p>
 <p class="note">※SDL2は、パッケージのもので日本語入力(fcitx5)が使える(FreeBSDのようにビルドし直さない)。</p>
@@ -293,42 +297,42 @@ EOF</code></pre>
 <p class="note">※NVIDIAは、Xfceに初めてログインした後、端末で <em>xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false</em>(合成表示を切る。FreeBSDで画面が固まったことがある)。</p>
 <h4 id="s16">5. 日本語・起動・sudo・キーボード・usilic</h4>
 <p>rootで:</p>
-<pre id="k41" class="key"><code>sed -i 's/^# *\(ja_JP\.UTF-8 UTF-8\)/\1/' /etc/locale.gen &amp;&amp; locale-gen</code></pre>
+<pre id="k42" class="key"><code>sed -i 's/^# *\(ja_JP\.UTF-8 UTF-8\)/\1/' /etc/locale.gen &amp;&amp; locale-gen</code></pre>
 <p>(Ubuntuは <em>locale-gen ja_JP.UTF-8</em>)</p>
-<pre id="k42" class="key"><code>update-locale LANG=ja_JP.UTF-8</code></pre>
+<pre id="k43" class="key"><code>update-locale LANG=ja_JP.UTF-8</code></pre>
 <p>(システム全体の言語。インストーラをEnglishで進めた時は、これが無いとXfceのメニューもusilicのHELPも英語になる)</p>
-<pre id="k43" class="key"><code>timedatectl set-timezone Asia/Tokyo</code></pre>
-<pre id="k44" class="key"><code>systemctl set-default graphical.target</code></pre>
-<pre id="k45" class="key"><code>usermod -aG sudo,video,audio usilic</code></pre>
+<pre id="k44" class="key"><code>timedatectl set-timezone Asia/Tokyo</code></pre>
+<pre id="k45" class="key"><code>systemctl set-default graphical.target</code></pre>
+<pre id="k46" class="key"><code>usermod -aG sudo,video,audio usilic</code></pre>
 <p>キーボードは<code>/etc/default/keyboard</code>を<code>XKBMODEL="jp106"</code>・<code>XKBLAYOUT="jp"</code>・<code>XKBOPTIONS="ctrl:swapcaps"</code>にする(XとコンソールとでCaps LockとCtrlを入れ替える。入れ替えないなら<code>XKBOPTIONS=""</code>)。</p>
 <p>ユーザーに戻って(<em>exit</em>):</p>
-<pre id="k46" class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
+<pre id="k47" class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
 export LANG=ja_JP.UTF-8
 export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 export SDL_IM_MODULE=fcitx
 EOF</code></pre>
-<pre id="k47" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile; echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
+<pre id="k48" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile; echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
 <p class="note">※~/.bashrcにも足すのは、usilicのSHELLがbashをログインシェルとしてではなく起動し、~/.bashrcだけを読むため(FreeBSDの8.と同じ)。</p>
-<pre id="k48" class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make usilic &amp;&amp; make install</code></pre>
+<pre id="k49" class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make usilic &amp;&amp; make install</code></pre>
 <p class="note">※g++の無いホスト(U.shの-dで作ったデスクトップ等)へ入れる時は、ここで.debも作っておく(/usr/bin/usilic・/usr/lib/usilic/、2026-11-25)。U.shの-d・-rは、DEBIAN区画の/optにあればこれをaptで入れる(依存のライブラリと、推奨のgroff・mpv等も)。</p>
-<pre id="k49" class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make deb &amp;&amp; sudo cp build/usilic_*.deb /opt</code></pre>
+<pre id="k50" class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make deb &amp;&amp; sudo cp build/usilic_*.deb /opt</code></pre>
 <p class="note">※手で入れるなら <em>sudo apt install ./build/usilic_….deb</em> (dpkg -iでは依存が入らない)。古い.debは/optから消しておく(U.shは一番新しいものを入れる)。</p>
-<pre id="k50" class="key"><code>sudo reboot</code></pre>
+<pre id="k51" class="key"><code>sudo reboot</code></pre>
 <h4 id="s17">6. 日本語入力・音声・usilicの起動</h4>
 <p>lightdmのログイン画面でログインし、Xfceに入る。</p>
 <ul><li>アプリケーション ＞ 設定 ＞ Fcitx 5 の設定 で、「入力メソッド」にMozcがあることを確かめる(無ければ右の一覧のMozcを左へ移して「適用」。Englishで入れると無かった。スクリプトは<code>~/.config/fcitx5/profile</code>にMozcを入れてある)。「DBusがFcitxと接続できませんでした。Fcitxは動いていますか?」と出たら、Fcitx 5が自動で起動していない。その画面の「Fcitx 5 を実行する」でつながる。次から自動で起動するよう、端末で <em>mkdir -p ~/.config/autostart &amp;&amp; cp /usr/share/applications/org.fcitx.Fcitx5.desktop ~/.config/autostart/</em>(スクリプトは済ませてある)。</li><li>音声: パネルに音量のアイコンが無ければ、パネルを右クリック ＞ パネル ＞ 新しいアイテムの追加 ＞ 「PulseAudio プラグイン」。出力先(マザーボードの内蔵・HDMI)は、そのアイコンかpavucontrol(アプリケーション ＞ マルチメディア ＞ PulseAudio 音量調節)で切り換える。再生中の音もそのまま付いてくる。</li><li>アプリケーション ＞ アクセサリー ＞ usilic で起動する。</li></ul>
 <h3 id="s18">BIOSとUEFIの両方で起動できるようにする</h3>
 <p>SSDを別の機械へつなぎ替える時のため、入れた方(UEFIかBIOS)でない方の起動も、Ubuntuから足しておける。p1(biosboot)とp2(EFIシステム区画)は1.で作ってあるので、区画はそのまま。Ubuntuのrootで:</p>
 <p><strong>UEFIで入れた時に、BIOSの起動を足す</strong>(2026-12-07、Z390UDの外付けSSDで確かめた):</p>
-<pre id="k51" class="key"><code>apt-get install -y grub-pc-bin &amp;&amp; grub-install --target=i386-pc /dev/sda</code></pre>
+<pre id="k52" class="key"><code>apt-get install -y grub-pc-bin &amp;&amp; grub-install --target=i386-pc /dev/sda</code></pre>
 <p>「Installation finished. No error reported.」と出ればよい。マザーボードの設定でCSMを有効にし、起動を確かめる。<code>grub-pc</code>(パッケージ)ではなく<code>grub-pc-bin</code>なのは、<code>grub-pc</code>はUEFIの<code>grub-efi-amd64</code>と同時に入れられない(入れるとUEFI側が外れる)ため。<code>grub-pc-bin</code>はBIOS用のファイルだけで、UEFIの方はそのまま。その代わり、GRUBが更新されてもBIOS側は書き直されないので、GRUBの大きな更新の後はもう一度実行しておく(起動メニューの<code>/boot/grub/grub.cfg</code>は共用なので、カーネルの更新だけなら要らない)。</p>
 <p class="note">※BIOSで「起動できるディスクが無い」と言われたら、そのマザーボードは保護MBRの起動フラグを見ている: <em>parted /dev/sda disk_set pmbr_boot on</em>。これでUEFIで起動しなくなる機械があるので、その時は<code>off</code>に戻す。</p>
 <p><strong>BIOSで入れた時に、UEFIの起動を足す</strong>。<code>--removable</code>で<code>EFI/BOOT/BOOTX64.EFI</code>(機械に登録の無いディスクを起動する時の決まった場所)に置くので、他の機械につないでも起動できる。<code>--no-nvram</code>で、機械の起動の設定(NVRAM)には触らない:</p>
-<pre id="k52" class="key"><code>apt-get install -y grub-efi-amd64-bin</code></pre>
-<pre id="k53" class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda2 /mnt/esp</code></pre>
-<pre id="k54" class="key"><code>grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot &amp;&amp; umount /mnt/esp</code></pre>
+<pre id="k53" class="key"><code>apt-get install -y grub-efi-amd64-bin</code></pre>
+<pre id="k54" class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda2 /mnt/esp</code></pre>
+<pre id="k55" class="key"><code>grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot &amp;&amp; umount /mnt/esp</code></pre>
 <p>(<code>/etc/fstab</code>には書かない。<code>/boot/efi</code>にするとGRUBの更新がこちらを書き換えようとする)。マザーボードの設定でCSMを無効にし、UEFIで起動を確かめる。<code>grub-efi-amd64</code>(パッケージ)ではなく<code>grub-efi-amd64-bin</code>なのは、BIOSの<code>grub-pc</code>と同時に入れられないため。GRUBの大きな更新の後は、<code>mount</code>と<code>grub-install</code>をもう一度実行しておく。セキュアブートには対応しない(署名の無いGRUB)ので、UEFIの設定でセキュアブートを切っておく。</p>
 <h3 id="s19">注意点(Linux)</h3>
 <ul><li><strong>音声</strong>: 音声のサーバーはPipeWire(<code>pipewire-pulse</code>がPulseAudioの役)。マザーボードの内蔵もHDMIもALSAの装置として自動で並び、mpv・mplayerは何も設定しなくてもそこへ出す。FreeBSDのような<code>hw.snd.default_unit</code>やアプリごとの設定、audioグループは要らない(systemd-logindがログインした人に権限を渡す)。</li><li><strong>HDMIが出力先に出ない</strong>: 音源のカードの構成が「アナログ出力」だけになっている。pavucontrolの「設定」タブで、そのカードの構成を「Digital Stereo (HDMI) Output」等にする。NVIDIA・AMDのGPUのHDMIは、マザーボードの音源とは別のカードとして並ぶ。</li><li><strong>NVIDIAとセキュアブート</strong>: UEFIのセキュアブートが有効だと、DKMSでビルドしたNVIDIAのモジュールは署名を登録(MOK)するまで読み込まれない。インストールの途中か再起動の時に青い「Perform MOK management」の画面が出たら、「Enroll MOK」を選び、インストールの時に決めたパスワードを入れる。分からなければ、UEFIの設定でセキュアブートを切る。</li><li><strong>Debianのインストーラで「Language:」にJapaneseが出ない</strong>: 日本語は、文字だけの画面(VGA)では表示できず、フレームバッファ(VESA等)が要る言語に分けられている。インストーラはその画面で表示できる言語だけを一覧に出すので、VGAの画面ではJapaneseが一覧から消える。BIOSで起動したインストーラは画面のモードとして<code>vga=788</code>(16進で314、800x600)を求め、グラフィックのカードのBIOSにそのモードが無いと(RTX 3050等)「Undefined video mode number: 314」と聞いてくる。ここでVGAの行(0〜6、行数を増やした80x50等でも同じ)を選ぶか <em>Space</em> で進むと文字だけの画面になり、VESAの行を選ぶとフレームバッファになってJapaneseが出る。モードがある機械(H67Mの内蔵GPU等)では聞かれずにフレームバッファで始まる。Graphical installでも、VGAの行を選ぶとJapaneseは出ない。Graphical installは画面のモードによっては真っ暗のままになるので、テキストのInstallで進める(docs/CHANGES.md項目1549)。</li><li><strong>インストーラをEnglishで進めた時</strong>(Ubuntu等): メニューやusilicのHELPが英語になるのは、システムの言語(<code>/etc/default/locale</code>)が<code>en_US.UTF-8</code>のままだから。rootで <em>update-locale LANG=ja_JP.UTF-8</em> して、ログインし直す(スクリプトは済ませてある)。時刻は <em>timedatectl set-timezone Asia/Tokyo</em>。既にFcitx 5を一度起動していたら、Mozcは6.のとおり手で足す。</li><li><strong>Ubuntuでホスト名(<code>mpi</code>等)が引けない</strong>: Debianは<code>/etc/resolv.conf</code>にDHCPのドメイン(<code>domain …</code>)が入り、<code>ssh mpi</code>・<code>scp … mpi:</code>がルーターのDNSで<code>mpi.ドメイン</code>として引ける。UbuntuのServer版はsystemd-networkdがDHCPのドメインを使わない設定なので(<code>/etc/resolv.conf</code>が<code>nameserver 127.0.0.53</code>と<code>search .</code>)、IPアドレスを打つしかなかった。スクリプトは<code>/etc/systemd/networkd.conf.d/usilic.conf</code>に<code>[DHCPv4]</code>の<code>UseDomains=yes</code>を置く(再起動の後で<code>resolvectl domain</code>にドメインが出る)。手でするなら同じファイルを作って再起動。</li><li><strong>小説のEPUB(<code>narou2epub</code>)で「ensurepip is not available」</strong>: Debian・Ubuntuは、Pythonのvenvに<code>python3-venv</code>が要る(スクリプトは入れてある)。手で <em>sudo apt-get install python3-venv</em> した後は、そのままもう一度実行すればよい(作りかけのvenvは作り直す)。</li><li><strong>Ubuntuのfirefox</strong>: aptの<code>firefox</code>はsnapを入れる中継ぎのパッケージ。minimizedでsnapdが無い時は <em>apt-get install -y snapd</em> してから。</li><li><strong>有線LANの片方(<code>enp5s0</code>等)が消えた</strong>(2026-11-21、Z390 UDのRealtek RTL8125B): 前の日まで使えていたNICが、Linuxだけで<code>ip a</code>に出なくなった(dmesgにも何も無い)。同じマシンのWindows 11とFreeBSDでは見えていた。Windowsの高速スタートアップ(または休止)で終わると、NICが省電力の状態のまま残り、Linuxのドライバ(r8169)がそこから起こせないことがある。Windowsで <em>powercfg /h off</em> (管理者のコマンドプロンプト)して高速スタートアップを切り、Windowsから「再起動」ではなく「シャットダウン」してから電源を30秒ほど抜く。それでも戻らなければ、別のOS(Windows・FreeBSD等)を一度起動するとNICが初期化し直されて戻ることがある(今回はFreeBSDを起動した後、Linuxでも<code>Link is Up</code>になった。BIOSのFast Bootは元から無効だったので関係なかった)。</li></ul>
@@ -351,7 +355,7 @@ make test    # 任意(時間がかかる、上のmacOSの手順5参照)</code></
 <p>Linuxの1.で切った128GBのSSDの、p5(<code>fbsdroot</code>)に<code>zroot</code>、p6(<code>storage</code>)にSTRAGEのプール<code>storage</code>を、ZFSで作って入れる。<em>zpool create</em>・<em>zfs create</em>のような長いコマンドを本体の画面で打ち続けるのは打ち間違いのもとなので、<strong>インストーラにsshで入り、このページ(BUILD.html)からコピペする</strong>。2.以降も同じsshからコピペで進めるとよい(画面を写真に撮らずに、出力をそのまま貼れる)。</p>
 <p><strong>Auto (ZFS)・Auto (UFS)は選ばない</strong>(SSD全体を使ったり、BIOSの機械では先頭(MBR)をFreeBSDの起動の仕組みで書き換えたりして、UbuntuのGRUBが消える)。<span class="item">Partitioning</span>を[Shell]にすれば、bsdinstallは区画にも起動の仕組みにも触らない。</p>
 <p>1. インストーラにsshで入れるようにする。<span class="item">Welcome</span>で[Shell]を選び(またはどこかの[Shell]で):</p>
-<pre id="k55" class="key"><code>ifconfig -l
+<pre id="k56" class="key"><code>ifconfig -l
 dhclient re0
 mkdir /tmp/etc
 cp -Rp /etc/ /tmp/etc
@@ -374,7 +378,7 @@ ifconfig re0 | grep 'inet '</code></pre>
 <p><span class="item">Network Configuration</span> ＞ <strong>re0 RTL8111</strong>等(環境による。上の <em>ifconfig -l</em> でつながったもの。<code>ue0</code>は選ばない) ＞ [Auto] ＞<br>
 <span class="item">Resolver Configuration</span> ＞ 「Search」は空白のまま <em>Enter</em>(「IPv4 DNS #1」にルーター等のアドレスが入っていること。空のまま進むと名前が引けず、下の「Updating repositories failed」になる)</p>
 <p><span class="item">Partitioning</span> ＞ [Shell]。<em>gpart show -l da1</em> と <em>ls /dev/gpt</em> で<code>fbsdroot</code>・<code>storage</code>が見えるのを確かめてから(USBの外付けSSDは<code>da1</code>等、内蔵のSATAのSSDは<code>ada0</code>、NVMeは<code>nda0</code>)、sshで下を貼る。下のコマンドは区画を<code>/dev/gpt/fbsdroot</code>・<code>/dev/gpt/storage</code>(名前)で指すので、<code>da1</code>等の装置の名前は確かめたり書き換えたりしなくてよい:</p>
-<pre id="k56" class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
+<pre id="k57" class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
 zfs create -o mountpoint=none zroot/ROOT
 zfs create -o mountpoint=/ zroot/ROOT/default
 zfs create -o mountpoint=/home zroot/home
@@ -398,7 +402,7 @@ zfs list -o name,mountpoint</code></pre>
 <p>本体の画面で <em>exit</em> すると、ダウンロードと展開に進む。</p>
 <p class="note">※<em>exit</em> しても「Updating repositories failed, try again?」と出て進まないことがある(2026-11-29)。その時は[No]→「Installation of base system packages failed」→<span class="item">Abort</span>で[Restart]。<span class="item">Keymap Selection</span>からやり直しになる。<span class="item">Resolver Configuration</span>(Search・IPv6 DNS #1・#2)はEnterで通り、<span class="item">Partitioning</span>で再び[Shell]を選び、sshで下を貼ってから <em>exit</em> すると、<span class="item">Select System Components</span>に進む(作ったプールはそのまま残っている)。<br>
 ※<span class="item">Abort</span>(「An installation step has been aborted」)は、どこかの段階が失敗した時に出る。[Exit]はインストーラを終えるだけ(<code>login:</code>に<em>root</em>で入り、<em>bsdinstall</em>で始め直せる)なので、[Restart]でよい。[Restart]は再起動ではないので、sshはつながったままでよい。<span class="item">Keymap Selection</span>に戻るので、<span class="item">Partitioning</span>で[Shell]を選び、<strong><code>/mnt</code>にzrootがつながっているかを確かめてから</strong> <em>exit</em> する。何もせず <em>exit</em> すると、<code>/mnt</code>がUSBメモリの書き込めない<code>/mnt</code>のままのことがあり、<code>/tmp/bsdinstall_log</code>に「mount: /mnt/dev: No such file or directory」「mkdir: /mnt/usr: Read-only file system」と出て、また<span class="item">Abort</span>になって同じ所を回る(2026-12-09):</p>
-<pre id="k57" class="key"><code>ls /dev/gpt
+<pre id="k58" class="key"><code>ls /dev/gpt
 zpool list zroot || zpool import -f -o altroot=/mnt zroot
 zpool list storage || zpool import -f storage
 zfs mount -a
@@ -459,7 +463,7 @@ Add another user? (yes/no) [no]:</p>
 <p><span class="item">Final Configuration</span> ＞<br>
 <strong>Finish Apply configuration and exit installer</strong> ＞ [Select]</p>
 <p>3. <span class="item">Final Configuration</span> ＞ [Finish] ＞ <span class="item">Manual Configuration</span>が出たら、まだ答えずに、sshで:</p>
-<pre id="k58" class="key"><code>echo 'zfs_load="YES"' &gt;&gt; /mnt/boot/loader.conf
+<pre id="k59" class="key"><code>echo 'zfs_load="YES"' &gt;&gt; /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 mkdir -p /tmp/efi
 mount -t msdosfs /dev/gpt/EFI /tmp/efi
@@ -467,7 +471,7 @@ mkdir -p /tmp/efi/EFI/freebsd
 cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
 umount /tmp/efi</code></pre>
 <p>SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、続けてsshで:</p>
-<pre id="k59" class="key"><code>cat &gt;&gt; /mnt/boot/loader.conf &lt;&lt;'EOF'
+<pre id="k60" class="key"><code>cat &gt;&gt; /mnt/boot/loader.conf &lt;&lt;'EOF'
 kern.cam.boot_delay="10000"
 hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
 hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
@@ -475,7 +479,7 @@ hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
 hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
 EOF</code></pre>
 <p>書けたかを確かめる:</p>
-<pre id="k60" class="key"><code>cat /mnt/boot/loader.conf
+<pre id="k61" class="key"><code>cat /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable</code></pre>
 <p><code>zfs_load="YES"</code>(USBの時はその下に5行)と<code>zfs_enable: YES</code>が出ればよい。本体の画面で<span class="item">Manual Configuration</span> ＞ [No] ＞ <span class="item">Complete</span> ＞ [Reboot]。</p>
 <p>3.の解説:</p>
@@ -483,19 +487,19 @@ sysrc -R /mnt zfs_enable</code></pre>
 <p class="note">※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで <em>ssh-keygen -R IPアドレス</em> を実行してから入り直す(初めの「Are you sure you want to continue connecting」は <em>yes</em>)。</p>
 <p>4. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、Linuxの章の「FreeBSDとSTRAGE」で<code>40_custom</code>に足した項目(BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば<code>/boot/loader</code>を、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があればそれを起動する)。まだ足していない時は、UbuntuのGRUBのメニューで <em>c</em> を押し、コマンド行で:</p>
 <p>BIOSの時(2026-12-07、Z390UDのCSMで確かめた):</p>
-<pre id="k61" class="key"><code>insmod part_gpt
+<pre id="k62" class="key"><code>insmod part_gpt
 insmod zfs
 search --no-floppy --set=root --label zroot
 kfreebsd /ROOT/default/@/boot/loader
 boot</code></pre>
 <p>UEFIの時:</p>
-<pre id="k62" class="key"><code>search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+<pre id="k63" class="key"><code>search --no-floppy --set=root --file /EFI/freebsd/loader.efi
 chainloader /EFI/freebsd/loader.efi
 boot</code></pre>
 <p>(GRUBのキーはUS配列。JP106では<code>_</code>はShift+「-」、<code>=</code>は「^」のキー、<code>@</code>はShift+「2」。<code>/ROOT/default/@/boot/loader</code>は、GRUBでの「データセット<code>zroot/ROOT/default</code>の中の<code>/boot/loader</code>」の書き方)。FreeBSDの起動メニュー(Beastie)が出て起動すればよい。</p>
 <p class="note">※UEFIでは、ファームウェアの起動メニュー(Gigabyteなら <em>F12</em>)にFreeBSDを出すこともできる。<code>EFI/freebsd</code>を写しただけでは出ない(メニューに出るのはNVRAMに登録した項目と各ディスクの<code>\EFI\BOOT\BOOTX64.EFI</code>だけ)ので、UEFIで起動したFreeBSDのrootで <em>mkdir -p /boot/efi &amp;&amp; mount -t msdosfs /dev/gpt/EFI /boot/efi &amp;&amp; efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD &amp;&amp; efibootmgr -v &amp;&amp; umount /boot/efi</em>(Z390UDで確かめた)。</p>
 <p>起動したら、rootで <em>zfs list -o name,mounted -r zroot</em> で<code>/home</code>等がマウントされているかを確かめ、storageをつなぐ。Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは<code>noauto</code>にして、起動の最後に<code>-f</code>で読み込む:</p>
-<pre id="k63" class="key"><code>mkdir -p /usr/src /usr/ports /usr/obj /storage
+<pre id="k64" class="key"><code>mkdir -p /usr/src /usr/ports /usr/obj /storage
 cat &gt;&gt; /etc/fstab &lt;&lt;'EOF'
 storage/fbsd-src    /usr/src    zfs  rw,noauto  0 0
 storage/fbsd-ports  /usr/ports  zfs  rw,noauto  0 0
@@ -510,10 +514,10 @@ sh /etc/rc.local
 df -h /usr/src /storage</code></pre>
 <h3 id="s23">2.〜8.をスクリプトで進める(2026-11-07)</h3>
 <p>2.〜8.(9.の日本語入力の設定とusilicの起動の前まで)は、<code>tools/setup-freebsd.sh</code>で一度に実行できる。インストーラが終わって再起動し、rootでログインした所(<strong>別のマシンからsshでつなぎ、このページからコピペするのがよい</strong>。本体の画面で打つより間違えず、出力もそのまま貼れる。インストーラの[Add User Accounts]で作ったユーザーでsshし、<em>su -</em> でrootに)で:</p>
-<pre id="k64" class="key"><code>env IGNORE_OSVERSION=yes pkg bootstrap -y &amp;&amp; env IGNORE_OSVERSION=yes pkg install -y git</code></pre>
+<pre id="k65" class="key"><code>env IGNORE_OSVERSION=yes pkg bootstrap -y &amp;&amp; env IGNORE_OSVERSION=yes pkg install -y git</code></pre>
 <p class="note">※<code>env IGNORE_OSVERSION=yes</code>は、CURRENTでpkgのパッケージが今のシステムより新しい版向け(例: <code>package: 1600030</code>・<code>running userland: 1600029</code>)の時に、「Newer FreeBSD version for package pkg」で止まって<em>Ignore the mismatch and continue? [y/N]</em>と聞かれるのを省くため(-yを付けても聞かれる)。付けずに聞かれたら<em>y</em>でよい。スクリプトの中も同じにしてある。</p>
-<pre id="k65" class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
-<pre id="k66" class="key"><code>sh ~usilic/git/usilic/tools/setup-freebsd.sh usilic</code></pre>
+<pre id="k66" class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
+<pre id="k67" class="key"><code>sh ~usilic/git/usilic/tools/setup-freebsd.sh usilic</code></pre>
 <p class="note">※<code>usilic</code>はインストーラで作ったユーザー名。GPUは<code>pciconf -l</code>で見分ける(NVIDIA・AMD・Intel)。違う時やAMDのHD 7000番台以前は、最後に<code>--gpu=nvidia</code>・<code>--gpu=amd</code>・<code>--gpu=radeon</code>・<code>--gpu=intel</code>を足す。コンソールのキーマップがjpならXのキーボードもjp106にし、Caps LockとCtrlを入れ替える(入れ替えない時は<code>--noswapcaps</code>を足す)。後から切り替えるには、rootで<code>/usr/local/etc/X11/xorg.conf.d/keyboard.conf</code>の <em>Option "XkbOptions" "ctrl:swapcaps"</em> の行を消す(入れ替えに戻す時は<code>EndSection</code>の前にその行を足す)。ログインし直すと変わる(スクリプトを実行し直しても、keyboard.confが既にあれば変わらない)。USキーボード等でkeyboard.confが無い時は、後の4.の手順でXkbModel・XkbLayoutの2行を省いて作る。</p>
 <p class="note">※<code>kldload</code>がカーネルとの版のずれで失敗したら(下の注意点)、/usr/srcに合わせてportsからドライバをビルドし、<code>pkg lock</code>する。ドライバが読むファームウェア(RX580なら<code>gpu-firmware-amd-kmod-polaris10</code>)の版のずれも<em>dmesg</em>で見つけて同じようにする(この時は最後に「必ず reboot」と出る)。NVIDIAは、portsでビルドしたカーネルモジュール(<code>nvidia-kmod</code>)がpkgのドライバ本体(<code>nvidia-driver</code>)より新しい版になることがある。版がずれているとXが<code>NVRM: API mismatch</code>で起動しないので、その時は<code>nvidia-driver</code>も同じportsからビルドしてlockする。SDL2のportsからのビルドもあるので、時間がかかる。途中で止まったら、同じコマンドをもう一度実行すれば、済んだ所を飛ばして続きから進む。記録は<code>/var/log/usilic-setup.log</code>。</p>
 <p class="note">※最初の起動で入れるgroff・mg・texinfo・7-zip・w3mも、ここで入れる。</p>
@@ -523,34 +527,34 @@ df -h /usr/src /storage</code></pre>
 <pre><code>「FreeBSD/amd64 (HOST) (ttyv0)
  login: 」</code></pre>
 <p class="note">※ここから先は、別のマシン(Mac等)からsshでつなぐと、この手順書のコマンドをブラウザからコピー&amp;ペーストでき、打ち間違いを避けられる。作ったユーザーでログインして <em>ifconfig | grep broadcast</em> を実行し、「inet」の次の値(例: <code>192.168.1.23</code>)がこのマシンのIPアドレス。別のマシンの端末で <em>ssh <code>usilic</code>@&lt;IP&gt;</em> とつなぎ、以降はそこで続ける(sshdはインストーラのSystem Configurationで既定で有効。無効なら、このマシンのrootで <em>sysrc sshd_enable=YES; service sshd start</em>)。</p>
-<pre id="k67" class="key"><code>su -</code></pre>
+<pre id="k68" class="key"><code>su -</code></pre>
 <p><em>pkg bootstrap</em> ＞ <em>y</em></p>
 <p class="note">※<em>Newer FreeBSD version for package pkg</em>(<code>package: 1600030</code>・<code>running userland: 1600029</code>等)の後に<em>Ignore the mismatch and continue? [y/N]</em>と聞かれたら<em>y</em>。この後のpkgでも同じことを聞かれたら<em>y</em>(省くには、先に <em>export IGNORE_OSVERSION=yes</em> しておく)。</p>
-<pre id="k68" class="key"><code>pkg update</code></pre>
+<pre id="k69" class="key"><code>pkg update</code></pre>
 <p><em>pkg install git gmake pkgconf sudo bash sdl2 sdl2_ttf xfce4-screenshooter-plugin firefox xdg-utils python3</em> ＞ <em>y</em></p>
 <p class="note">※firefoxの最後に長いメッセージ(boost・gcc14・libjxl・firefoxの未対応機能等)が出るが、対応が要るものは無い。</p>
 <p><em>pkg install xorg xfce lightdm lightdm-gtk-greeter ja-font-ipa dejavu noto-jp fcitx5 fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 ja-fcitx5-mozc</em> ＞ <em>y</em></p>
 <p><em>pkg install mpv pulseaudio pavucontrol xfce4-pulseaudio-plugin dsbmixer</em> ＞ <em>y</em></p>
 <p class="note">※動画・音声のプレーヤー(mpv、macOSのIINAの元になったもの)と、音声(pulseaudio、Xfceのパネルの音量のプラグインと、出力先・音量を選ぶpavucontrol、FreeBSDの既定の装置と音量を見るdsbmixer)。パッケージのmpvはOSSにだけ出すので、mpvの出力先は既定の装置で決まる(下の注意点の「音声」)。</p>
-<pre id="k69" class="key"><code>sysrc dbus_enable=YES lightdm_enable=YES</code></pre>
-<pre id="k70" class="key"><code>sysrc -f /boot/loader.conf snd_hda_load=YES snd_uaudio_load=YES</code></pre>
+<pre id="k70" class="key"><code>sysrc dbus_enable=YES lightdm_enable=YES</code></pre>
+<pre id="k71" class="key"><code>sysrc -f /boot/loader.conf snd_hda_load=YES snd_uaudio_load=YES</code></pre>
 <p class="note">※サウンドカードのドライバ(snd_hdaはマザーボードの音声とHDMI、snd_uaudioはUSBの音声)を起動時に読み込む。</p>
 <h3 id="s25">3. GPUのドライバ</h3>
 <div class="table"><table><thead><tr><th>GPU</th><th>ドライバ</th><th>起動時に読み込む</th><th>ファームウェア</th><th>他に</th></tr></thead><tbody><tr><td>NVIDIA</td><td><em>pkg install nvidia-driver nvidia-xconfig</em></td><td><em>sysrc kld_list+=nvidia-modeset</em></td><td>ドライバに同梱(インストーラには出ない)</td><td><em>nvidia-xconfig</em> で<code>/etc/X11/xorg.conf</code>を作る</td></tr><tr><td>AMD(Radeon)</td><td><em>pkg install drm-kmod</em></td><td><em>sysrc kld_list+=amdgpu</em>(HD 7000番台以前はradeonkms)</td><td>インストーラが自動で選ぶ(RX580ならgpu-firmware-amd-kmod-polaris10)。漏れたら <em>fwget</em></td><td>Xorgの設定は不要(modesetting)。RX580で確認(2026-11-01)</td></tr><tr><td>Intel内蔵</td><td><em>pkg install drm-kmod</em></td><td><em>sysrc kld_list+=i915kms</em></td><td>同上(<code>gpu-firmware-intel-kmod-*</code>)</td><td>同上。i5-7500(Kaby Lake)で確認(2026-11-07、下の※のビルドが要った)</td></tr></tbody></table></div>
 <p>表の「ドライバ」と「起動時に読み込む」のコマンドを実行する(<em>sysrc</em> を忘れると再起動の後で画面が出ない)。</p>
 <p><em>kldload nvidia-modeset</em>(AMDはamdgpu、Intelはi915kms)を実行し、メッセージが何も出ないことを確かめる。</p>
 <p class="note">※AMD・Intelで <em>kldload</em> が失敗し、<em>dmesg | tail</em> に「depends on kernel - not available or version mismatch」と出たら、pkgのドライバが今のカーネルより新しいCURRENT向けにビルドされている(<em>sysctl -n kern.osreldate</em> がカーネル、<em>pkg info -d drm-kmod</em> の<code>drm-612-kmod-…1600030</code>等の末尾がドライバの版)。/usr/srcの版(<em>grep '^#define __FreeBSD_version' /usr/src/sys/sys/param.h</em>)がカーネルと同じなら、5.の <em>git clone</em> でportsを取ってから、<em>pkg info -d drm-kmod</em> に出たポートをビルドし直す(i5-7500では文字は細かくならなかったが、<em>ls /dev/dri</em> に<code>card0</code>があればよい)。</p>
-<pre id="k71" class="key"><code>cd /usr/ports/graphics/drm-612-kmod</code></pre>
-<pre id="k72" class="key"><code>make install-missing-packages</code></pre>
-<pre id="k73" class="key"><code>make BATCH=yes reinstall clean</code></pre>
-<pre id="k74" class="key"><code>pkg lock -y drm-612-kmod</code></pre>
+<pre id="k72" class="key"><code>cd /usr/ports/graphics/drm-612-kmod</code></pre>
+<pre id="k73" class="key"><code>make install-missing-packages</code></pre>
+<pre id="k74" class="key"><code>make BATCH=yes reinstall clean</code></pre>
+<pre id="k75" class="key"><code>pkg lock -y drm-612-kmod</code></pre>
 <p class="note">※ロックすると <em>pkg upgrade</em> でpkg版に戻らない。カーネルを更新した時は <em>pkg unlock -y drm-612-kmod</em> で解除し、ビルドし直す。</p>
 <p>NVIDIAの場合は、続けて <em>nvidia-xconfig</em> を実行する。</p>
 <h3 id="s26">4. sudoとキーボード</h3>
-<pre id="k75" class="key"><code>echo '%wheel ALL=(ALL:ALL) ALL' &gt; /usr/local/etc/sudoers.d/wheel</code></pre>
-<pre id="k76" class="key"><code>chmod 440 /usr/local/etc/sudoers.d/wheel</code></pre>
-<pre id="k77" class="key"><code>mkdir -p /usr/local/etc/X11/xorg.conf.d</code></pre>
-<pre id="k78" class="key"><code>cat &gt; /usr/local/etc/X11/xorg.conf.d/keyboard.conf &lt;&lt;'EOF'
+<pre id="k76" class="key"><code>echo '%wheel ALL=(ALL:ALL) ALL' &gt; /usr/local/etc/sudoers.d/wheel</code></pre>
+<pre id="k77" class="key"><code>chmod 440 /usr/local/etc/sudoers.d/wheel</code></pre>
+<pre id="k78" class="key"><code>mkdir -p /usr/local/etc/X11/xorg.conf.d</code></pre>
+<pre id="k79" class="key"><code>cat &gt; /usr/local/etc/X11/xorg.conf.d/keyboard.conf &lt;&lt;'EOF'
 Section "InputClass"
 Identifier "keyboard"
 MatchIsKeyboard "on"
@@ -562,29 +566,29 @@ EOF</code></pre>
 <p class="note">※XkbOptionsの行はCaps LockとCtrlを入れ替える設定。要らなければ省く。</p>
 <h3 id="s27">5. 日本語入力に対応したSDL2</h3>
 <p>パッケージのSDL2はfcitxに対応していないので、-gで日本語を入力できるようportsからビルドする。時間と数GBの空きが要る。</p>
-<pre id="k79" class="key"><code>git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports</code></pre>
-<pre id="k80" class="key"><code>echo 'devel_sdl20_SET+=DBUS FCITX' &gt;&gt; /etc/make.conf</code></pre>
-<pre id="k81" class="key"><code>cd /usr/ports/devel/sdl20</code></pre>
-<pre id="k82" class="key"><code>make install-missing-packages</code></pre>
-<pre id="k83" class="key"><code>make BATCH=yes reinstall clean</code></pre>
+<pre id="k80" class="key"><code>git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports</code></pre>
+<pre id="k81" class="key"><code>echo 'devel_sdl20_SET+=DBUS FCITX' &gt;&gt; /etc/make.conf</code></pre>
+<pre id="k82" class="key"><code>cd /usr/ports/devel/sdl20</code></pre>
+<pre id="k83" class="key"><code>make install-missing-packages</code></pre>
+<pre id="k84" class="key"><code>make BATCH=yes reinstall clean</code></pre>
 <p><em>pkg query '%Ok=%Ov' sdl2 | grep -E 'DBUS|FCITX'</em>(DBUS=on、FCITX=on と出ることを確かめる)</p>
-<pre id="k84" class="key"><code>pkg lock -y sdl2</code></pre>
+<pre id="k85" class="key"><code>pkg lock -y sdl2</code></pre>
 <p class="note">※ロックすると <em>pkg upgrade</em> でパッケージ版に戻らない。sdl2を更新する時は <em>pkg unlock -y sdl2</em> で解除し、この節の <em>cd</em> 以降をやり直す。</p>
 <h3 id="s28">6. 日本語の環境を設定して再起動</h3>
 <p>rootからユーザーへ戻る。</p>
-<pre id="k85" class="key"><code>exit</code></pre>
-<pre id="k86" class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
+<pre id="k86" class="key"><code>exit</code></pre>
+<pre id="k87" class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
 export LANG=ja_JP.UTF-8
 export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 export SDL_IM_MODULE=fcitx
 EOF</code></pre>
-<pre id="k87" class="key"><code>sudo reboot</code></pre>
+<pre id="k88" class="key"><code>sudo reboot</code></pre>
 <h3 id="s29">7. Xfceの最初の設定と公開鍵の登録</h3>
 <p>xfceにログインし、画面最下行左から2番目の「$_」アイコン(Terminal)をクリックする。</p>
 <p>NVIDIAの場合は、ウィンドウの合成表示を切る(有効のままだと画面が固まることがある)。</p>
-<pre id="k88" class="key"><code>xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false</code></pre>
+<pre id="k89" class="key"><code>xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false</code></pre>
 <p>鍵を作って、公開鍵を表示する。</p>
 <p><em>ssh-keygen -t ed25519</em> ＞ shプロンプトに戻るまでは <em>Enter</em> のみ</p>
 <p><em>cat ~/.ssh/id_ed25519.pub</em>(折り返し無しでコピーする)</p>
@@ -598,26 +602,26 @@ EOF</code></pre>
 <h3 id="s30">8. usilicのビルド</h3>
 <p>Terminalで実行する。</p>
 <p><em>ssh -T git@github.com</em> ＞ 初回は <em>yes</em>(Hi ...! と出ればよい)</p>
-<pre id="k89" class="key"><code>mkdir git</code></pre>
-<pre id="k90" class="key"><code>cd git</code></pre>
-<pre id="k91" class="key"><code>git clone https://github.com/haa15030/usilic.git</code></pre>
-<pre id="k92" class="key"><code>cd usilic/src/cpp</code></pre>
-<pre id="k93" class="key"><code>gmake usilic &amp;&amp; gmake install</code></pre>
-<pre id="k94" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile</code></pre>
-<pre id="k95" class="key"><code>. ~/.profile</code></pre>
-<pre id="k96" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
+<pre id="k90" class="key"><code>mkdir git</code></pre>
+<pre id="k91" class="key"><code>cd git</code></pre>
+<pre id="k92" class="key"><code>git clone https://github.com/haa15030/usilic.git</code></pre>
+<pre id="k93" class="key"><code>cd usilic/src/cpp</code></pre>
+<pre id="k94" class="key"><code>gmake usilic &amp;&amp; gmake install</code></pre>
+<pre id="k95" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile</code></pre>
+<pre id="k96" class="key"><code>. ~/.profile</code></pre>
+<pre id="k97" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
 <p class="note">※~/.local/binは既定のPATHに無いので追加する。~/.profileはsshでつないだ時(ログインシェル)に読まれる。usilicのSHELL(機能限定SHELLも)はbashをログインシェルとしてではなく起動するので、~/.bashrcだけを読む(~/.bashrcに無いと、SHELLで<code>usilic .</code>等が見つからない。2026-11-07)。</p>
 <p class="note">※この時やログインの度に英語の小ネタが毎回違う内容で出るのは、既定の~/.profileの最後の fortune freebsd-tips(FreeBSDの使い方のヒントをランダムに1つ表示する)。エラーではない。要らなければその行の先頭に#。freebsd-tipsは英語だけで、日本語版は無い。</p>
 <p class="note">※bashをログインシェルにするなら <em>chsh -s /usr/local/bin/bash</em>。bashは~/.bash_profileがあれば~/.profileを読まないので、その時だけ次も実行する。</p>
-<pre id="k97" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bash_profile</code></pre>
+<pre id="k98" class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bash_profile</code></pre>
 <h3 id="s31">9. 日本語入力の設定</h3>
 <p>アプリケーション ＞ 設定 ＞ Fcitx5 設定</p>
 <p>「入力メソッド」に Mozc があることを確かめる。無ければ追加して「適用」。一覧に出なければ「現在の言語のみ表示」のチェックを外す。 ＞ 「閉じる」</p>
 <h3 id="s32">10. usilicの起動</h3>
 <p>スクリプトで進めた時は、Xfceにログインするとusilicが自動で開く(<code>~/.config/autostart/usilic.desktop</code>。止めるならこれを消す)。手で進めた時や閉じた後は、アプリケーション ＞ アクセサリー ＞ usilic をクリックする。手で自動で開くようにするなら:</p>
-<pre id="k98" class="key"><code>mkdir -p ~/.config/autostart &amp;&amp; cp ~/.local/share/applications/usilic.desktop ~/.config/autostart/</code></pre>
+<pre id="k99" class="key"><code>mkdir -p ~/.config/autostart &amp;&amp; cp ~/.local/share/applications/usilic.desktop ~/.config/autostart/</code></pre>
 <p class="note">※アクセサリーにusilicが無い時だけ、XfceのTerminalでパネルを再起動してから選ぶ(ログインした後で <em>gmake install</em> したusilicがメニューに出ないことがある。2026-11-07のi5-7500では再起動しなくても出ていた)。</p>
-<pre id="k99" class="key"><code>xfce4-panel -r</code></pre>
+<pre id="k100" class="key"><code>xfce4-panel -r</code></pre>
 <p>usilicが開いたら、「usilic-1.5b:~$ sudo pkg install -y groff mg texinfo 7-zip w3m」で <em>Enter</em></p>
 <p>パスワードを入力する。</p>
 <h3 id="s33">注意点</h3>
@@ -695,7 +699,7 @@ open build/usilic.app   # 動作確認(実際にウィンドウが開く)</code>
 <h2 id="s42">usilic-webをタブレットから開く(2026-12-08)</h2>
 <p>usilic-web(<code>src/web/</code>、iPadのSafariで原稿・EPUBを縦書きで読み、校閲箇所を記録するページ)の設置は<code>src/web/README</code>。タブレットから開く時の要点:</p>
 <ul><li>apacheは<code>www-data</code>(FreeBSDは<code>www</code>)のまま、原稿置き場は<code>/srv/usilic-web/texts</code>にし、Basic認証を効かせる。usilicの置き場<code>~/.local/usilic-web/texts</code>はそこへのシンボリックリンクにする(usilicで作ったEPUBがそのまま本棚に出て、apacheはホームに触れない):</li></ul>
-<pre id="k100" class="key"><code>mv ~/.local/usilic-web/texts/* /srv/usilic-web/texts/
+<pre id="k101" class="key"><code>mv ~/.local/usilic-web/texts/* /srv/usilic-web/texts/
 rmdir ~/.local/usilic-web/texts
 ln -s /srv/usilic-web/texts ~/.local/usilic-web/texts</code></pre>
 <ul><li><strong>PCもタブレットもモデムルーター(Wi-Fi)の下にある時</strong>(多くの家): タブレットから <em><a href="http://PC">http://PC</a>のIPアドレス/usilic-web/</em>(例: <code>http://192.168.1.3/usilic-web/</code>)。PCのIPアドレスはモデムルーターのDHCPの固定割り当てで固定する。モデムルーターでポート開放はしない。</li><li><strong>PCが自作のルーター(Linux)の奥にある時</strong>: ルーターのapacheに取り次がせる(<code>ProxyPass /mpi/usilic-web/ http://192.168.3.18/usilic-web/</code>等、<code>src/web/README</code>の「タブレット(iPad等)から開く」のB.)。</li><li>家の外からは、ポートを開けずにTailscale等のVPNで。</li></ul>
@@ -817,38 +821,40 @@ EOF</code></pre>
 <pre class="key"><code>. U -a</code></pre>
 <p class="lead"><a href="#k31">続けて</a></p>
 <pre class="key"><code>. U -u</code></pre>
+<p class="lead"><a href="#k32">※sudo bash /opt/U.shは、/usr/local/bin/U(. U 〜の入口)を作…</a></p>
+<pre class="key"><code>cd ~/git/usilic &amp;&amp; git pull &amp;&amp; sudo cp -r src/python/ush.py src/python/usilic.py src/python/usilic /usr/local/lib/usilic-py/ &amp;&amp; sudo cp src/U.sh /opt/U.sh</code></pre>
 <p class="from"><a href="#s12">2. 3.〜6.をスクリプトで進める</a></p>
-<p class="lead"><a href="#k32">sudo -i でrootになり(Debianでrootのパスワードを設定した時は su -):</a></p>
+<p class="lead"><a href="#k33">sudo -i でrootになり(Debianでrootのパスワードを設定した時は su -):</a></p>
 <pre class="key"><code>apt-get update &amp;&amp; apt-get install -y git</code></pre>
-<p class="lead"><a href="#k33">続けて</a></p>
-<pre class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
 <p class="lead"><a href="#k34">続けて</a></p>
+<pre class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
+<p class="lead"><a href="#k35">続けて</a></p>
 <pre class="key"><code>sh ~usilic/git/usilic/tools/setup-debian.sh usilic</code></pre>
 <p class="from"><a href="#s14">3.〜6.を手で進める ＞ 3. パッケージ</a></p>
-<p class="lead"><a href="#k35">rootで(Ubuntu Server (minimized)なら先に unminimize して …</a></p>
+<p class="lead"><a href="#k36">rootで(Ubuntu Server (minimized)なら先に unminimize して …</a></p>
 <pre class="key"><code>apt-get update</code></pre>
-<p class="lead"><a href="#k36">続けて</a></p>
-<pre class="key"><code>apt-get install -y git build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash xdg-utils python3 python3-venv pciutils locales man-db</code></pre>
 <p class="lead"><a href="#k37">続けて</a></p>
-<pre class="key"><code>apt-get install -y xorg xfce4 xfce4-terminal xfce4-screenshooter lightdm lightdm-gtk-greeter dbus-x11 dbus-user-session fonts-ipafont fonts-noto-cjk fonts-dejavu</code></pre>
+<pre class="key"><code>apt-get install -y git build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash xdg-utils python3 python3-venv pciutils locales man-db</code></pre>
 <p class="lead"><a href="#k38">続けて</a></p>
-<pre class="key"><code>apt-get install -y fcitx5 fcitx5-mozc fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt6</code></pre>
+<pre class="key"><code>apt-get install -y xorg xfce4 xfce4-terminal xfce4-screenshooter lightdm lightdm-gtk-greeter dbus-x11 dbus-user-session fonts-ipafont fonts-noto-cjk fonts-dejavu</code></pre>
 <p class="lead"><a href="#k39">続けて</a></p>
-<pre class="key"><code>apt-get install -y groff mg info p7zip-full w3m unzip</code></pre>
+<pre class="key"><code>apt-get install -y fcitx5 fcitx5-mozc fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt6</code></pre>
 <p class="lead"><a href="#k40">続けて</a></p>
+<pre class="key"><code>apt-get install -y groff mg info p7zip-full w3m unzip</code></pre>
+<p class="lead"><a href="#k41">続けて</a></p>
 <pre class="key"><code>apt-get install -y mpv pipewire pipewire-pulse pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin</code></pre>
 <p class="from"><a href="#s16">3.〜6.を手で進める ＞ 5. 日本語・起動・sudo・キーボード・usilic</a></p>
-<p class="lead"><a href="#k41">rootで:</a></p>
+<p class="lead"><a href="#k42">rootで:</a></p>
 <pre class="key"><code>sed -i 's/^# *\(ja_JP\.UTF-8 UTF-8\)/\1/' /etc/locale.gen &amp;&amp; locale-gen</code></pre>
-<p class="lead"><a href="#k42">(Ubuntuは locale-gen ja_JP.UTF-8)</a></p>
+<p class="lead"><a href="#k43">(Ubuntuは locale-gen ja_JP.UTF-8)</a></p>
 <pre class="key"><code>update-locale LANG=ja_JP.UTF-8</code></pre>
-<p class="lead"><a href="#k43">(システム全体の言語。インストーラをEnglishで進めた時は、これが無いとXfceのメニューもus…</a></p>
+<p class="lead"><a href="#k44">(システム全体の言語。インストーラをEnglishで進めた時は、これが無いとXfceのメニューもus…</a></p>
 <pre class="key"><code>timedatectl set-timezone Asia/Tokyo</code></pre>
-<p class="lead"><a href="#k44">続けて</a></p>
-<pre class="key"><code>systemctl set-default graphical.target</code></pre>
 <p class="lead"><a href="#k45">続けて</a></p>
+<pre class="key"><code>systemctl set-default graphical.target</code></pre>
+<p class="lead"><a href="#k46">続けて</a></p>
 <pre class="key"><code>usermod -aG sudo,video,audio usilic</code></pre>
-<p class="lead"><a href="#k46">ユーザーに戻って(exit):</a></p>
+<p class="lead"><a href="#k47">ユーザーに戻って(exit):</a></p>
 <pre class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
 export LANG=ja_JP.UTF-8
 export GTK_IM_MODULE=fcitx
@@ -856,26 +862,26 @@ export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 export SDL_IM_MODULE=fcitx
 EOF</code></pre>
-<p class="lead"><a href="#k47">続けて</a></p>
+<p class="lead"><a href="#k48">続けて</a></p>
 <pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile; echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
-<p class="lead"><a href="#k48">※~/.bashrcにも足すのは、usilicのSHELLがbashをログインシェルとしてではなく起…</a></p>
+<p class="lead"><a href="#k49">※~/.bashrcにも足すのは、usilicのSHELLがbashをログインシェルとしてではなく起…</a></p>
 <pre class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make usilic &amp;&amp; make install</code></pre>
-<p class="lead"><a href="#k49">※g++の無いホスト(U.shの-dで作ったデスクトップ等)へ入れる時は、ここで.debも作っておく…</a></p>
+<p class="lead"><a href="#k50">※g++の無いホスト(U.shの-dで作ったデスクトップ等)へ入れる時は、ここで.debも作っておく…</a></p>
 <pre class="key"><code>cd ~/git/usilic/src/cpp &amp;&amp; make deb &amp;&amp; sudo cp build/usilic_*.deb /opt</code></pre>
-<p class="lead"><a href="#k50">※手で入れるなら sudo apt install ./build/usilic_….deb (dp…</a></p>
+<p class="lead"><a href="#k51">※手で入れるなら sudo apt install ./build/usilic_….deb (dp…</a></p>
 <pre class="key"><code>sudo reboot</code></pre>
 <p class="from"><a href="#s18">BIOSとUEFIの両方で起動できるようにする</a></p>
-<p class="lead"><a href="#k51">UEFIで入れた時に、BIOSの起動を足す(2026-12-07、Z390UDの外付けSSDで確かめ…</a></p>
+<p class="lead"><a href="#k52">UEFIで入れた時に、BIOSの起動を足す(2026-12-07、Z390UDの外付けSSDで確かめ…</a></p>
 <pre class="key"><code>apt-get install -y grub-pc-bin &amp;&amp; grub-install --target=i386-pc /dev/sda</code></pre>
-<p class="lead"><a href="#k52">BIOSで入れた時に、UEFIの起動を足す。--removableでEFI/BOOT/BOOTX64…</a></p>
+<p class="lead"><a href="#k53">BIOSで入れた時に、UEFIの起動を足す。--removableでEFI/BOOT/BOOTX64…</a></p>
 <pre class="key"><code>apt-get install -y grub-efi-amd64-bin</code></pre>
-<p class="lead"><a href="#k53">続けて</a></p>
-<pre class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda2 /mnt/esp</code></pre>
 <p class="lead"><a href="#k54">続けて</a></p>
+<pre class="key"><code>mkdir -p /mnt/esp &amp;&amp; mount /dev/sda2 /mnt/esp</code></pre>
+<p class="lead"><a href="#k55">続けて</a></p>
 <pre class="key"><code>grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/boot --removable --no-nvram --no-uefi-secure-boot &amp;&amp; umount /mnt/esp</code></pre>
 <h3 id="copy-s21">FreeBSD(2026-11-05、16.0-CURRENT・RTX 3050でインストールから通しで確認)</h3>
 <p class="from"><a href="#s22">1. インストーラー</a></p>
-<p class="lead"><a href="#k55">1. インストーラにsshで入れるようにする。Welcomeで[Shell]を選び(またはどこかの[…</a></p>
+<p class="lead"><a href="#k56">1. インストーラにsshで入れるようにする。Welcomeで[Shell]を選び(またはどこかの[…</a></p>
 <pre class="key"><code>ifconfig -l
 dhclient re0
 mkdir /tmp/etc
@@ -885,7 +891,7 @@ passwd
 echo 'PermitRootLogin yes' &gt;&gt; /etc/ssh/sshd_config
 service sshd onestart
 ifconfig re0 | grep 'inet '</code></pre>
-<p class="lead"><a href="#k56">Partitioning ＞ [Shell]。gpart show -l da1 と ls /dev…</a></p>
+<p class="lead"><a href="#k57">Partitioning ＞ [Shell]。gpart show -l da1 と ls /dev…</a></p>
 <pre class="key"><code>zpool create -f -o altroot=/mnt -o compatibility=openzfs-2.3-linux -O compress=lz4 -O atime=off -O mountpoint=none zroot /dev/gpt/fbsdroot
 zfs create -o mountpoint=none zroot/ROOT
 zfs create -o mountpoint=/ zroot/ROOT/default
@@ -906,7 +912,7 @@ mkdir -p /mnt/usr/src
 mount -t zfs storage/fbsd-src /mnt/usr/src
 : &gt; /tmp/bsdinstall_etc/fstab
 zfs list -o name,mountpoint</code></pre>
-<p class="lead"><a href="#k57">※Abort(「An installation step has been aborted」)は、ど…</a></p>
+<p class="lead"><a href="#k58">※Abort(「An installation step has been aborted」)は、ど…</a></p>
 <pre class="key"><code>ls /dev/gpt
 zpool list zroot || zpool import -f -o altroot=/mnt zroot
 zpool list storage || zpool import -f storage
@@ -916,7 +922,7 @@ mkdir -p /mnt/usr/src
 mount -t zfs storage/fbsd-src /mnt/usr/src
 : &gt; /tmp/bsdinstall_etc/fstab
 df -h /mnt /mnt/usr/src</code></pre>
-<p class="lead"><a href="#k58">3. Final Configuration ＞ [Finish] ＞ Manual Configu…</a></p>
+<p class="lead"><a href="#k59">3. Final Configuration ＞ [Finish] ＞ Manual Configu…</a></p>
 <pre class="key"><code>echo 'zfs_load="YES"' &gt;&gt; /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 mkdir -p /tmp/efi
@@ -924,7 +930,7 @@ mount -t msdosfs /dev/gpt/EFI /tmp/efi
 mkdir -p /tmp/efi/EFI/freebsd
 cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
 umount /tmp/efi</code></pre>
-<p class="lead"><a href="#k59">SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、続けてsshで:</a></p>
+<p class="lead"><a href="#k60">SSDをUSBのケース(RealtekのRTL9210等)でつないでいる時は、続けてsshで:</a></p>
 <pre class="key"><code>cat &gt;&gt; /mnt/boot/loader.conf &lt;&lt;'EOF'
 kern.cam.boot_delay="10000"
 hw.usb.quirk.0="0x0bda 0x9210 0 0xffff UQ_MSC_NO_SYNC_CACHE"
@@ -932,20 +938,20 @@ hw.usb.quirk.1="0x0bda 0x9210 1 0xffff UQ_MSC_NO_TEST_UNIT_READY"
 hw.usb.quirk.2="0x0bda 0x9210 2 0xffff UQ_MSC_NO_PREVENT_ALLOW"
 hw.usb.quirk.3="0x0bda 0x9210 3 0xffff UQ_MSC_NO_START_STOP"
 EOF</code></pre>
-<p class="lead"><a href="#k60">書けたかを確かめる:</a></p>
+<p class="lead"><a href="#k61">書けたかを確かめる:</a></p>
 <pre class="key"><code>cat /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable</code></pre>
-<p class="lead"><a href="#k61">BIOSの時(2026-12-07、Z390UDのCSMで確かめた):</a></p>
+<p class="lead"><a href="#k62">BIOSの時(2026-12-07、Z390UDのCSMで確かめた):</a></p>
 <pre class="key"><code>insmod part_gpt
 insmod zfs
 search --no-floppy --set=root --label zroot
 kfreebsd /ROOT/default/@/boot/loader
 boot</code></pre>
-<p class="lead"><a href="#k62">UEFIの時:</a></p>
+<p class="lead"><a href="#k63">UEFIの時:</a></p>
 <pre class="key"><code>search --no-floppy --set=root --file /EFI/freebsd/loader.efi
 chainloader /EFI/freebsd/loader.efi
 boot</code></pre>
-<p class="lead"><a href="#k63">起動したら、rootで zfs list -o name,mounted -r zroot で/ho…</a></p>
+<p class="lead"><a href="#k64">起動したら、rootで zfs list -o name,mounted -r zroot で/ho…</a></p>
 <pre class="key"><code>mkdir -p /usr/src /usr/ports /usr/obj /storage
 cat &gt;&gt; /etc/fstab &lt;&lt;'EOF'
 storage/fbsd-src    /usr/src    zfs  rw,noauto  0 0
@@ -960,38 +966,38 @@ EOF
 sh /etc/rc.local
 df -h /usr/src /storage</code></pre>
 <p class="from"><a href="#s23">2.〜8.をスクリプトで進める(2026-11-07)</a></p>
-<p class="lead"><a href="#k64">2.〜8.(9.の日本語入力の設定とusilicの起動の前まで)は、tools/setup-free…</a></p>
+<p class="lead"><a href="#k65">2.〜8.(9.の日本語入力の設定とusilicの起動の前まで)は、tools/setup-free…</a></p>
 <pre class="key"><code>env IGNORE_OSVERSION=yes pkg bootstrap -y &amp;&amp; env IGNORE_OSVERSION=yes pkg install -y git</code></pre>
-<p class="lead"><a href="#k65">※env IGNORE_OSVERSION=yesは、CURRENTでpkgのパッケージが今のシステ…</a></p>
+<p class="lead"><a href="#k66">※env IGNORE_OSVERSION=yesは、CURRENTでpkgのパッケージが今のシステ…</a></p>
 <pre class="key"><code>su usilic -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'</code></pre>
-<p class="lead"><a href="#k66">続けて</a></p>
+<p class="lead"><a href="#k67">続けて</a></p>
 <pre class="key"><code>sh ~usilic/git/usilic/tools/setup-freebsd.sh usilic</code></pre>
 <p class="from"><a href="#s24">2. パッケージ</a></p>
-<p class="lead"><a href="#k67">※ここから先は、別のマシン(Mac等)からsshでつなぐと、この手順書のコマンドをブラウザからコピー…</a></p>
+<p class="lead"><a href="#k68">※ここから先は、別のマシン(Mac等)からsshでつなぐと、この手順書のコマンドをブラウザからコピー…</a></p>
 <pre class="key"><code>su -</code></pre>
-<p class="lead"><a href="#k68">※Newer FreeBSD version for package pkg(package: 16…</a></p>
+<p class="lead"><a href="#k69">※Newer FreeBSD version for package pkg(package: 16…</a></p>
 <pre class="key"><code>pkg update</code></pre>
-<p class="lead"><a href="#k69">※動画・音声のプレーヤー(mpv、macOSのIINAの元になったもの)と、音声(pulseaudi…</a></p>
+<p class="lead"><a href="#k70">※動画・音声のプレーヤー(mpv、macOSのIINAの元になったもの)と、音声(pulseaudi…</a></p>
 <pre class="key"><code>sysrc dbus_enable=YES lightdm_enable=YES</code></pre>
-<p class="lead"><a href="#k70">続けて</a></p>
+<p class="lead"><a href="#k71">続けて</a></p>
 <pre class="key"><code>sysrc -f /boot/loader.conf snd_hda_load=YES snd_uaudio_load=YES</code></pre>
 <p class="from"><a href="#s25">3. GPUのドライバ</a></p>
-<p class="lead"><a href="#k71">※AMD・Intelで kldload が失敗し、dmesg | tail に「depends on…</a></p>
+<p class="lead"><a href="#k72">※AMD・Intelで kldload が失敗し、dmesg | tail に「depends on…</a></p>
 <pre class="key"><code>cd /usr/ports/graphics/drm-612-kmod</code></pre>
-<p class="lead"><a href="#k72">続けて</a></p>
-<pre class="key"><code>make install-missing-packages</code></pre>
 <p class="lead"><a href="#k73">続けて</a></p>
-<pre class="key"><code>make BATCH=yes reinstall clean</code></pre>
+<pre class="key"><code>make install-missing-packages</code></pre>
 <p class="lead"><a href="#k74">続けて</a></p>
+<pre class="key"><code>make BATCH=yes reinstall clean</code></pre>
+<p class="lead"><a href="#k75">続けて</a></p>
 <pre class="key"><code>pkg lock -y drm-612-kmod</code></pre>
 <p class="from"><a href="#s26">4. sudoとキーボード</a></p>
-<p class="lead"><a href="#k75">4. sudoとキーボード</a></p>
+<p class="lead"><a href="#k76">4. sudoとキーボード</a></p>
 <pre class="key"><code>echo '%wheel ALL=(ALL:ALL) ALL' &gt; /usr/local/etc/sudoers.d/wheel</code></pre>
-<p class="lead"><a href="#k76">続けて</a></p>
-<pre class="key"><code>chmod 440 /usr/local/etc/sudoers.d/wheel</code></pre>
 <p class="lead"><a href="#k77">続けて</a></p>
-<pre class="key"><code>mkdir -p /usr/local/etc/X11/xorg.conf.d</code></pre>
+<pre class="key"><code>chmod 440 /usr/local/etc/sudoers.d/wheel</code></pre>
 <p class="lead"><a href="#k78">続けて</a></p>
+<pre class="key"><code>mkdir -p /usr/local/etc/X11/xorg.conf.d</code></pre>
+<p class="lead"><a href="#k79">続けて</a></p>
 <pre class="key"><code>cat &gt; /usr/local/etc/X11/xorg.conf.d/keyboard.conf &lt;&lt;'EOF'
 Section "InputClass"
 Identifier "keyboard"
@@ -1002,22 +1008,22 @@ Option "XkbOptions" "ctrl:swapcaps"
 EndSection
 EOF</code></pre>
 <p class="from"><a href="#s27">5. 日本語入力に対応したSDL2</a></p>
-<p class="lead"><a href="#k79">パッケージのSDL2はfcitxに対応していないので、-gで日本語を入力できるようportsからビル…</a></p>
+<p class="lead"><a href="#k80">パッケージのSDL2はfcitxに対応していないので、-gで日本語を入力できるようportsからビル…</a></p>
 <pre class="key"><code>git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports</code></pre>
-<p class="lead"><a href="#k80">続けて</a></p>
-<pre class="key"><code>echo 'devel_sdl20_SET+=DBUS FCITX' &gt;&gt; /etc/make.conf</code></pre>
 <p class="lead"><a href="#k81">続けて</a></p>
-<pre class="key"><code>cd /usr/ports/devel/sdl20</code></pre>
+<pre class="key"><code>echo 'devel_sdl20_SET+=DBUS FCITX' &gt;&gt; /etc/make.conf</code></pre>
 <p class="lead"><a href="#k82">続けて</a></p>
-<pre class="key"><code>make install-missing-packages</code></pre>
+<pre class="key"><code>cd /usr/ports/devel/sdl20</code></pre>
 <p class="lead"><a href="#k83">続けて</a></p>
+<pre class="key"><code>make install-missing-packages</code></pre>
+<p class="lead"><a href="#k84">続けて</a></p>
 <pre class="key"><code>make BATCH=yes reinstall clean</code></pre>
-<p class="lead"><a href="#k84">pkg query '%Ok=%Ov' sdl2 | grep -E 'DBUS|FCITX'(DB…</a></p>
+<p class="lead"><a href="#k85">pkg query '%Ok=%Ov' sdl2 | grep -E 'DBUS|FCITX'(DB…</a></p>
 <pre class="key"><code>pkg lock -y sdl2</code></pre>
 <p class="from"><a href="#s28">6. 日本語の環境を設定して再起動</a></p>
-<p class="lead"><a href="#k85">rootからユーザーへ戻る。</a></p>
+<p class="lead"><a href="#k86">rootからユーザーへ戻る。</a></p>
 <pre class="key"><code>exit</code></pre>
-<p class="lead"><a href="#k86">続けて</a></p>
+<p class="lead"><a href="#k87">続けて</a></p>
 <pre class="key"><code>cat &gt; ~/.xprofile &lt;&lt;'EOF'
 export LANG=ja_JP.UTF-8
 export GTK_IM_MODULE=fcitx
@@ -1025,37 +1031,37 @@ export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 export SDL_IM_MODULE=fcitx
 EOF</code></pre>
-<p class="lead"><a href="#k87">続けて</a></p>
+<p class="lead"><a href="#k88">続けて</a></p>
 <pre class="key"><code>sudo reboot</code></pre>
 <p class="from"><a href="#s29">7. Xfceの最初の設定と公開鍵の登録</a></p>
-<p class="lead"><a href="#k88">NVIDIAの場合は、ウィンドウの合成表示を切る(有効のままだと画面が固まることがある)。</a></p>
+<p class="lead"><a href="#k89">NVIDIAの場合は、ウィンドウの合成表示を切る(有効のままだと画面が固まることがある)。</a></p>
 <pre class="key"><code>xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false</code></pre>
 <p class="from"><a href="#s30">8. usilicのビルド</a></p>
-<p class="lead"><a href="#k89">ssh -T git@github.com ＞ 初回は yes(Hi ...! と出ればよい)</a></p>
+<p class="lead"><a href="#k90">ssh -T git@github.com ＞ 初回は yes(Hi ...! と出ればよい)</a></p>
 <pre class="key"><code>mkdir git</code></pre>
-<p class="lead"><a href="#k90">続けて</a></p>
-<pre class="key"><code>cd git</code></pre>
 <p class="lead"><a href="#k91">続けて</a></p>
-<pre class="key"><code>git clone https://github.com/haa15030/usilic.git</code></pre>
+<pre class="key"><code>cd git</code></pre>
 <p class="lead"><a href="#k92">続けて</a></p>
-<pre class="key"><code>cd usilic/src/cpp</code></pre>
+<pre class="key"><code>git clone https://github.com/haa15030/usilic.git</code></pre>
 <p class="lead"><a href="#k93">続けて</a></p>
-<pre class="key"><code>gmake usilic &amp;&amp; gmake install</code></pre>
+<pre class="key"><code>cd usilic/src/cpp</code></pre>
 <p class="lead"><a href="#k94">続けて</a></p>
-<pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile</code></pre>
+<pre class="key"><code>gmake usilic &amp;&amp; gmake install</code></pre>
 <p class="lead"><a href="#k95">続けて</a></p>
-<pre class="key"><code>. ~/.profile</code></pre>
+<pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.profile</code></pre>
 <p class="lead"><a href="#k96">続けて</a></p>
+<pre class="key"><code>. ~/.profile</code></pre>
+<p class="lead"><a href="#k97">続けて</a></p>
 <pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bashrc</code></pre>
-<p class="lead"><a href="#k97">※bashをログインシェルにするなら chsh -s /usr/local/bin/bash。bas…</a></p>
+<p class="lead"><a href="#k98">※bashをログインシェルにするなら chsh -s /usr/local/bin/bash。bas…</a></p>
 <pre class="key"><code>echo 'PATH=$HOME/.local/bin:$PATH; export PATH' &gt;&gt; ~/.bash_profile</code></pre>
 <p class="from"><a href="#s32">10. usilicの起動</a></p>
-<p class="lead"><a href="#k98">スクリプトで進めた時は、Xfceにログインするとusilicが自動で開く(~/.config/aut…</a></p>
+<p class="lead"><a href="#k99">スクリプトで進めた時は、Xfceにログインするとusilicが自動で開く(~/.config/aut…</a></p>
 <pre class="key"><code>mkdir -p ~/.config/autostart &amp;&amp; cp ~/.local/share/applications/usilic.desktop ~/.config/autostart/</code></pre>
-<p class="lead"><a href="#k99">※アクセサリーにusilicが無い時だけ、XfceのTerminalでパネルを再起動してから選ぶ(ロ…</a></p>
+<p class="lead"><a href="#k100">※アクセサリーにusilicが無い時だけ、XfceのTerminalでパネルを再起動してから選ぶ(ロ…</a></p>
 <pre class="key"><code>xfce4-panel -r</code></pre>
 <h3 id="copy-s42">usilic-webをタブレットから開く(2026-12-08)</h3>
-<p class="lead"><a href="#k100">apacheはwww-data(FreeBSDはwww)のまま、原稿置き場は/srv/usilic-…</a></p>
+<p class="lead"><a href="#k101">apacheはwww-data(FreeBSDはwww)のまま、原稿置き場は/srv/usilic-…</a></p>
 <pre class="key"><code>mv ~/.local/usilic-web/texts/* /srv/usilic-web/texts/
 rmdir ~/.local/usilic-web/texts
 ln -s /srv/usilic-web/texts ~/.local/usilic-web/texts</code></pre>

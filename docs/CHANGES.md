@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1567. **BUILD_.txt(rescue-USB): `. U 〜`が動かすのはPython版で、`-u`の後はPython版も入れ替えること、STRAGEは起動時にマウントされることを書いた**(2026-12-11)。
+    - ユーザーがH67Mで、新しいU.shを`/opt`に入れて`sudo bash /opt/U.sh`、`. U -a`をしても、fstabのSTRAGEの行が`noauto`のままだった(項目1566)。`/usr/local/bin/U`はU.shの写しではなく、`/usr/local/lib/usilic-py/ush.py`(Python版、`-u`の_install_usilic_pyが`~/git/usilic/src/python`から入れる)を呼ぶ入口で、古いPython版が動いていた(私の前の説明「/usr/local/bin/Uも新しくなる」は誤り)。項目1566をpushし、`git pull`の後にPython版を`/usr/local/lib/usilic-py/`へ写して`. U -a`をし直したら、fstabが`nofail`になり、再起動の後に`mountpoint /mnt/zfs`が「is a mountpoint」になった。
+    - 「rescue-USB(U.sh)も作る時」の`-u`の説明の後に、入口とPython版の関係、新しくする時のコマンド(*cd ~/git/usilic && git pull && sudo cp -r src/python/ush.py src/python/usilic.py src/python/usilic /usr/local/lib/usilic-py/ && sudo cp src/U.sh /opt/U.sh*)、`-sh`・`-py`での切り替え、STRAGEはNONE-KERNELでもマウントされること(前に`-a`をした時は選び直す)を※で書いた。
+
 1566. **STRAGEの/etc/fstabの行を`noauto`から`nofail`にし、SSDのroot(NONE-KERNEL)で起動した時にマウントする**(2026-12-11、src/U.sh・src/python)。ユーザーがH67MのUbuntu(7.3.0-15-generic)で、項目1564の8GBの土台を`sudo mv /mnt/zfs/img.ubuntu/RAM-7.3.5+8gb-base.lz4 /opt/`で移そうとしたら、STRAGEがマウントされておらず「No such file or directory」。`. U -v`(マウントする)の後なら移せた。ユーザーの提案(直接):「NONE-KERNEL時はSTRAGEがあれば常時マウントでもいいかもね。」
     - `_strage_fstab`(Python版はzfs.fstab_line)の行を変えた。
         - ZFS: `データセット /mnt/zfs zfs rw,nofail,x-systemd.requires=zfs-import.target 0 0`(プールの読み込みの後で)。
