@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1555. **docs/BUILD.md: FreeBSDのGRUBの項目は`. U -u`ではなく`40_custom`に足す。rescue-USBはsetup-debian.shより前にU.shから。U.shのマニュアルを`src/U_.txt`にした**(2026-12-11)。
+    - ユーザーの報告: H67MでBUILD.htmlのとおりに進めた。FreeBSDまで入れると、339行目・757行目の「GRUBのメニューの「FreeBSD」は、UbuntuでU.shの *. U -u* をすると入る」に従って、そのままrescue-USBの作成へ取りかかることになった。ところがUbuntuには既にsetup-debian.shでusilicの環境が出来上がっていたので、`/opt/DEBIAN.u`(土台のパッケージの一覧)が膨れ上がっていた。`. U -u`のログには「No space left on device」が大量に出た。ユーザーの指摘は「setup-debian.shの前に土台環境を作っておかないとマズい」。U.shのマニュアル(`src/U_sh.txt`の「rescue-USB の作り方」)の手順も、1.で最小限に入れた直後に`sudo bash /opt/U.sh`する前提になっている。
+    - 「FreeBSDとSTRAGE」の節: FreeBSDの項目を、Ubuntuのrootで`/etc/grub.d/40_custom`に足して`update-grub`するコピペのブロックにした。中身はU.shの`GRUB_CUSTOM`のFreeBSDの部分と同じ。FreeBSDがある時だけメニューに出るので、FreeBSDを入れる前に足してよい。`grep -q 'label zroot'`で二重に足さない。`-u`は`40_custom`を先頭の5行と`GRUB_CUSTOM`で書き直すので、`-u`の後も残る。FreeBSDの4.は、この項目を指すようにした(足していない時のGRUBのコマンド行の書き方はそのまま残した)。
+    - 新しく「rescue-USB(U.sh)も作る時」の節を作った。2.より前にU.shを最初に1回実行し、`. U -a`・`. U -u`をする(setup-debian.shは`-u`が4GB-rescueの中で実行する)。U.shの置き方として、公開後の`wget`(raw.githubusercontent.com)、非公開の間の`scp`、同じSSDのDebian(p3)の`/opt/U.sh`からの写しを並べた。2.の冒頭にも、この節を先に済ませるよう1行足した。
+    - ユーザーの依頼で、U.shのマニュアルは`. f`(`~/.local/bin/f.sh`。`bu.sh`が`名前_.txt`から`名前.txt`を作り、`usilic -e`でEPUB、`usilic -n`でmanにする)で変換できるよう、`src/U_sh.txt`を`src/U_.txt`にした。`. f U ~/git/usilic/src`で`doc/U.epub`・`doc/U.1`になる。ユーザーも編集できるよう、BUILD.mdへは移さずHELPと同じ書式のまま残す。作業用の場所でbu.shと`usilic -e`を通すと、U.epub(5章)ができた。`src/U.sh`の531行目のコメントの「U_sh.txt」も「src/U_.txt」にした。
+    - ユーザーの方針: BUILD.mdは技術的な話が長くなり、軽く通読できるものではなくなった。そこで目次と、OSごとのコピペの章を作り(当該の箇所を探すのに手間取ったため)、最終的にはHELPと同じくBUILD.epubを作る。この項目はその1.。
+
 1554. **古い`src/U.sh`を`legacy/U_old.sh`に、`src/U_proto.sh`を`src/U.sh`にした**(2026-12-10)。ユーザーの提案「src/U.sh を legacy/U_old.sh、src/U_proto.sh を src/U.sh に変更では？」による。
     - 項目1303で入れた`src/U.sh`は、11/19の元の版のまま一度も直していなかった。一方、その後の「U.sh -u: …」等の変更(項目1517〜1519等)は全部`src/U_proto.sh`に入っていた。そのため、BUILD.mdの「U.shの`GRUB_CUSTOM`」(FreeBSDの項目)がどちらのファイルのことか紛らわしかった。実機の`/opt/U.sh`は、前から`U_proto.sh`を写したもの。
     - 古い版は、旧C版(usilic_old)と同じlegacyとして`legacy/U_old.sh`に残した。

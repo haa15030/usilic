@@ -528,7 +528,7 @@ if [ "$ON_UBUNTU" ]; then
     # ファイルマネージャ（nautilus）・テキストエディタ・音（pipewire-audio）を「,」で足していた（どれも推奨で入る）。
     # 推奨を入れないなら DESKTOP_APT_OPT="--no-install-recommends"（その時は先頭の「+」の項目だけ推奨も入れる）。
     # GNOME-Live（+ubuntu-desktop-minimal）は 2026-11-25 に外した（直接のユーザー指摘: インストーラの「お試し」と同じには
-    # ならない。お試しと同じものは、live 環境の記録を -i で入れる、U_sh.txt 参照）。
+    # ならない。お試しと同じものは、live 環境の記録を -i で入れる、src/U_.txt 参照）。
     # Cinnamon（2026-11-25、直接のユーザー依頼）: Ubuntu の公式のフレーバー Ubuntu Cinnamon のメタパッケージ
     readonly DESKTOP_LIST="ubuntu-desktop-minimal,fonts-ubuntu:GNOME xubuntu-core:Xfce kubuntu-desktop:KDE-Plasma lubuntu-desktop:LXQt ubuntu-mate-core:MATE ubuntucinnamon-desktop:Cinnamon"
     readonly DESKTOP_APT_OPT="" # 推奨パッケージを入れないなら "--no-install-recommends"

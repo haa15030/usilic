@@ -199,8 +199,49 @@ p4の行を選んで <em>Enter</em> ＞ <strong>Edit</strong> ＞ 「Format:」<
 <p class="note">※DebianのカーネルをDebianで更新した後は、Ubuntuで <em>update-grub</em> する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。</p>
 <p class="note">※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで <em>ssh-keygen -R &lt;IP&gt;</em> を実行する(ホスト鍵が変わるため)。</p>
 <h4>FreeBSDとSTRAGE</h4>
-<p>下の「FreeBSD」の1.で、p5に<code>zroot</code>、p6に<code>storage</code>(STRAGE)をZFSで作って入れる。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの <em>. U -u</em> をすると入る(U.shの<code>GRUB_CUSTOM</code>)。U.shでは、<em>. U -a</em> の一覧に<code>storage</code>が出る(空きは「?」、行の末尾に<code>STRAGE=/mnt/zfs</code>)ので、それを選ぶ(<code>storage/data</code>を<code>/mnt/zfs</code>にマウントする。ZFSのモジュールは<code>-u</code>が入れる)。</p>
+<p>下の「FreeBSD」の1.で、p5に<code>zroot</code>、p6に<code>storage</code>(STRAGE)をZFSで作って入れる。</p>
+<p>GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。FreeBSDがある時だけメニューに出る):</p>
+<pre class="key"><code>grep -q 'label zroot' /etc/grub.d/40_custom || cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
+if [ "$grub_platform" = "efi" ]; then
+	insmod part_gpt
+	insmod fat
+	if search --no-floppy --set=u_esp --file /EFI/freebsd/loader.efi; then
+		menuentry 'FreeBSD' {
+			search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+			chainloader /EFI/freebsd/loader.efi
+		}
+	fi
+else
+	insmod part_gpt
+	insmod zfs
+	if search --no-floppy --set=u_zfs --label zroot; then
+		menuentry 'FreeBSD' {
+			insmod zfs
+			search --no-floppy --set=root --label zroot
+			kfreebsd /ROOT/default/@/boot/loader
+		}
+	fi
+fi
+EOF</code></pre>
+<pre class="key"><code>update-grub</code></pre>
+<p>U.shを使う時は、<em>. U -a</em> の一覧に<code>storage</code>が出る(空きは「?」、行の末尾に<code>STRAGE=/mnt/zfs</code>)ので、それを選ぶ(<code>storage/data</code>を<code>/mnt/zfs</code>にマウントする。ZFSのモジュールは<code>-u</code>が入れる)。</p>
+<p class="note">※<code>40_custom</code>に足すのは、U.shの<code>GRUB_CUSTOM</code>のFreeBSDの部分と同じもの。U.shの<code>-u</code>は<code>40_custom</code>を先頭の5行と<code>GRUB_CUSTOM</code>で書き直すので、<code>-u</code>をした後もこの項目は残る(二重にはならない)。BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、UbuntuのGRUB(2.14)に足す(上の「Debianの<code>grub-pc</code>の更新で…」)。</p>
+<h4>rescue-USB(U.sh)も作る時</h4>
+<p>U.sh(<code>src/U.sh</code>)は、DebianかUbuntuを土台に、RAMDISKで動くシステムとrescue-USBを作るスクリプト。マニュアルは<code>src/U_.txt</code>(HELPと同じ書式。<em>. f U</em> で<code>doc/U.epub</code>・<code>doc/U.1</code>になる)の「rescue-USB の作り方」。</p>
+<p><strong>下の2.(setup-debian.sh)より前に</strong>、入れたばかりのDebianかUbuntuで、まずU.shを最初に1回実行する。最初の実行が、その時のパッケージの一覧を土台(<code>/opt/DEBIAN.u</code>)として記録するので、2.でデスクトップ等を入れた後だと土台が大きくなりすぎて、<code>-u</code>の途中で「No space left on device」になる。2.のsetup-debian.shは、<code>-u</code>が4GB-rescueの中で実行するので、ここでは行わない。</p>
+<p>U.shを<code>/opt</code>に置く(どれか1つ):</p>
+<pre class="key"><code>sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh</code></pre>
+<p>(リポジトリを公開した後。非公開の間は、別のマシンから <em>scp ~/git/usilic/src/U.sh <code>usilic</code>@&lt;IP&gt;:/tmp/</em> で送り、<em>sudo cp /tmp/U.sh /opt/U.sh</em>)</p>
+<p>同じSSDのDebian(p3)に既に置いてあれば、そこから写してもよい:</p>
+<pre class="key"><code>sudo mount /dev/disk/by-partlabel/debian /mnt &amp;&amp; sudo cp /mnt/opt/U.sh /opt/U.sh &amp;&amp; sudo umount /mnt</code></pre>
+<p>続けて:</p>
+<pre class="key"><code>sudo bash /opt/U.sh</code></pre>
+<pre class="key"><code>. U -a</code></pre>
+<pre class="key"><code>. U -u</code></pre>
+<p>(<code>-a</code>でSTRAGE(<code>storage</code>)を選ぶ。<code>-u</code>は、カーネル・<code>RAM-*-base</code>・4GB-rescue(usilicも入る)までを問い無しで作り、最後の「Reboot now?」に <em>y</em> でRAMDISKで起動する。USBメモリへは、そのrescueの上で <em>. U -m sdX</em>。時間・容量の目安とほかのオプションは<code>src/U_.txt</code>)</p>
+<p class="note">※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。メモリが8GBより十分多い機械で行う。</p>
 <h3>2. 3.〜6.をスクリプトで進める</h3>
+<p class="note">※rescue-USB(U.sh)も作る時は、これより前に上の「rescue-USB(U.sh)も作る時」を済ませる(その時は2.は行わない)。</p>
 <p>インストーラが終わって再起動したら、別のマシンから <em>ssh <code>usilic</code>@&lt;IP&gt;</em> でつなぐ(IPはこのマシンで <em>ip -4 addr</em> の<code>inet</code>)。</p>
 <p><em>sudo -i</em> でrootになり(Debianでrootのパスワードを設定した時は <em>su -</em>):</p>
 <pre class="key"><code>apt-get update &amp;&amp; apt-get install -y git</code></pre>
@@ -414,7 +455,7 @@ sysrc -R /mnt zfs_enable</code></pre>
 <p>3.の解説:</p>
 <ul><li>[Finish]は<code>/etc/rc.conf</code>と<code>/boot/loader.conf</code>を書き直すので、それより前に書いた分は消える。そのため[Finish]の後、<span class="item">Manual Configuration</span>が出ている間に書く。</li><li>sshで入っているのはインストーラ自身(USBメモリのシステム)で、入れたシステムは<code>/mnt</code>の下にある。そのため<code>/mnt</code>・<code>-R /mnt</code>を付ける。外すとインストーラの方に書いてしまい、入れたシステムには残らない。逆に、本体の画面で<span class="item">Manual Configuration</span>に[Yes]と答えて書く時は、そこは入れたシステムの中なので<code>/mnt</code>と<code>-R /mnt</code>を外す。</li><li><code>loader.efi</code>をEFIシステム区画(p2、名前<code>EFI</code>)へ写すのは、UEFIで起動するため。BIOSだけの機械でも、UEFIの機械につなぎ替えた時のために写しておく。</li><li><code>kern.cam.boot_delay</code>は、USBのディスクが見えるまで待つため。quirkの4行は、ケースがUSBから落ちないようにするため(下の「注意点」のRTL9210の所。<code>0x0bda 0x9210</code>はRTL9210の番号で、別のケースなら <em>usbconfig</em> で調べた番号に)。</li></ul>
 <p class="note">※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで <em>ssh-keygen -R IPアドレス</em> を実行してから入り直す(初めの「Are you sure you want to continue connecting」は <em>yes</em>)。</p>
-<p>4. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの <em>. U -u</em> をすると入る(U.shの<code>GRUB_CUSTOM</code>。BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば<code>/boot/loader</code>を、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があればそれを起動する項目が出る)。<code>-u</code>の前は、UbuntuのGRUBのメニューで <em>c</em> を押し、コマンド行で:</p>
+<p>4. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、Linuxの章の「FreeBSDとSTRAGE」で<code>40_custom</code>に足した項目(BIOSで起動した時は<code>zroot</code>というラベルのZFSのプールがあれば<code>/boot/loader</code>を、UEFIで起動した時は<code>/EFI/freebsd/loader.efi</code>があればそれを起動する)。まだ足していない時は、UbuntuのGRUBのメニューで <em>c</em> を押し、コマンド行で:</p>
 <p>BIOSの時(2026-12-07、Z390UDのCSMで確かめた):</p>
 <pre class="key"><code>insmod part_gpt
 insmod zfs

@@ -336,9 +336,84 @@ apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/defa
 
 #### FreeBSDとSTRAGE
 
-下の「FreeBSD」の1.で、p5に`zroot`、p6に`storage`(STRAGE)をZFSで作って入れる。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの *. U -u* をすると入る(U.shの`GRUB_CUSTOM`)。U.shでは、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
+下の「FreeBSD」の1.で、p5に`zroot`、p6に`storage`(STRAGE)をZFSで作って入れる。
+
+GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。FreeBSDがある時だけメニューに出る):
+
+```key
+grep -q 'label zroot' /etc/grub.d/40_custom || cat >> /etc/grub.d/40_custom <<'EOF'
+if [ "$grub_platform" = "efi" ]; then
+	insmod part_gpt
+	insmod fat
+	if search --no-floppy --set=u_esp --file /EFI/freebsd/loader.efi; then
+		menuentry 'FreeBSD' {
+			search --no-floppy --set=root --file /EFI/freebsd/loader.efi
+			chainloader /EFI/freebsd/loader.efi
+		}
+	fi
+else
+	insmod part_gpt
+	insmod zfs
+	if search --no-floppy --set=u_zfs --label zroot; then
+		menuentry 'FreeBSD' {
+			insmod zfs
+			search --no-floppy --set=root --label zroot
+			kfreebsd /ROOT/default/@/boot/loader
+		}
+	fi
+fi
+EOF
+```
+
+```key
+update-grub
+```
+
+U.shを使う時は、*. U -a* の一覧に`storage`が出る(空きは「?」、行の末尾に`STRAGE=/mnt/zfs`)ので、それを選ぶ(`storage/data`を`/mnt/zfs`にマウントする。ZFSのモジュールは`-u`が入れる)。
+
+※`40_custom`に足すのは、U.shの`GRUB_CUSTOM`のFreeBSDの部分と同じもの。U.shの`-u`は`40_custom`を先頭の5行と`GRUB_CUSTOM`で書き直すので、`-u`をした後もこの項目は残る(二重にはならない)。BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、UbuntuのGRUB(2.14)に足す(上の「Debianの`grub-pc`の更新で…」)。
+
+#### rescue-USB(U.sh)も作る時
+
+U.sh(`src/U.sh`)は、DebianかUbuntuを土台に、RAMDISKで動くシステムとrescue-USBを作るスクリプト。マニュアルは`src/U_.txt`(HELPと同じ書式。*. f U* で`doc/U.epub`・`doc/U.1`になる)の「rescue-USB の作り方」。
+
+**下の2.(setup-debian.sh)より前に**、入れたばかりのDebianかUbuntuで、まずU.shを最初に1回実行する。最初の実行が、その時のパッケージの一覧を土台(`/opt/DEBIAN.u`)として記録するので、2.でデスクトップ等を入れた後だと土台が大きくなりすぎて、`-u`の途中で「No space left on device」になる。2.のsetup-debian.shは、`-u`が4GB-rescueの中で実行するので、ここでは行わない。
+
+U.shを`/opt`に置く(どれか1つ):
+
+```key
+sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh
+```
+
+(リポジトリを公開した後。非公開の間は、別のマシンから *scp ~/git/usilic/src/U.sh `usilic`@\<IP\>:/tmp/* で送り、*sudo cp /tmp/U.sh /opt/U.sh*)
+
+同じSSDのDebian(p3)に既に置いてあれば、そこから写してもよい:
+
+```key
+sudo mount /dev/disk/by-partlabel/debian /mnt && sudo cp /mnt/opt/U.sh /opt/U.sh && sudo umount /mnt
+```
+
+続けて:
+
+```key
+sudo bash /opt/U.sh
+```
+
+```key
+. U -a
+```
+
+```key
+. U -u
+```
+
+(`-a`でSTRAGE(`storage`)を選ぶ。`-u`は、カーネル・`RAM-*-base`・4GB-rescue(usilicも入る)までを問い無しで作り、最後の「Reboot now?」に *y* でRAMDISKで起動する。USBメモリへは、そのrescueの上で *. U -m sdX*。時間・容量の目安とほかのオプションは`src/U_.txt`)
+
+※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。メモリが8GBより十分多い機械で行う。
 
 ### 2. 3.〜6.をスクリプトで進める
+
+※rescue-USB(U.sh)も作る時は、これより前に上の「rescue-USB(U.sh)も作る時」を済ませる(その時は2.は行わない)。
 
 インストーラが終わって再起動したら、別のマシンから *ssh `usilic`@\<IP\>* でつなぐ(IPはこのマシンで *ip -4 addr* の`inet`)。
 
@@ -754,7 +829,7 @@ sysrc -R /mnt zfs_enable
 
 ※入れたシステムが起動した後、インストーラに入ったのと同じMacからsshすると「WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!」で入れない(IPアドレスが同じでも、インストーラと入れたシステムとでホスト鍵が違うため)。Macで *ssh-keygen -R IPアドレス* を実行してから入り直す(初めの「Are you sure you want to continue connecting」は *yes*)。
 
-4\. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、UbuntuでU.shの *. U -u* をすると入る(U.shの`GRUB_CUSTOM`。BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば`/boot/loader`を、UEFIで起動した時は`/EFI/freebsd/loader.efi`があればそれを起動する項目が出る)。`-u`の前は、UbuntuのGRUBのメニューで *c* を押し、コマンド行で:
+4\. FreeBSDを起動する。GRUBのメニューの「FreeBSD」は、Linuxの章の「FreeBSDとSTRAGE」で`40_custom`に足した項目(BIOSで起動した時は`zroot`というラベルのZFSのプールがあれば`/boot/loader`を、UEFIで起動した時は`/EFI/freebsd/loader.efi`があればそれを起動する)。まだ足していない時は、UbuntuのGRUBのメニューで *c* を押し、コマンド行で:
 
 BIOSの時(2026-12-07、Z390UDのCSMで確かめた):
 
