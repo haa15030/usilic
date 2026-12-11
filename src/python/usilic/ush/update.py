@@ -405,6 +405,8 @@ def bios_initrd_check(env, log, out):
         paths += ['%s/%s' % (sopt, n) for n in system.listdir(sopt) if re.match(r'^RAM-.*-base\.gz$', n)]
     for path in paths:
         m = re.match(r'^RAM-(.*)-base\.[a-z0-9]+$', path.rsplit('/', 1)[1])
+        if system.exists('/opt/RAM-%s-loader.img' % m.group(1)):  # GRUBは読み込み用のinitramfsだけを読む(2026-12-11)
+            continue
         text = system.output(['od', '-An', '-tu1', '-j512', '-N104', '/boot/vmlinuz-' + m.group(1)])
         limit = bios_initrd_max(bytes(int(x) for x in text.split()))
         if limit is None:

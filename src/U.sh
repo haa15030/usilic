@@ -1767,6 +1767,11 @@ _bios_initrd_check() { # -u: /opt の RAM の土台が、BIOS の GRUB 2.12 以�
             continue
         fi
         _m=`basename $_f | sed -e 's/^RAM-//' -e 's/-base\.[a-z0-9]*$//'`
+        # 読み込み用の initramfs（RAM-*-loader.img、項目1501）があれば GRUB は土台を読まないので、上限は関わらない
+        # （2026-12-11、H67M の Ubuntu で 891MB の .lz4 にこのログが出たが、loader.img（66MB）で起動する）
+        if [ -f /opt/RAM-$_m-loader.img ]; then
+            continue
+        fi
         _max=`_bios_initrd_max /boot/vmlinuz-$_m`
         if [ ! "$_max" ]; then
             continue

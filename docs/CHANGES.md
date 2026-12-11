@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1564. **-u: 読み込み用の initramfs(RAM-*-loader.img)がある土台には、「BIOS (GRUB 2.12-) can't load it」を出さない**(2026-12-11、src/U.sh・src/python)。ユーザーがH67M(BIOSだけ、i3-2100)のUbuntuで`sudo bash /opt/U.sh -u`をした(4時間12分)。終わりのログに「-u: /opt/RAM-7.3.5+4gb-base.lz4: 891304559B > 859013120B: BIOS (GRUB 2.12-) can't load it.」と出た。
+    - 項目1490の`_bios_initrd_check`は、GRUBが土台をそのままinitrdとして読んでいた頃のもの。項目1501から、GRUBは小さな読み込み用のinitramfs(RAM-*-loader.img、今回は66MB)だけを読み、土台はその中で読むので、上限は関わらない。項目1505(RAM_BASE_ONLY="lz4")の後も、確かめだけが残っていた。
+    - 同じカーネルのRAM-*-loader.imgが/optにあれば、その土台は飛ばすようにした。Python版(update.bios_initrd_check)も同じ。
+    - 同じログの他の行は、U.shの不良ではないので触っていない: 8GBの土台を/optへ移せなかった(p4の空きが654MBで、868MB+余裕に足りない)・nvidia.koをビルドしなかった(H67MにNVIDIAが無い)・docutils-commonを外せなかった(python3-docutilsが使っている)。
+
 1563. **BUILD_.txt(rescue-USB): U.shを最初に実行する前に、full-upgradeして再起動し、autoremoveで古いカーネルを外す**(2026-12-11)。ユーザーがH67Mで`-u`の途中に、zfs-dkmsが「Building for 7.3.0-9-generic and 7.3.0-15-generic」と2つのカーネルの分をビルドしているのを見て、「カーネルは一つだけにしたほうが良くない？ modulesって結構でかいと思うんだが」。
     - インストーラが入れたカーネル(7.3.0-9)のまま`-u`の`apt-get upgrade`で新しいカーネル(7.3.0-15)が入り、2つになっていた。zfs-dkmsはカーネルの数だけビルドするので時間が倍になり、1つ分で250〜300MBほど場所も取る。
     - 動いている`-u`は止めないよう伝えた。U.shが自前のカーネルを作る時は、動いているカーネルの設定(`config-$UNAME_R`、U.shの1148行目)を元にするので、最中に-9を外すとその元が無くなる。`-u`の後で-15で起動し直し、`apt-get autoremove --purge -y`で-9を外す。DEBIAN.uに-9が残っていても、`-i`・`-p`はlinux-image・linux-modulesを対象から外しているので問題ない。
