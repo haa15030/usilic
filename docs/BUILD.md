@@ -362,6 +362,28 @@ Debianと同じBIOS(CSM)で起動して入れる(CSMの無い機械でDebianをU
 
 <span style="color:#e95420">Welcome!</span> ＞ **English**
 
+最初の画面は次のとおり(赤い帯の下に言語の一覧)。
+
+```
+Willkommen! Bienvenue! Welcome! Добро пожаловать! Welkom!
+
+Use UP, DOWN and ENTER keys to select your language.
+
+                    [ Asturianu
+                    [ Bahasa Indonesia
+                    [ Català
+                    [ Deutsch
+                    [ English
+                    [ English (UK)
+                    [ Español
+                    [ Français
+                    …(Ελληνικά等が続く)
+```
+
+※本体の画面の一覧には、日本語(と中国語)が無い。
+インストーラ(subiquity)は、本体の画面(Linuxのコンソール)で表示できない言語を一覧から外し、それらはsshでつないだ時だけ出す(言語の一覧の`ssh:ja_JP.UTF-8:日本語`)。
+日本語で入れるなら、この画面で右上の[Help] ＞ **Help on SSH access** に出る`ssh installer@<IP>`とパスワードで、別のマシンからつなぐ。
+
 <span style="color:#e95420">Keyboard configuration</span> ＞ *Tab* で「Layout:」へ ＞ **Japanese** ＞  
 「Variant:」＞ **Japanese** ＞ [Done]
 

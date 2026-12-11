@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1560. **BUILD_.txt(Ubuntu): インストーラの最初のWelcome!の画面を文字で書き写し、本体の画面の一覧に日本語が無いことを書いた**(2026-12-11)。ユーザーがH67Mで撮った写真(赤い帯の「Willkommen! Bienvenue! Welcome! Добро пожаловать! Welkom!」と「Use UP, DOWN and ENTER keys to select your language.」の下に、Asturianu〜Ελληνικάの一覧)について、「これってマニュアルに載せられる？」と聞かれた。写真のままだと、md2html.pyの画像対応と、`usilic -e`(表紙の画像だけ)への画像の追加が要るので、文字で書き写すことを勧め、ユーザーも「文字でいい」とした。
+    - 「Welcome! ＞ English」の後に、⑬(画面の文字の枠)で画面の書き写しを足した。続けて、本体の画面の一覧には日本語(と中国語)が無い理由(subiquityが本体の画面で表示できない言語を外し、sshの時だけ出す。言語の一覧の`ssh:ja_JP.UTF-8:日本語`)と、日本語で入れるなら[Help] ＞ Help on SSH accessの`ssh installer@<IP>`でつなぐことを、※で書いた。
+    - sshでの日本語の手順(画面の名前)は、ユーザーがH67Mで控えたものを受けてから書く。
+
 1559. **src/BUILD_.txtを原本にし、docs/help2md.pyでBUILD.md(→BUILD.html)を作る**(2026-12-11)。ユーザーの判断。BUILD_.txtを手で直せるようにして(EPUBの字下げ等)、しかも中身を2か所に書かない(項目1558の(a)だと、BUILD.mdとBUILD_.txtが食い違うため)。ユーザーの問い「BUILD_.txtからBUILD.mdは作れない？」と、`` `コード` ``の色について「無くならない方がいいので何かルールを新設しては？ <indent?></indent>みたいなやつ。BUILD_.txtでは記号(⊥みたいなやつ)を当てる」による。
     - 流れ: `src/BUILD_.txt`(原本)から`. f BUILD ~/git/usilic/src`でBUILD.epub。`cd docs && python3 help2md.py ../src/BUILD_.txt BUILD.md && python3 md2html.py BUILD.md BUILD.html`でBUILD.md・BUILD.html。BUILD.mdの先頭に、BUILD_.txtから作るファイルだという注釈(`<!-- … -->`、md2html.pyは読み飛ばす)を入れた。
     - BUILD.mdへ戻すための書き方の決まり(docs/helpfmt.pyの冒頭): 文の中のコードは`≪…≫`。コピペの枠は⑫(箇条書きの中は⑯)、画面の文字等の枠は⑬(⑰)。箇条書きは⑩(入れ子は⑭)、その中の続きの段落は⑪(⑮)。表は⑨でセルを「｜」で区切る。設定項目名は【】(Linuxの章はオレンジ、ほかは水色に戻す)。小節は⑥<b>…</b>。`&`・`#`は全角。
