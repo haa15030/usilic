@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1565. **BUILD_.txt(rescue-USB): 古いカーネルは`autoremove`ではなく、動いているカーネル以外の一覧を作って`purge`する**(2026-12-11)。項目1563の手順の訂正。
+    - ユーザーがH67Mで、7.3.0-15-genericで起動して`sudo apt-get clean && sudo apt-get autoremove --purge -y`をしたが、「削除: 0 個」で、7.3.0-9のlinux-headers-7.3.0-9・linux-headers-7.3.0-9-generic・linux-image-unsigned-7.3.0-9-generic・linux-main-modules-v4l2loopback-7.3.0-9-generic・linux-main-modules-zfs-7.3.0-9-generic・linux-modules-7.3.0-9-genericが残った。Ubuntuは、動いているカーネルと一番新しいカーネルの他に、1つ前のカーネルも残す決まり(apt-auto-removal)なので。
+    - 手順を、`dpkg -l`の名前に「-X.Y.Z-N」を含むもののうち、`uname -r`(-genericを外したもの)を含まないものを`/tmp/old-kernel.txt`に書き出して表示し、`sudo apt-get purge -y $(cat /tmp/old-kernel.txt) && sudo apt-get clean`で外す形にした。U.shの自前のカーネル(7.3.5+4gb等)・linux-libc-dev・linux-firmwareは当たらない。上のH67Mの名前と-15・7.3.5+4gb等を並べて、-9の5つだけが出ることを手元で確かめた。※の説明も直した。
+
 1564. **-u: 読み込み用の initramfs(RAM-*-loader.img)がある土台には、「BIOS (GRUB 2.12-) can't load it」を出さない**(2026-12-11、src/U.sh・src/python)。ユーザーがH67M(BIOSだけ、i3-2100)のUbuntuで`sudo bash /opt/U.sh -u`をした(4時間12分)。終わりのログに「-u: /opt/RAM-7.3.5+4gb-base.lz4: 891304559B > 859013120B: BIOS (GRUB 2.12-) can't load it.」と出た。
     - 項目1490の`_bios_initrd_check`は、GRUBが土台をそのままinitrdとして読んでいた頃のもの。項目1501から、GRUBは小さな読み込み用のinitramfs(RAM-*-loader.img、今回は66MB)だけを読み、土台はその中で読むので、上限は関わらない。項目1505(RAM_BASE_ONLY="lz4")の後も、確かめだけが残っていた。
     - 同じカーネルのRAM-*-loader.imgが/optにあれば、その土台は飛ばすようにした。Python版(update.bios_initrd_check)も同じ。

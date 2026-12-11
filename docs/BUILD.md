@@ -528,15 +528,21 @@ U.shを最初に実行する前に、パッケージを新しくして再起動�
 sudo apt-get update && sudo apt-get full-upgrade -y && sudo reboot
 ```
 
-再起動したら、もう一度sshでつないで:
+再起動したら、もう一度sshでつないで、動いているカーネル以外のカーネルのパッケージを一覧にし(`/tmp/old-kernel.txt`)、それを外す:
 
 ```key
-sudo apt-get autoremove --purge -y
+dpkg -l | awk '$1 == "ii" {print $2}' | grep -E -- '-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+' | grep -v -- "-$(uname -r | sed 's/-generic$//')" | tee /tmp/old-kernel.txt
+```
+
+```key
+sudo apt-get purge -y $(cat /tmp/old-kernel.txt) && sudo apt-get clean
 ```
 
 ※インストーラが入れたカーネルのまま更新すると、新しいカーネルが入って2つになる。
 U.shの`-u`は、ZFSのモジュール(zfs-dkms)を入っているカーネルの数だけビルドし(「Building for 7.3.0-9-generic and 7.3.0-15-generic」)、1つ分(モジュール・initrd等)で250〜300MBほど場所も取る。
-`autoremove`は、動いているカーネルと一番新しいカーネルだけを残すので、新しいカーネルで起動し直してから行う(`uname -r`で確かめられる)。
+`apt-get autoremove`では外れない(Ubuntuは1つ前のカーネルも残す決まりなので、H67Mでは7.3.0-9のimage・modules・headers等が残った)ので、名前を指定して外す。
+一覧は、新しいカーネルで起動し直してから作る(`uname -r`で確かめられる)。
+一覧に動いているカーネルが無いことを確かめてから、`purge`する。
 U.shが自前のカーネルを作る時は、動いているカーネルの設定(`/boot/config-$(uname -r)`)を元にするので、`-u`の最中には古いカーネルを外さない。
 
 続けて:
