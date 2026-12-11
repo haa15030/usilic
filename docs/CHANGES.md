@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1558. **docs/md2help.py: docs/BUILD.mdから、HELPと同じ書式のsrc/BUILD_.txtを作る**(2026-12-11)。ユーザーの報告と依頼: 「BUILD.htmlの方は問題無いが、.epubの方が字下げが無く読みにくいので手を加えたい。こちらもBUILD_.txtを作ってほしい」。BUILD_.txtは、HELP_.txt・U_.txtと同じく`. f BUILD ~/git/usilic/src`(`~/.local/bin/f.sh`→`bu.sh`→`usilic -e`)でBUILD.epubにする。
+    - 変換の決まり: `##`は章(行頭の見出し)、`###`は④の節(目次に入る)、`####`は⑥の太字の行。段落は⑧で1文1行(句点の後で改行)、箇条書きは⑩・(入れ子は⑭)、コードの枠は⑫の等幅の行(行頭に空白2つ)、表は⑧の行(セルを「：」で区切る)。題名は「名称」、最初の`##`の前は「はじめに」の章にした。色の付いた設定項目名は【】で囲む。`*…*`は`<i>`、`**…**`は`<b>`、`` `…` ``はそのまま。
+    - bu.shは`&`を行をつなぐ印に、`#`を改行の印に使うので、本文の`&`・`#`は全角の`＆`・`＃`にした(`&&`等が消えるため)。bu.shの最後の`sed`(`$1.txt`へ書く所)に`-e 's/＆/\&/g' -e 's/＃/#/g'`を足して半角へ戻す必要がある(bu.shはリポジトリの外のユーザーのファイルなので、ユーザーに頼んだ)。
+    - bu.plが太字・下線にする語(`CP`・`mode`・`URL`・`FILE`等)が別の語の中にある時(DHCP・NVRM・USERPROFILE・modeset等)は、bu.shが半角へ戻す全角にした(`ＣＰ`等)。usilicのモード名(HELP・KEY・EPUB等)は単独の語なら太字のまま。bu.shが戻さない語(MODULEの中のDU、MANIFESTの中のMAN等)は太字になる。
+    - 作業用の場所で、bu.sh(`＆`・`＃`を戻す行を足した写し)と`usilic -e`を通し、15章・673段落のBUILD.epubができた。目次は章と④の節の2段で、`&&`・`<<'EOF'`・`<IP>`も崩れなかった。コピペ集の章は入れていない(コピペはBUILD.htmlで行う)。
+
 1557. **docs/md2epub.py: docs/BUILD.mdからdoc/BUILD.epubを作る**(2026-12-11)。ユーザーの方針(項目1555)の3.。「最終的にはHELP同様BUILD.epubを作成したい」による。
     - 使い方は`cd docs && python3 md2epub.py BUILD.md ../doc/BUILD.epub`。変換はmd2html.py(項目1556)の`parse()`と`copy_paste()`をそのまま使い、外部のライブラリは使わない。
     - `##`の章ごとに1つのXHTMLにした(最初の`##`の前の題名と前書きは「はじめに」)。章をまたぐリンク(コピペ集から本文の`#k番号`等)は、`chNN.xhtml#id`に書き換える。目次(nav.xhtml)は`##`・`###`・`####`の入れ子。表紙はHELP.epubと同じusilicのアイコン(`src/cpp/packaging/usilic_icon_256.png`)。どの章もXMLとして読めるかを確かめてから書き出す。
