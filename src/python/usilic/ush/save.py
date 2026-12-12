@@ -98,6 +98,10 @@ def ram_fstab(env, fstab_text):
                                    '/mnt/zfs')):
             continue
         f = line.split()
+        # ArchはEFIの区画を/bootへ(Debianは/boot/efi)。RAMDISKからpacmanでlinuxを入れ直すと、SSDの/bootの
+        # vmlinuzだけが新しくなり、SSDのモジュールと合わなくなるので、RAMDISKではマウントしない(項目1581)
+        if env.on_arch and len(f) >= 2 and not f[0].startswith('#') and f[1] == '/boot':
+            continue
         if f and not f[0].startswith('#') and len(f) >= 2 and f[1] == '/':
             out.append('/dev/ram / ext4 errors=remount-ro 0 1')
         elif f and f[0].startswith('/') and not f[0].startswith('/dev/') and len(f) >= 3 and f[2] == 'swap':

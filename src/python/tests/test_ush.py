@@ -644,6 +644,15 @@ class ArchTest(unittest.TestCase):
         self.assertNotIn('nothere', system.packages)
         self.assertIn('no candidate: nothere', text)
 
+    def test_ram_fstab_no_boot(self):  # 項目1581: EFIの/bootはRAMDISKでマウントしない
+        from usilic.ush.env import Env
+        from usilic.ush.save import ram_fstab
+        env = Env(self.arch_fake(['base']), uname='7.3.8-arch1-1')
+        text = ram_fstab(env, 'UUID=R / ext4 rw 0 1\nUUID=E /boot vfat rw 0 2\n')
+        self.assertIn('/dev/ram / ext4 errors=remount-ro 0 1', text)
+        self.assertNotIn('/boot', text)
+        self.assertIn(env.mnt_debian + ' ext4 rw,noauto', text)
+
     def test_d(self):  # 項目1580: BASE.uへ戻してから選んだものを入れ、ディスプレイマネージャを有効に
         system = self.arch_fake(['base', 'openssh', 'xfce4', 'lightdm'])
         system.files['/opt/BASE.u'] = 'base\nopenssh\n'

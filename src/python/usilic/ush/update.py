@@ -555,6 +555,9 @@ def update_strage(env, log, option, ask, out):
 
 def update_base(env, log, option, ask, out):
     system = env.system
+    if env.on_arch:  # 項目1581: カーネルを組み立てず、mkinitcpioの読み込み用initramfsで
+        from .arch import update_base_arch
+        return update_base_arch(env, log, option, ask, out)
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
         return False
