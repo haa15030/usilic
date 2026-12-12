@@ -668,6 +668,8 @@ TTF_Font *loadCjkFallbackFont(int pointSize, std::string *openedPath = nullptr) 
       "/System/Library/Fonts/PingFang.ttc",
       "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
       "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+      "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",                     // Arch(項目1574)
+      "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",  // Fedora
       "C:/Windows/Fonts/meiryo.ttc",  // Windowsのネイティブ(2026-10-15)
       "C:/Windows/Fonts/YuGothM.ttc",
       "C:/Windows/Fonts/msgothic.ttc",

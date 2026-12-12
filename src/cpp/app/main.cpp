@@ -144,6 +144,7 @@
 #ifndef _WIN32  // Windowsのネイティブ(.steering/20261015-windows-native-gui/)に無いもの
 #include <poll.h>
 #endif
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -2367,6 +2368,37 @@ std::string findExecutableIn(const std::string &name, bool includeHomebrewDefaul
   return "";
 }
 std::string findExecutable(const std::string &name) { return findExecutableIn(name, true); }
+
+// Linuxのパッケージ管理(2026-12-12、直接のユーザー依頼"pacmanとdnfに対応させて"、docs/CHANGES.md項目1574): apt-getが
+// あればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman(Arch)。どれも無ければapt(今まで通り)。
+// MSYS2のpacmanはLinuxの分岐に来ないので関係しない。
+[[maybe_unused]] std::string linuxPackager() {
+  static const std::string cached = [] {
+    for (const auto &[command, name] : {std::pair<const char *, const char *>{"apt-get", "apt"}, {"dnf", "dnf"},
+                                        {"pacman", "pacman"}})
+      if (!findExecutable(command).empty()) return std::string(name);
+    return std::string("apt");
+  }();
+  return cached;
+}
+
+// Debian系のパッケージ名から、linuxPackager()の名前へ。Fedora・Archの7-Zipは7zip(コマンド名は7zz)、Archのinfoは
+// texinfoに入っている。フォントはNoto CJK・IPAゴシック。
+[[maybe_unused]] std::string linuxPackageName(const std::string &debianName) {
+  static const std::map<std::string, std::map<std::string, std::string>> names = {
+      {"dnf",
+       {{"p7zip-full", "7zip"}, {"fonts-noto-cjk", "google-noto-sans-cjk-fonts"}, {"fonts-ipafont", "ipa-gothic-fonts"}}},
+      {"pacman",
+       {{"info", "texinfo"},
+        {"p7zip-full", "7zip"},
+        {"fonts-noto-cjk", "noto-fonts-cjk"},
+        {"fonts-ipafont", "otf-ipafont"}}},
+  };
+  auto packager = names.find(linuxPackager());
+  if (packager == names.end()) return debianName;
+  auto name = packager->second.find(debianName);
+  return name == packager->second.end() ? debianName : name->second;
+}
 [[maybe_unused]] std::string findExecutableOnPathOnly(const std::string &name) { return findExecutableIn(name, false); }
 
 // 2026-09-25追加、直接のユーザー要望("groff未インストールの環境では
@@ -2450,9 +2482,11 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
 #else
   // mpv(2026-11-25、直接のユーザー依頼"Linux版usilicの必須アプリにmpvを加えたら"): UbuntuのGNOMEの既定の動画プレイヤーは
   // H.264のcodecが無いと再生できず、「Install Plugin」も何も起きなかった。mpvは自前のcodec(ffmpeg)で再生できる。
-  const std::vector<std::pair<std::string, std::string>> tools = {
+  // Fedora・Archの名前はlinuxPackageName()で(項目1574)。
+  std::vector<std::pair<std::string, std::string>> tools = {
       {"groff", "groff"}, {"mg", "mg"}, {"info", "info"}, {"7z", "p7zip-full"}, {"w3m", "w3m"}, {"unzip", "unzip"},
       {"mpv", "mpv"}};
+  for (auto &tool : tools) tool.second = linuxPackageName(tool.second);
 #endif
   // 2026-11-06、直接のユーザー報告(mpr、Big Sur付属のgroff 1.19.2でHELPの^Kが"--"): groffの-Kutf8(preconv)は1.20から。
   // それより古いgroffはHELP.1を組めない(平文のHELPになりKEYが空)ので、無いのと同じに数える。
@@ -2482,13 +2516,16 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
     {
       std::error_code fontEc;
       bool haveCjkFont = false;
+      // 置き場所はDebian・Ubuntu、Arch、Fedoraの順(項目1574)。
       for (const char *font : {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-                               "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"})
+                               "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                               "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                               "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc"})
         if (std::filesystem::exists(font, fontEc)) haveCjkFont = true;
-      if (!haveCjkFont) missing.push_back("fonts-noto-cjk");
+      if (!haveCjkFont) missing.push_back(linuxPackageName("fonts-noto-cjk"));
       // 2026-11-25、直接のユーザー報告("IPAフォントが無い"、UbuntuのU.sh -dのKDE): -gの既定のIPAゴシック
       // (ipaGothicFontPath()、GraphicalDisplayの和文も)はLinuxでも先に使うので、macOSと同じく案内する。
-      if (ipaGothicFontPath().empty()) missing.push_back("fonts-ipafont");
+      if (ipaGothicFontPath().empty()) missing.push_back(linuxPackageName("fonts-ipafont"));
     }
 #endif
 #ifdef __APPLE__
@@ -2555,6 +2592,10 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
     if (!findExecutable("sudo").empty()) return "sudo pkg install -y" + packages;
     return "su -m root -c 'pkg install -y" + packages + "'";
 #else
+    // 項目1574: dnfの--skip-unavailableは、無い名前があっても残りを入れる(dnf5、Fedora 41から)。pacmanの--neededは
+    // 入っているものを入れ直さず、--noconfirmは確認を省く。
+    if (linuxPackager() == "dnf") return "sudo dnf install -y --skip-unavailable" + packages;
+    if (linuxPackager() == "pacman") return "sudo pacman -S --needed --noconfirm" + packages;
     return "sudo apt install -y" + packages;  // -y: aptの確認(Y/n)を省く(2026-09-27)
 #endif
   };

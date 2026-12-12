@@ -797,13 +797,15 @@ rootはパスワードではつなげない(Archの初めの設定)ので、作�
 #
 ④5. usilicのビルド⊥㊿#
 #
-⑧usilicの最初の起動のインストール(Linuxでは≪apt≫)はArchの≪pacman≫に対応していないので、要るものを手で入れる:㊿#
+⑧ビルドに要るものを入れる:㊿#
 #
-⑫  sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf groff mg texinfo 7zip w3m fontconfig㊿#
+⑫  sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf㊿#
 ⑫  git clone https://github.com/haa15030/usilic.git㊿#
 ⑫  cd usilic/src/cpp㊿#
 ⑫  make usilic㊿#
 ⑫  make install㊿#
+#
+⑧最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <i>sudo pacman -S --needed --noconfirm …</i> を自動で実行する(Fedoraでは <i>sudo dnf install -y --skip-unavailable …</i>、項目1574)。㊿#
 #
 ⑧※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。
 代わりに≪/var/cache/pacman/pkg≫に取ってきたパッケージがたまるので、区画を小さくする時は時々 <i>sudo pacman -Sc</i>。㊿#

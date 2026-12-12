@@ -1,6 +1,6 @@
 """起動時の、足りないプログラムのインストールの案内(C++のmain.cppのofferGroffInstallOnce())。
 
-groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、他はapt)と、-gの既定のフォント(IPAゴシック、
+groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、LinuxはDebian系がapt・Fedoraがdnf・Archがpacman)と、-gの既定のフォント(IPAゴシック、
 LinuxはNoto CJKも)のうち、見つからないものをSHELLで入れる。
 
 案内はインストールを確認なしで実行するので、起動のたびには実行しない(C++の項目1213)。実行するのは最初の起動と、
@@ -28,6 +28,33 @@ else:
     # mpv(C++の2026-11-25): UbuntuのGNOMEの既定の動画プレイヤーはH.264のcodecが無いと再生できない
     TOOLS = [('groff', 'groff'), ('mg', 'mg'), ('info', 'info'), ('7z', 'p7zip-full'), ('w3m', 'w3m'),
              ('unzip', 'unzip'), ('mpv', 'mpv')]
+
+# Linuxのパッケージ管理ごとの名前(Debian系の名前から、C++のlinuxPackageName()、項目1574)。Fedora・Archの7-Zipは7zip
+# (コマンド名は7zz)、Archのinfoはtexinfoに入っている。フォントはNoto CJK・IPAゴシックの名前。
+LINUX_NAMES = {
+    'dnf': {'p7zip-full': '7zip', 'fonts-noto-cjk': 'google-noto-sans-cjk-fonts', 'fonts-ipafont': 'ipa-gothic-fonts'},
+    'pacman': {'info': 'texinfo', 'p7zip-full': '7zip', 'fonts-noto-cjk': 'noto-fonts-cjk',
+               'fonts-ipafont': 'otf-ipafont'},
+}
+
+# Noto CJKの置き場所(Debian・Ubuntu、Arch、Fedora)
+NOTO_CJK_FILES = ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+                  '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+                  '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
+                  '/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc')
+
+
+def linux_packager():
+    """Linuxのパッケージ管理: apt-getがあればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman
+    (Arch)。どれも無ければapt(今まで通り)。"""
+    for command, name in (('apt-get', 'apt'), ('dnf', 'dnf'), ('pacman', 'pacman')):
+        if find_executable(command, include_package_defaults=False):
+            return name
+    return 'apt'
+
+
+def linux_package_name(debian_name, packager=None):
+    return LINUX_NAMES.get(packager or linux_packager(), {}).get(debian_name, debian_name)
 
 
 def find_executable(name, include_package_defaults=True):
@@ -77,7 +104,11 @@ def groff_usable():
 
 def missing_packages():
     missing = []
+    linux = sys.platform != 'darwin' and not sys.platform.startswith('freebsd')
+    packager = linux_packager() if linux else ''
     for command, package in TOOLS:
+        if linux:
+            package = linux_package_name(package, packager)
         found = groff_usable() if command == 'groff' else bool(find_executable(command))
         if command in ('7zz', '7z'):
             found = bool(find_executable('7z') or find_executable('7zz'))
@@ -87,11 +118,10 @@ def missing_packages():
         if not ipa_gothic_font_path():
             missing.append('font-ipafont')  # MacPortsにはportが無いので配布元から(install_command())
     elif not sys.platform.startswith('freebsd'):
-        if not any(os.path.exists(p) for p in ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-                                                 '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc')):
-            missing.append('fonts-noto-cjk')
+        if not any(os.path.exists(p) for p in NOTO_CJK_FILES):
+            missing.append(linux_package_name('fonts-noto-cjk', packager))
         if not ipa_gothic_font_path():  # -gの既定のIPAゴシックはLinuxでも先に使う(C++の2026-11-25)
-            missing.append('fonts-ipafont')
+            missing.append(linux_package_name('fonts-ipafont', packager))
     return missing
 
 
@@ -117,6 +147,11 @@ def install_command_for(packages):
         if find_executable('sudo'):
             return 'sudo pkg install -y ' + ' '.join(packages)
         return "su -m root -c 'pkg install -y " + ' '.join(packages) + "'"
+    packager = linux_packager()
+    if packager == 'dnf':  # --skip-unavailable: 無い名前があっても残りは入れる(dnf5、Fedora 41から)
+        return 'sudo dnf install -y --skip-unavailable ' + ' '.join(packages)
+    if packager == 'pacman':  # --needed: 入っているものは入れ直さない。--noconfirm: 確認を省く
+        return 'sudo pacman -S --needed --noconfirm ' + ' '.join(packages)
     return 'sudo apt install -y ' + ' '.join(packages)
 
 

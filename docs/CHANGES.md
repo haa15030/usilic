@@ -33408,6 +33408,16 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1574. **最初の起動のインストール: Fedoraのdnf・Archのpacmanに対応(2026-12-12)**: Linuxでは≪sudo apt install -y≫しか置かなかったので、Archでは失敗していた(直接のユーザー依頼「pacmanとdnfに対応させて」)。
+   - パッケージ管理は、≪apt-get≫があればapt、無くて≪dnf≫があればdnf、≪pacman≫があればpacmanとみなす(C++の≪linuxPackager()≫、Pythonの≪install_offer.linux_packager()≫)。どれも無ければ今まで通りapt。
+   - 名前はDebian系の名前から置き換える(≪linuxPackageName()≫・≪linux_package_name()≫)。
+     - dnf: ≪p7zip-full≫→≪7zip≫、≪fonts-noto-cjk≫→≪google-noto-sans-cjk-fonts≫、≪fonts-ipafont≫→≪ipa-gothic-fonts≫
+     - pacman: ≪info≫→≪texinfo≫、≪p7zip-full≫→≪7zip≫、≪fonts-noto-cjk≫→≪noto-fonts-cjk≫、≪fonts-ipafont≫→≪otf-ipafont≫
+   - コマンドは、dnfが≪sudo dnf install -y --skip-unavailable …≫(無い名前があっても残りを入れる、dnf5)、pacmanが≪sudo pacman -S --needed --noconfirm …≫。
+   - Noto CJKを探す場所に、Archの≪/usr/share/fonts/noto-cjk/≫とFedoraの≪/usr/share/fonts/google-noto-sans-cjk-fonts/≫を足した(案内の判定と、GraphicalDisplayの和文の代わりのフォント)。
+   - FedoraのNoto CJKの置き場所とmpvの有無は、まだ実機で確かめていない。
+   - BUILD_.txtの「仮想マシンで試す」の5.を、手で入れるのはビルドに要るものだけにし、残りは最初の起動で入ると書いた。
+
 1573. **BUILD_.txt: 「仮想マシンで試す(Arch Linux)」節を足す(2026-12-12)**: 本物のSSDに区画を切る前に、仮想マシンで使う量(≪df -h /≫)を見るための手順。LinuxとFreeBSDの章の間に置いた。
    - Z390UDのWin11のVMware Workstationで、Archを最低限まで入れて確かめた(≪df -h /≫は2.0G)。Xfceから先はまだ確かめていない。
    - ネットワークはブリッジにした(ユーザー判断)。本物の機械と同じく別の機械(mini)からsshでつなげ、設定はアダプタ1か所だけで、ホストの違いが出にくいため。NATのポート転送は※で触れるだけ。

@@ -917,15 +917,17 @@ lightdmのログイン画面でログインし、Xfceに入る。
 
 ### 5. usilicのビルド
 
-usilicの最初の起動のインストール(Linuxでは`apt`)はArchの`pacman`に対応していないので、要るものを手で入れる:
+ビルドに要るものを入れる:
 
 ```key
-sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf groff mg texinfo 7zip w3m fontconfig
+sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf
 git clone https://github.com/haa15030/usilic.git
 cd usilic/src/cpp
 make usilic
 make install
 ```
+
+最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 *sudo pacman -S --needed --noconfirm …* を自動で実行する(Fedoraでは *sudo dnf install -y --skip-unavailable …*、項目1574)。
 
 ※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。
 代わりに`/var/cache/pacman/pkg`に取ってきたパッケージがたまるので、区画を小さくする時は時々 *sudo pacman -Sc*。
