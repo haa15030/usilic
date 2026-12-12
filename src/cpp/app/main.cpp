@@ -4778,6 +4778,30 @@ bool tryEnterGuiPhase(fm::Application &app, fm::DelegatingDisplay &display, fm::
     gui->setWindowPosition(bounds->x, bounds->y);
     if (gStartFontPointSize <= 0) gui->matchWindowSize(bounds->width, bounds->height);  // -zなら端末の行数・桁数のまま
   }
+  // 2026-12-12、直接のユーザー報告(VMwareのArch、アイコンからの起動で"usilicウィンドウの上下がカットされててモード
+  // ラインも無し"、docs/CHANGES.md項目1576): 最初の起動の80桁x40行(18ptで900px)が、仮想マシンの小さな画面より
+  // 高かった。重ねる端末も親も無い時は、画面の使える範囲に収まるまで行数・桁数を減らし、はみ出す分は寄せる。
+  if (!bounds && gWindowSlot == 0) {
+    int x = 0, y = 0, outerWidth = 0, outerHeight = 0;
+    gui->outerFrame(x, y, outerWidth, outerHeight);
+    int left = 0, top = 0, right = 0, bottom = 0;
+    int cellHeight = gui->cellHeightPixels(), cellWidth = gui->cellWidthPixels();
+    if (outerHeight > 0 && cellHeight > 0 && cellWidth > 0 &&
+        fm::GraphicalDisplay::usableBoundsContaining(x, y, left, top, right, bottom)) {
+      int rowsNow = gui->rows(), columnsNow = gui->columns();
+      int extraHeight = outerHeight - rowsNow * cellHeight;  // 枠・余白(行の分を除いた高さ)
+      int extraWidth = outerWidth - columnsNow * cellWidth;  // 枠・余白・スクロールバー
+      int fitRows = std::max(10, std::min(rowsNow, (bottom - top - extraHeight) / cellHeight));
+      int fitColumns = std::max(40, std::min(columnsNow, (right - left - extraWidth) / cellWidth));
+      if (fitRows != rowsNow || fitColumns != columnsNow) {
+        gui->setSize(fitRows, fitColumns);
+        gui->outerFrame(x, y, outerWidth, outerHeight);
+      }
+      int newX = std::max(left, std::min(x, right - outerWidth));
+      int newY = std::max(top, std::min(y, bottom - outerHeight));
+      if (newX != x || newY != y) gui->setWindowPosition(newX, newY);
+    }
+  }
   gui->open();
   // 2026-10-13、直接のユーザー報告("表紙のページで^Ogすると表紙画像のGUI画面が下になる"、=je/=jf): ^Ogでは端末が
   // 前面のアプリのままなので、開いたGUIのウィンドウが端末の後ろに隠れることがあった。前面に出す(下の描き直しの後にも)。
