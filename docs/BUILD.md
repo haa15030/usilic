@@ -865,6 +865,8 @@ archinstall
 - <span style="color:#0097a7">Locales</span>: <span style="color:#0097a7">Keyboard layout</span>を`jp106`。
   <span style="color:#0097a7">Locale language</span>は**en_US.UTF-8のまま**(コンソールは漢字を表示できないので、日本語は後でXfceの中だけにする)。
 
+- <span style="color:#0097a7">Timezone</span>: `Asia/Tokyo`(既定はUTCで、Xfceの時計が9時間ずれる。後からなら *sudo timedatectl set-timezone Asia/Tokyo*)。
+
 - <span style="color:#0097a7">Disk configuration</span>: ディスク全体を使い、ファイルシステムは**ext4**。
 
 - <span style="color:#0097a7">Profile</span>: **Minimal**(Xfceは後で入れる)。

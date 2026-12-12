@@ -751,6 +751,8 @@ NAT(初めの設定)だと、ホストからしかつなげない。㊿#
 ⑩・【Locales】: 【Keyboard layout】を≪jp106≫。
 【Locale language】は<b>en_US.UTF-8のまま</b>(コンソールは漢字を表示できないので、日本語は後でXfceの中だけにする)。㊿#
 #
+⑩・【Timezone】: ≪Asia/Tokyo≫(既定はUTCで、Xfceの時計が9時間ずれる。後からなら <i>sudo timedatectl set-timezone Asia/Tokyo</i>)。㊿#
+#
 ⑩・【Disk configuration】: ディスク全体を使い、ファイルシステムは<b>ext4</b>。㊿#
 #
 ⑩・【Profile】: <b>Minimal</b>(Xfceは後で入れる)。㊿#
