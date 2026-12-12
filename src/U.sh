@@ -178,6 +178,21 @@ alias jp='
 jp
 EOF
 
+    # /etc/profile.d/zz-U-console-lang.sh　Linux のコンソール（TERM=linux、tty）は漢字・仮名を出せない（カーネルの VT は512字まで）ので、
+    # 言語が日本語・中国語・韓国語なら tty の中だけ英語に（Fedora の lang.sh と同じ考え。デスクトップの端末はそのまま）。
+    # 名前は zz- で最後に（Arch の locale.sh が /etc/locale.conf から LANG を決めた後で）。
+    # Debian・Ubuntu・Arch とも（2026-12-12、直接のユーザー依頼。docs/CHANGES.md 項目1586）
+    cat <<'EOF' > /etc/profile.d/zz-U-console-lang.sh
+# U.sh の DOT_FILES が書く。Linux のコンソールは漢字・仮名を出せないので、日本語等の時は tty の中だけ英語に
+if [ "$TERM" = "linux" ]; then
+    case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in
+    ja*|zh*|ko*) LANG=C.UTF-8; export LANG; unset LC_ALL LC_MESSAGES LANGUAGE ;;
+    esac
+fi
+EOF
+    chmod 644 /etc/profile.d/zz-U-console-lang.sh
+    rm -f /etc/profile.d/U-console-lang.sh # 前の名前（Arch の locale.sh より先に読まれ、後で日本語に戻された）
+
     # ~/.emacs.d/init.el　emacsの背景および文字色
     mkdir -p /home/$USR/.emacs.d
     cat <<EOF > /home/$USR/.emacs.d/init.el
