@@ -341,12 +341,78 @@ def desktop_list(env):
     return items
 
 
+# Archの-dの一覧(項目1580): (パッケージ(「,」で区切る、最初が主), 名前, ディスプレイマネージャ)。taskselの代わり。
+# グループ(xfce4・gnome等)は--noconfirmで全部入る。端末の無いもの(plasma-meta・mate等)は端末も足す
+ARCH_DESKTOPS = [
+    ('xfce4,lightdm,lightdm-gtk-greeter', 'Xfce', 'lightdm'),
+    ('plasma-meta,konsole,dolphin,sddm', 'KDE-Plasma', 'sddm'),
+    ('gnome', 'GNOME', 'gdm'),
+    ('lxqt,breeze-icons,sddm', 'LXQt', 'sddm'),
+    ('mate,mate-terminal,lightdm,lightdm-gtk-greeter', 'MATE', 'lightdm'),
+    ('cinnamon,gnome-terminal,lightdm,lightdm-gtk-greeter', 'Cinnamon', 'lightdm'),
+]
+# DebianのJP_LIST(task-japanese-desktop)の代わり。xorg-serverはxfce4等のグループに入っていないので、どれにも
+ARCH_JP = ['xorg-server', 'noto-fonts-cjk', 'fcitx5-im', 'fcitx5-mozc']
+
+
+def desktop_arch(env, log, option, ask, out):
+    """Archの-d(項目1580): RAMDISK(-u)がまだ無いので、今のシステムの上で、BASE.uへ戻してから選んだデスクトップを
+    日本語環境(ARCH_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中
+    (の端末)からは動かない(戻す時にデスクトップが止まる)。"""
+    system = env.system
+    if in_gui():
+        log.add("%s: Please log in on a text console (Ctrl+Alt+F3) or via ssh and type '. U -d' there." % option)
+        return
+    if not system.exists('/opt/BASE.u'):
+        log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
+        return
+    out(' No)NAME (package)')
+    for i, (packages, name, dm) in enumerate(ARCH_DESKTOPS, 1):
+        out(' %d)%s (%s)' % (i, name, packages.split(',')[0]))
+    out('  )<EXIT>')
+    word = ask("Input No (e.g. '2'):").strip()
+    if not word:
+        return
+    if not word.isdigit() or not 1 <= int(word) <= len(ARCH_DESKTOPS):
+        log.add('%s: %s: Invalid No.' % (option, word))
+        return
+    packages, name, dm = ARCH_DESKTOPS[int(word) - 1]
+    out('(-> BASE.u, then %s: the desktop stops now)' % name)
+    if ask('Install? (Y/N): ', 'N').strip() not in ('Y', 'y'):
+        return
+    out('systemctl isolate multi-user.target')
+    system.run(['systemctl', 'isolate', 'multi-user.target'])  # ディスプレイマネージャとデスクトップを止める
+    purge_to(env, log, 'BASE.u', out)
+    if not on_line(env):
+        net_restart(env, out)
+    install = ARCH_JP + packages.split(',')
+    out('pacman -Syu --needed --noconfirm ' + ' '.join(install))
+    if system.stream(['pacman', '-Syu', '--needed', '--noconfirm'] + install, out) != 0:
+        log.add('%s: pacman: failed.' % option)
+        return
+    # --neededは入っているもの(xorg-server等)を飛ばし、依存の印のままになる(後の-pで外れる)ので、自分で入れたものの印に。
+    # グループ(xfce4等)の名前はパッケージでないので、入っているものだけ
+    explicit = [p for p in install if system.run(['pacman', '-Qq', p])[0] == 0]
+    if explicit:
+        system.run(['pacman', '-D', '--asexplicit'] + explicit)
+    out('systemctl enable --force ' + dm)
+    system.run(['systemctl', 'enable', '--force', dm])  # 前のディスプレイマネージャのリンクを置き換える
+    out('systemctl set-default graphical.target')
+    system.run(['systemctl', 'set-default', 'graphical.target'])
+    system.run(['pacman', '-Scc', '--noconfirm'])
+    log.add('%s: %s' % (option, name))
+    log.add("%s: 'sudo systemctl isolate graphical.target' (or reboot) to start it." % option)
+
+
 def desktop_select(env, log, option, ask, out):
     """-d(desktop_select()): ?GB-base(とデスクトップのホスト)の上で、デスクトップを選んで(幾つでも)JP_LIST(日本語環境)と
     一緒に入れ、STRAGEの?GB-名前.imgへ保存する。2つ目からは日本語環境だけの状態(JP.u)へ戻してから。デスクトップの
     ホストでは、先にBASE.uへ戻す(テキストのコンソールかsshから)。最後に、最後に入れたものをその場で始めるか聞く。"""
     from .save import save_host
     system = env.system
+    if env.on_arch:
+        desktop_arch(env, log, option, ask, out)
+        return
     gb = env.conf('EXTRA_GB', '') or str(env.rescue_gb * 2)
     gb = int(gb) if gb.isdigit() else env.rescue_gb * 2
     hostname = system.output(['hostname']).strip()

@@ -148,8 +148,11 @@ def purge_to(env, log, record_name, out):
 
 def _purge_to_arch(env, log, record_name, record, out):
     """Archの-p: 記録に無くて自分で入れたものを、依存の印に付け直し(pacman -D --asdeps)、どこからも要らなくなったもの
-    (pacman -Qqdt)を外す(-Rns)。減らなくなるまで10回。記録にあるものが要しているものは、依存として残る(dpkgの
-    「dependency problems」で残るのと同じ)。外したかどうか。"""
+    (pacman -Qqdtt)を外す(-Rns)。減らなくなるまで10回。記録にあるものが要しているものは、依存として残る(dpkgの
+    「dependency problems」で残るのと同じ)。外したかどうか。
+    -Qqdt(tが1つ)は、他のものの任意の依存(optdepends)を要るものとして残す(項目1580、仮想マシンでXfceからLXQtへ
+    替えた時、lightdmの任意のlightdm-gtk-greeter・open-vm-toolsの任意のgtkmm3が残り、それが要するlightdm・thunar等も
+    残った)ので、tを2つにして任意の依存でしかないものも外す(DebianのBASE.uへ戻すと推奨も外れるのと同じ)。"""
     system = env.system
     record = record_lines(record, arch=True)
     packages = added(record, current_lines(system))
@@ -161,7 +164,7 @@ def _purge_to_arch(env, log, record_name, record, out):
     system.stream(['pacman', '-D', '--asdeps'] + packages, out)
     previous = None
     for _ in range(10):
-        orphans = system.output(['pacman', '-Qqdt']).split()
+        orphans = system.output(['pacman', '-Qqdtt']).split()
         if not orphans or orphans == previous:
             break
         out('pacman -Rns --noconfirm ' + ' '.join(orphans))

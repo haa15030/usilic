@@ -41,6 +41,41 @@ def prepare(env, log, option, out):
         raise InChroot()
     if not system.exists('/opt/U.opt'):
         system.write_text('/opt/U.opt', 'STRAGE=""\nSH=bash\n')
+    if env.on_arch:  # Archはaptの準備(時刻・sources・wget・coreutils)が要らない(項目1580)
+        _prepare_arch(env, log, out)
+    else:
+        _prepare_apt(env, log, out)
+    if env.on_arch:
+        if '<BROADCAST' not in system.output(['ip', 'a']) or not on_line(env):
+            log.add('Network unreachable.')  # NetworkManagerに任せる(/etc/network/interfacesは無い)
+    else:
+        _network(env, log, out)
+    if not system.exists('/opt/rc_systemd.txt'):  # BASEの有効なサービスの一覧(start_rc()で使う)
+        system.write_text('/opt/rc_systemd.txt', ''.join(u + '\n' for u in enabled_units(env)))
+    _strage(env, log, out)
+    ssd = env.on_wsl or env.on_none or (env.on_ubuntu and not env.on_ramdisk and not env.on_toram)
+    if ssd and not system.islink(env.mnt_debian) and not env.keep_mnt_debian:
+        if system.isdir(env.mnt_debian):
+            system.rmdir(env.mnt_debian)
+        out('ln -sf / ' + env.mnt_debian)
+        system.run(['ln', '-sf', '/', env.mnt_debian])
+    if option != '-r':
+        dot_files(env, out)
+
+
+def _prepare_arch(env, log, out):
+    """Arch: 入れたばかりの状態の記録(DEBIAN.u)の前に最新に(pacman -Syu)。"""
+    system = env.system
+    if env.on_none and not system.exists('/opt/DEBIAN.u'):
+        if on_line(env):
+            out('pacman -Syu --noconfirm')
+            system.stream(['pacman', '-Syu', '--noconfirm'], out)
+            system.run(['pacman', '-Scc', '--noconfirm'])
+        output_u(env, log, ['DEBIAN.u'], out)
+
+
+def _prepare_apt(env, log, out):
+    system = env.system
     if not system.exists('/etc/systemd/timesyncd.conf') and \
             (not env.on_ubuntu or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'chrony'])):
         for cmd in (['apt-get', 'update', '-y'], ['apt-get', 'upgrade', '-y'], ['apt-get', 'install', '-y', 'systemd-timesyncd']):
@@ -95,18 +130,6 @@ def prepare(env, log, option, out):
         purge_old_kernels(env, log, 'U.sh', out)
         system.stream(['apt-get', 'clean'], out)
         output_u(env, log, ['DEBIAN.u'], out)
-    _network(env, log, out)
-    if not system.exists('/opt/rc_systemd.txt'):  # BASEの有効なサービスの一覧(start_rc()で使う)
-        system.write_text('/opt/rc_systemd.txt', ''.join(u + '\n' for u in enabled_units(env)))
-    _strage(env, log, out)
-    ssd = env.on_wsl or env.on_none or (env.on_ubuntu and not env.on_ramdisk and not env.on_toram)
-    if ssd and not system.islink(env.mnt_debian) and not env.keep_mnt_debian:
-        if system.isdir(env.mnt_debian):
-            system.rmdir(env.mnt_debian)
-        out('ln -sf / ' + env.mnt_debian)
-        system.run(['ln', '-sf', '/', env.mnt_debian])
-    if option != '-r':
-        dot_files(env, out)
 
 
 def _network(env, log, out):

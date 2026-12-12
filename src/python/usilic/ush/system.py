@@ -181,7 +181,7 @@ class FakeSystem(System):
             self.deps = {}
         if args[:1] == ['-Qqe']:
             return 0, ''.join(p + '\n' for p in self.packages)
-        if args[:1] == ['-Qqdt']:
+        if args[:1] == ['-Qqdtt']:
             have = set(self.packages) | set(self.deps)
             return 0, ''.join(p + '\n' for p, by in self.deps.items() if not (set(by) & have))
         if args[:2] == ['-D', '--asdeps']:
@@ -199,7 +199,7 @@ class FakeSystem(System):
             return 0, ''
         if args[:1] == ['-Slq']:
             return 0, ''.join(p + '\n' for p in getattr(self, 'repo', []))
-        if args[:1] == ['-S']:
+        if args[:1] in (['-S'], ['-Syu']):
             for p in args[1:]:
                 if not p.startswith('-') and p not in self.packages:
                     self.packages.append(p)
@@ -240,7 +240,7 @@ class FakeSystem(System):
             return (1 if len(gone) < len(argv) - 2 else 0), ''.join(
                 'dpkg: dependency problems prevent removal of %s:\n x depends on %s.\n' % (p, p)
                 for p in argv[2:] if p in self.held)
-        if name == 'pacman':  # Arch(項目1578): -Qqe自分で入れたもの、-Qqdt要らない依存、-D --asdeps、-Rns、-S、-Slq
+        if name == 'pacman':  # Arch(項目1578): -Qqe自分で入れたもの、-Qqdtt要らない依存、-D --asdeps、-Rns、-S、-Slq
             return self._pacman(argv[1:])
         if name == 'apt-get' and argv[1:2] == ['install']:
             for p in argv[2:]:

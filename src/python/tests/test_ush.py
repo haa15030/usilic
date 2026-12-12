@@ -644,3 +644,16 @@ class ArchTest(unittest.TestCase):
         self.assertNotIn('nothere', system.packages)
         self.assertIn('no candidate: nothere', text)
 
+    def test_d(self):  # 項目1580: BASE.uへ戻してから選んだものを入れ、ディスプレイマネージャを有効に
+        system = self.arch_fake(['base', 'openssh', 'xfce4', 'lightdm'])
+        system.files['/opt/BASE.u'] = 'base\nopenssh\n'
+        system.held_by = {}
+        code, text = run(system, '-d', '--ans=2', '--ans=Y')
+        self.assertIn(' 2)KDE-Plasma (plasma-meta)', text)
+        self.assertIn(['systemctl', 'isolate', 'multi-user.target'], system.calls)
+        self.assertNotIn('xfce4', system.packages)
+        self.assertIn('plasma-meta', system.packages)
+        self.assertIn('fcitx5-mozc', system.packages)
+        self.assertIn(['systemctl', 'enable', '--force', 'sddm'], system.calls)
+        self.assertIn('-d: KDE-Plasma', text)
+
