@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1572. **BUILD_.txt: HELPから構築の話を移す(2026-12-12)**: HELPの「必要なソフトウェア」にあった構築の手順のうち、BUILDに無かったものを移した。HELP側(src/HELP_.txt、ユーザーがPastEndから写したもの)からは消した。
+   - macOS: 更新の後に≪invalid active developer path≫で止まる時は≪xcode-select --install≫で入れ直す、≪xcode-select -p≫でパスが出なければ入っていない(解説へ)。
+   - FreeBSD(注意点): wheelに入っていないと≪su≫は「Sorry」になる。rootのパスワードを設定し忘れた時のSingle userでの直し方。
+   - HELPからは、Homebrewの頃の残り(915〜917行目)、Xcodeの段落、FreeBSDのインストール・キーボード・pkg・GPUの手順を消し、「手順はソースのdocs/BUILD.md」とした。MacPortsを使う理由はBUILDの解説に既にある(ユーザー判断)。
+
 1571. **src/cpp/Makefile: 日本語のHELPを作るhelp-epub・help-man・helpを外し、doc/HELP.1・doc/HELP.epubは`. f HELP ~/git/PastEnd`だけで作る**(2026-12-12)。項目1570の再発を防ぐため。ユーザーの判断(直接): 「2.でいい」(1. HELP_TXTの既定を~/git/PastEnd/HELP.txtに変える、2. make help-man・make helpをやめて`. f`だけにする、のうち)。
     - help-epub・help-man・helpは既定の`HELP_TXT=~/HELP.txt`(11/9から直されていない原稿)から作っていて、項目1527でそれをコミットしたため、rescueのHELPが古くなっていた。日本語を作る道を`. f`の1本にした。
     - 英語(HELP.en.epub・HELP_en.1)は`. f`で作る手順を確かめていないので、help-epub-enと、help-manの英語の部分だけを分けたhelp-man-enを残した(原稿は前のとおり`HELP_EN_TXT=~/HELP_en.txt`)。`make -n help-man-en`が通り、`make help`は「No rule」になることを確かめた。

@@ -117,6 +117,9 @@ Launchpadか`/Applications`の**usilic**をクリックする(ターミナルか
   Xcode本体が無くても、この切り替えは通る。
   Xcode本体を使う時は、*sudo xcode-select -s /Applications/Xcode.app/Contents/Developer* で戻し、*sudo xcodebuild -license accept* で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。
 
+- macOSを更新した後に`port`や`make`が`invalid active developer path`等で止まる時は、Command Line Toolsが外れているので、手順1.の *xcode-select --install* で入れ直す(App StoreのXcode本体は要らない)。
+  `xcode-select -p`でパスが出なければ、入っていない。
+
 - ターミナルを開き直すのは、MacPortsが`/opt/local/bin`をPATHに足す設定(`~/.zprofile`)が、開いたままのウィンドウには効かないため。
   `sudo port …`が`sudo: port: command not found`になるのは、たいていこれ(項目1290)。
   最初からPATHにある`/usr/local/bin`は、macOSの`/etc/paths`によるもので、MacPortsとは関係ない。
@@ -1510,7 +1513,10 @@ usilicが開いたら、「usilic-1.5b:~$ sudo pkg install -y groff mg texinfo 7
 - 最初の起動のインストールの案内で入らなかったものは、次の起動でもう一度だけ実行し、その後はモードラインに「見つかりません」と出すだけなので、手で入れる。
 
 - `su`はwheelグループのユーザーだけ。
+  wheelに入っていないと、パスワードが合っていても「Sorry」になる。
   インストーラで入れなかったユーザーは`pw groupmod wheel -m ユーザー名`。
+
+- rootのパスワードを設定し忘れた時は、起動メニューで2(Single user)を選び、*mount -u /*・*mount -a*(ZFSでは *zfs set readonly=off zroot*・*zfs mount -a*)の後、*passwd* で設定する(*pw groupmod wheel -m ユーザー名* もここでできる)。
 
 - `noto-jp`は-cの表示に要る(無いと端末で豆腐になる字がある)。
   入れた後はログインし直す。

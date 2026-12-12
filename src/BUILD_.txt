@@ -101,6 +101,9 @@ Launchpadか≪/Applications≫の<b>usilic</b>をクリックする(ターミ�
 Xcode本体が無くても、この切り替えは通る。
 Xcode本体を使う時は、<i>sudo xcode-select -s /Applications/Xcode.app/Contents/Developer</i> で戻し、<i>sudo xcodebuild -license accept</i> で同意する(Xcode本体が無い時にこれを打つと「tool 'xcodebuild' requires Xcode」で止まる)。㊿#
 #
+⑩・macOSを更新した後に≪port≫や≪make≫が≪invalid active developer path≫等で止まる時は、Command Line Toolsが外れているので、手順1.の <i>xcode-select --install</i> で入れ直す(App StoreのXcode本体は要らない)。
+≪xcode-select -p≫でパスが出なければ、入っていない。㊿#
+#
 ⑩・ターミナルを開き直すのは、MacPortsが≪/opt/local/bin≫をPATHに足す設定(≪~/.zprofile≫)が、開いたままのウィンドウには効かないため。
 ≪sudo port …≫が≪sudo: port: command not found≫になるのは、たいていこれ(項目1290)。
 最初からPATHにある≪/usr/local/bin≫は、macOSの≪/etc/paths≫によるもので、MacPortsとは関係ない。㊿#
@@ -1301,7 +1304,10 @@ bashは~/.bash_profileがあれば~/.profileを読まないので、その時だ
 ⑩・最初の起動のインストールの案内で入らなかったものは、次の起動でもう一度だけ実行し、その後はモードラインに「見つかりません」と出すだけなので、手で入れる。㊿#
 #
 ⑩・≪su≫はwheelグループのユーザーだけ。
+wheelに入っていないと、パスワードが合っていても「Sorry」になる。
 インストーラで入れなかったユーザーは≪pw groupmod wheel -m ユーザー名≫。㊿#
+#
+⑩・rootのパスワードを設定し忘れた時は、起動メニューで2(Single user)を選び、<i>mount -u /</i>・<i>mount -a</i>(ZFSでは <i>zfs set readonly=off zroot</i>・<i>zfs mount -a</i>)の後、<i>passwd</i> で設定する(<i>pw groupmod wheel -m ユーザー名</i> もここでできる)。㊿#
 #
 ⑩・≪noto-jp≫は-cの表示に要る(無いと端末で豆腐になる字がある)。
 入れた後はログインし直す。㊿#
