@@ -175,6 +175,37 @@ class FakeSystem(System):
     def euid(self):
         return self._euid
 
+    def _pacman(self, args):
+        """packagesは自分で入れたもの、deps({名前: それを要するもの})は依存で入ったもの、repoはリポジトリの名前。"""
+        if not hasattr(self, 'deps'):
+            self.deps = {}
+        if args[:1] == ['-Qqe']:
+            return 0, ''.join(p + '\n' for p in self.packages)
+        if args[:1] == ['-Qqdt']:
+            have = set(self.packages) | set(self.deps)
+            return 0, ''.join(p + '\n' for p, by in self.deps.items() if not (set(by) & have))
+        if args[:2] == ['-D', '--asdeps']:
+            for p in args[2:]:
+                if p in self.packages:
+                    self.packages.remove(p)
+                    self.deps[p] = [q for q in self.held_by.get(p, [])] if hasattr(self, 'held_by') else []
+            return 0, ''
+        if args[:1] == ['-Rns']:
+            for p in args[1:]:
+                if not p.startswith('-'):
+                    self.deps.pop(p, None)
+                    if p in self.packages:
+                        self.packages.remove(p)
+            return 0, ''
+        if args[:1] == ['-Slq']:
+            return 0, ''.join(p + '\n' for p in getattr(self, 'repo', []))
+        if args[:1] == ['-S']:
+            for p in args[1:]:
+                if not p.startswith('-') and p not in self.packages:
+                    self.packages.append(p)
+            return 0, ''
+        return 0, ''
+
     def sleep(self, seconds):
         return False
 
@@ -209,6 +240,8 @@ class FakeSystem(System):
             return (1 if len(gone) < len(argv) - 2 else 0), ''.join(
                 'dpkg: dependency problems prevent removal of %s:\n x depends on %s.\n' % (p, p)
                 for p in argv[2:] if p in self.held)
+        if name == 'pacman':  # Arch(項目1578): -Qqe自分で入れたもの、-Qqdt要らない依存、-D --asdeps、-Rns、-S、-Slq
+            return self._pacman(argv[1:])
         if name == 'apt-get' and argv[1:2] == ['install']:
             for p in argv[2:]:
                 if not p.startswith('-') and p not in self.packages:

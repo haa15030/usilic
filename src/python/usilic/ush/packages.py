@@ -2,6 +2,10 @@
 
 記録の形はU.shと同じ(dpkg --get-selectionsから、カーネル・GRUB・shim・python3等を除き、「\\tinstall」を消した行)。
 U.shが作った記録(BASE.u・DEBIAN.u等)をそのまま使える。比べる時はパッケージ名(行の最初の語)で。
+
+Arch(docs/CHANGES.md項目1578)はpacman: 記録は「pacman -Qqe」(自分で入れたもの、依存で入ったものは載せない)の1行1名前。
+戻す(-p)は増えた分を依存として印を付け直し(-D --asdeps)、どこからも要らなくなったもの(-Qdt)を外すのを繰り返す。
+足す(-i)は「pacman -S --needed」。
 """
 import re
 
@@ -13,16 +17,29 @@ EXCLUDE = [r'deinstall$', 'casper', 'ubiquity', 'ubuntu-desktop-bootstrap', 'ubu
            'os-prober', 'shim-helpers-amd64-signed', 'shim-signed', 'shim-unsigned', r'^python3', r'^libpython3']
 
 
+# Archで記録に載せないもの(カーネル・GRUB等、Debianの上と同じ理由。pythonはRESCUEが使う)
+EXCLUDE_ARCH = [r'^linux(-lts|-zen|-hardened|-rt)?$', r'^linux.*-headers$', r'^grub', r'^efibootmgr$', r'^os-prober$',
+                r'^python$', r'^intel-ucode$', r'^amd-ucode$']
+
+
+def is_arch(system):
+    """Arch(/etc/os-releaseのID=arch)か。"""
+    return 'ID=arch' in (system.read_text('/etc/os-release') or '').splitlines()
+
+
 def current_lines(system):
-    """今の記録の行(U.shの`echo $_bar | sh`)。"""
+    """今の記録の行(U.shの`echo $_bar | sh`。Archはpacman -Qqe)。"""
+    if is_arch(system):
+        return record_lines(system.output(['pacman', '-Qqe']), arch=True)
     return record_lines(system.output(['dpkg', '--get-selections']))
 
 
-def record_lines(text):
+def record_lines(text, arch=False):
     """記録に載せる行(EXCLUDEを除き、「\tinstall」を消す)。今の一覧にも、読んだ記録にも。"""
     out = []
     for line in text.splitlines():
-        if not line.strip() or any(re.search(p, line) for p in EXCLUDE):
+        if not line.strip() or any(re.search(p, line if not arch else line.split()[0])
+                                   for p in (EXCLUDE_ARCH if arch else EXCLUDE)):
             continue
         out.append(line.replace('\tinstall', '', 1).replace('\tpurge', '', 1))
     return out
@@ -100,6 +117,8 @@ def purge_to(env, log, record_name, out):
     if record is None:  # 記録が無い時に空として扱うと、今あるものを全部外してしまう(U.shの_output_uは「not exist」で止める)
         log.add('-o : /opt/%s: not exist.' % record_name)
         return False
+    if is_arch(system):
+        return _purge_to_arch(env, log, record_name, record, out)
     if record_name == 'BASE.u':  # BASEへ戻す時はpython3の開発用も(記録に載らないので外れない。rescueの後でも残った、2026-12-03)
         purge_python_dev(env, out)
     record = record_lines(record)
@@ -127,6 +146,56 @@ def purge_to(env, log, record_name, out):
     return True
 
 
+def _purge_to_arch(env, log, record_name, record, out):
+    """Archの-p: 記録に無くて自分で入れたものを、依存の印に付け直し(pacman -D --asdeps)、どこからも要らなくなったもの
+    (pacman -Qqdt)を外す(-Rns)。減らなくなるまで10回。記録にあるものが要しているものは、依存として残る(dpkgの
+    「dependency problems」で残るのと同じ)。外したかどうか。"""
+    system = env.system
+    record = record_lines(record, arch=True)
+    packages = added(record, current_lines(system))
+    if not packages:
+        return False
+    if record_name == 'BASE.u':
+        env.base_purged = True
+    out('pacman -D --asdeps ' + ' '.join(packages))
+    system.stream(['pacman', '-D', '--asdeps'] + packages, out)
+    previous = None
+    for _ in range(10):
+        orphans = system.output(['pacman', '-Qqdt']).split()
+        if not orphans or orphans == previous:
+            break
+        out('pacman -Rns --noconfirm ' + ' '.join(orphans))
+        system.stream(['pacman', '-Rns', '--noconfirm'] + orphans, out)
+        previous = orphans
+    return True
+
+
+def _install_from_arch(env, log, record_name, record, out):
+    """Archの-i: 記録にあって今無いものをpacman -S --needed(リポジトリに無い名前は先に除く。1つでもあると全体が止まる)。
+    全体で止まったら1つずつ。"""
+    system = env.system
+    record = record_lines(record, arch=True)
+    packages = added(current_lines(system), record)
+    if not packages:
+        return False
+    known = set(system.output(['pacman', '-Slq']).split())
+    none = [p for p in packages if p not in known]
+    if none:
+        log.add('-o %s -i: no candidate: %s' % (record_name, ' '.join(none)))
+        out('no candidate: ' + ' '.join(none))
+        packages = [p for p in packages if p not in none]
+    if not packages:
+        return False
+    pacman = ['pacman', '-S', '--needed', '--noconfirm']
+    out('pacman -S --needed --noconfirm ' + ' '.join(packages))
+    if system.stream(pacman + packages, out) != 0:
+        for p in packages:
+            out('pacman -S --needed --noconfirm ' + p)
+            if system.run(pacman + [p])[0] != 0:
+                log.add('%s: not installed.' % p)
+    return True
+
+
 def install_from(env, log, record_name, out):
     """記録へ足す(-i): 記録にあって今無いものをapt-get install(全体で止まったら1つずつ)。足したかどうか。"""
     system = env.system
@@ -134,6 +203,8 @@ def install_from(env, log, record_name, out):
     if record is None:
         log.add('-o : /opt/%s: not exist.' % record_name)
         return False
+    if is_arch(system):
+        return _install_from_arch(env, log, record_name, record, out)
     record = record_lines(record)
     packages = added(current_lines(system), record)
     if not packages:

@@ -79,18 +79,25 @@ class Env:
         ush = system.read_text(U_SH)
         # DEBIAN区画をRAMDISKでマウントする/mnt/〜と、STRAGEの置き場所(img.〜)の名前。Ubuntuはubuntu(U.shと同じく
         # /etc/os-releaseのIDで。DebianとUbuntuで同じSTRAGEを使っても取り違えない)
+        os_release = (system.read_text('/etc/os-release') or '').splitlines()
+        # Arch(2026-12-12、直接のユーザー依頼"U.shもarch試用でよろしく"、docs/CHANGES.md項目1578): Python版だけが対応する。
+        # パッケージはpacman(packages.py)、置き場所の名前はarch
+        self.on_arch = 'ID=arch' in os_release
         debian = shell_value(ush, 'DEBIAN')
         if not debian or '`' in debian:
-            debian = 'ubuntu' if 'ID=ubuntu' in (system.read_text('/etc/os-release') or '').splitlines() else 'debian'
+            debian = 'ubuntu' if 'ID=ubuntu' in os_release else 'arch' if self.on_arch else 'debian'
         self.debian = debian
         self.mnt_debian = '/mnt/' + self.debian
         self.fstab = system.read_text('/etc/fstab') or ''
         self.on_wsl = 'WSL' in self.uname
         self.on_ramdisk = any('remount-ro' in l and '/dev/ram' in l for l in self.fstab.splitlines())
         issue = system.read_text('/etc/issue') or ''
-        self.on_ubuntu = any(l.strip() and 'Debian GNU/Linux' not in l for l in issue.splitlines())
+        # Archの/etc/issueは「Arch Linux \r (\l)」なので、Debian以外の行があってもUbuntuとしない
+        self.on_ubuntu = not self.on_arch and any(l.strip() and 'Debian GNU/Linux' not in l for l in issue.splitlines())
         self.on_toram = system.output(['findmnt', '-no', 'FSTYPE', '/']).strip() == 'tmpfs'
-        self.on_none = not self.on_toram and bool(re.search(r'(amd64|-generic)$', self.uname))
+        # 配布のカーネル(NONE-KERNEL)。Archは6.x.y-arch1-1・-lts・-zen等
+        self.on_none = not self.on_toram and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+)$',
+                                                            self.uname))
         self.keep_mnt_debian = not self.on_ramdisk and system.is_mountpoint(self.mnt_debian)
         if self.on_ramdisk:
             self.debian_root_uuid = self.fstab_uuid(self.mnt_debian)

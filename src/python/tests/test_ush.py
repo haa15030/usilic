@@ -614,3 +614,33 @@ class UshTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ArchTest(unittest.TestCase):
+    """Arch(項目1578): -o・-p・-iをpacmanで。"""
+
+    def arch_fake(self, packages):
+        system = fake(files={'/etc/os-release': 'NAME="Arch Linux"\nID=arch\n', '/etc/issue': 'Arch Linux \\r (\\l)\n'},
+                      packages=packages)
+        return system
+
+    def test_record_excludes_kernel(self):
+        system = self.arch_fake(['base', 'linux', 'linux-headers', 'grub', 'python', 'xfce4'])
+        code, text = run(system, '-o', 'BASE.u')
+        self.assertEqual(system.files['/opt/BASE.u'], 'base\nxfce4\n')
+
+    def test_purge_and_install(self):
+        system = self.arch_fake(['base', 'xfce4', 'plasma-meta'])
+        system.files['/opt/BASE.u'] = 'base\nxfce4\n'
+        system.held_by = {}
+        run(system, '-p', 'BASE.u')
+        self.assertEqual(system.packages, ['base', 'xfce4'])
+        self.assertIn(['pacman', '-D', '--asdeps', 'plasma-meta'], system.calls)
+        self.assertIn(['pacman', '-Rns', '--noconfirm', 'plasma-meta'], system.calls)
+        system.files['/opt/JP.u'] = 'base\nfcitx5\nnothere\n'
+        system.repo = ['base', 'fcitx5']
+        code, text = run(system, '-i', 'JP.u')
+        self.assertIn('fcitx5', system.packages)
+        self.assertNotIn('nothere', system.packages)
+        self.assertIn('no candidate: nothere', text)
+

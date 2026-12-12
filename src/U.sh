@@ -2,7 +2,7 @@
 # DEBIAN区画（SSD 等のルート）を RAMDISK でマウントする /mnt/$DEBIAN と、STRAGE のイメージ等の置き場所（STRAGE/img.$DEBIAN）の名前。
 # Ubuntu は ubuntu（Debian と Ubuntu で同じ STRAGE を使っても、?GB-名前.img 等を取り違えない。Debian の土台で Ubuntu の
 # イメージを展開すると、画面が真っ暗なままだった）。LiveUSB稼働想定なら「vbox」非推奨
-readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || echo debian`
+readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || (grep -qx 'ID=arch' /etc/os-release 2>/dev/null && echo arch) || echo debian`
 readonly USR=`awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ "^/home/" {print $1; exit}' /etc/passwd` # インストーラで作ったユーザー（/home の最初の一般ユーザー）
 SH=bash	# U.sh デフォルト実行シェル
 
@@ -5046,6 +5046,14 @@ EOF
     if [ ! -f /opt/U.opt ]; then
 	echo "STRAGE=\"\"" > /opt/U.opt
 	echo "SH=$SH" >> /opt/U.opt
+    fi
+    if [ "$DEBIAN" = "arch" ]; then # Arch は Python 版だけ（2026-12-12、docs/CHANGES.md 項目1578。pacman 等はそちら）
+	if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
+	    python3 /usr/local/lib/usilic-py/ush.py $1 $2 $3 $4 $5 $6 $7 $8 $9
+	else
+	    echo "U.sh: Arch is supported only by the Python version: /usr/local/lib/usilic-py/ush.py: not exist."
+	fi
+	return
     fi
     case "$1" in # 記録だけ（STRAGE 等の準備の前）
 	-o) output_u $1 $2 $3 $4; return ;;

@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1578. **U.sh(Python版): Arch Linuxの①記録(-o・-i・-p)をpacmanで(2026-12-12)**: 直接のユーザー依頼「やりたいのはarch版レスキューUSB」「U.shもarch試用でよろしく」。Archへの対応はPython版だけに入れ、①記録→②-d→③-u→④-mの順で進める(どちらもユーザー判断、.steering/20261212-arch-ush/)。
+   - ≪Env.on_arch≫(/etc/os-releaseのID=arch)。置き場所の名前(DEBIAN)はarch。Archの/etc/issueは「Arch Linux」なのでon_ubuntuにしない。on_noneはuname -rの-archN-N・-lts・-zen等でも真。
+   - 記録は≪pacman -Qqe≫(自分で入れたもの)の1行1名前。カーネル(linux・-headers)・GRUB・efibootmgr・os-prober・python・*-ucodeは載せない(≪EXCLUDE_ARCH≫)。
+   - -pは、記録に無くて増えた分を≪pacman -D --asdeps≫で依存の印に付け直し、どこからも要らないもの(≪pacman -Qqdt≫)を≪-Rns --noconfirm≫で外すのを、減らなくなるまで10回。記録にあるものが要しているものは依存として残る。
+   - -iは、≪pacman -Slq≫に無い名前を除いて≪pacman -S --needed --noconfirm≫、全体で止まれば1つずつ。
+   - U.shは、DEBIANの判定にarchを足し、main()で≪/usr/local/bin/U≫・≪/opt/U.opt≫を書いた後、Archなら≪/usr/local/lib/usilic-py/ush.py≫へ渡して戻る(シェル版はDebian・Ubuntuのまま)。
+   - FakeSystemにpacmanを足し、ArchTest(2件)を足した。
+
 1577. **BUILD_.txt: 仮想マシンのArchでもソースは~/git/usilicへ(2026-12-12)**: 「仮想マシンで試す」の5.は≪git clone≫をホームで打って≪~/usilic≫にできていたので、Debian・Ubuntuのスクリプト(≪~/git/usilic≫)とそろえた(直接のユーザー依頼「そろえといて」)。
 
 1576. **GUI: 最初の起動のウィンドウを画面に収める(2026-12-12)**: VMwareのArchでアイコンから起動すると、「usilicウィンドウの上下がカットされててモードラインも無し」(直接のユーザー報告、≪USILICGUIDEBUG≫のログは≪window 762x900≫・18pt・40行)。最初の起動の80桁x40行(項目の2026-10-20の依頼)が、仮想マシンの小さな画面より高かった。
