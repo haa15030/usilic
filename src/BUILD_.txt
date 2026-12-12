@@ -801,8 +801,8 @@ rootはパスワードではつなげない(Archの初めの設定)ので、作�
 ⑧ビルドに要るものを入れる:㊿#
 #
 ⑫  sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf㊿#
-⑫  git clone https://github.com/haa15030/usilic.git㊿#
-⑫  cd usilic/src/cpp㊿#
+⑫  git clone https://github.com/haa15030/usilic.git ~/git/usilic㊿#
+⑫  cd ~/git/usilic/src/cpp㊿#
 ⑫  make usilic㊿#
 ⑫  make install㊿#
 #

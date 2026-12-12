@@ -375,8 +375,8 @@ sudo reboot</code></pre>
 <h3 id="s26">5. usilicのビルド</h3>
 <p>ビルドに要るものを入れる:</p>
 <pre id="k57" class="key"><code>sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf
-git clone https://github.com/haa15030/usilic.git
-cd usilic/src/cpp
+git clone https://github.com/haa15030/usilic.git ~/git/usilic
+cd ~/git/usilic/src/cpp
 make usilic
 make install</code></pre>
 <p>最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <em>sudo pacman -S --needed --noconfirm …</em> を自動で実行する(Fedoraでは <em>sudo dnf install -y --skip-unavailable …</em>、項目1574)。入れ終わって<code>df -h /</code>は<code>4.7G</code>だったので、本物のSSDの区画は10Gで足りる。</p>
@@ -932,8 +932,8 @@ sudo reboot</code></pre>
 <p class="from"><a href="#s26">5. usilicのビルド</a></p>
 <p class="lead"><a href="#k57">ビルドに要るものを入れる:</a></p>
 <pre class="key"><code>sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf
-git clone https://github.com/haa15030/usilic.git
-cd usilic/src/cpp
+git clone https://github.com/haa15030/usilic.git ~/git/usilic
+cd ~/git/usilic/src/cpp
 make usilic
 make install</code></pre>
 <h3 id="copy-s27">FreeBSD(2026-11-05、16.0-CURRENT・RTX 3050でインストールから通しで確認)</h3>

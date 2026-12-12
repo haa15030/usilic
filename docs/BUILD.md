@@ -922,8 +922,8 @@ lightdmのログイン画面でログインし、Xfceに入る。
 
 ```key
 sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf
-git clone https://github.com/haa15030/usilic.git
-cd usilic/src/cpp
+git clone https://github.com/haa15030/usilic.git ~/git/usilic
+cd ~/git/usilic/src/cpp
 make usilic
 make install
 ```
