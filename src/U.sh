@@ -382,7 +382,9 @@ readonly UNAME_R=`uname -r`
 readonly ON_WSL=`echo $UNAME_R | fgrep 'WSL'`
 readonly ON_RAMDISK=`fgrep -e 'remount-ro' /etc/fstab | fgrep /dev/ram`
 readonly ON_LINE=`ip a | grep 'inet ' | grep global`
-readonly ON_UBUNTU=`cat /etc/issue|grep -v 'Debian GNU/Linux'`
+# Arch の /etc/issue（\S{PRETTY_NAME} 〜）を Ubuntu と取り違えると、/boot/config*generic が無くて止まった（2026-12-12、
+# docs/CHANGES.md 項目1579。Arch は main の入口で Python 版へ渡すので、ここは Debian と同じ扱いで値だけ通ればよい）
+readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
 readonly ON_TORAM=`[ "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs ] && echo y` # ルートの区画をtmpfsへコピーして起動している（Ubuntu、-u で設定）
 # ディストリビューションのカーネルでSSD等の区画から起動している（Debian: 〜-amd64、Ubuntu: 〜-generic。TORAM は除く）
 if [ ! "$ON_TORAM" ]; then
