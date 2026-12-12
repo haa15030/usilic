@@ -158,8 +158,16 @@ def grub_entries(env, version, gb, base, out):
            "\tlinux\t/opt/RAM-{v}-vmlinuz root=/dev/ram0 ro u_gb={g} u_root={u} u_base=/opt/{b}\n"
            "\tinitrd\t/opt/RAM-{v}+{g}gb-loader.img\n" + INITRD_CHECK + "\tsavedefault\n}}\n").format(
         n=base, u=uuid, v=version, g=gb, b=base)
-    none = (head + "\tlinux\t/boot/vmlinuz-linux root=UUID={u} rw\n"
-            "\tinitrd\t/boot/initramfs-linux.img\n\tsavedefault\n}}\n").format(n='NONE-KERNEL', u=uuid)
+    # archinstallはEFIの区画を/bootへ(カーネルはその直下)。前はルートの区画の/boot/vmlinuz-linuxを読もうとして、
+    # NONE-KERNELで起動できなかった(項目1582)。/bootが別の区画なら、その区画のUUIDと直下のパスで
+    if system.run(['mountpoint', '-q', '/boot'])[0] == 0:
+        boot_uuid, prefix = system.output(['findmnt', '-no', 'UUID', '/boot']).strip(), ''
+    else:
+        boot_uuid, prefix = uuid, '/boot'
+    none = ("menuentry 'NONE-KERNEL' {{\n\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n\tinsmod fat\n"
+            "\tsearch --no-floppy --fs-uuid --set=root {b}\n"
+            "\tlinux\t{p}/vmlinuz-linux root=UUID={u} rw\n"
+            "\tinitrd\t{p}/initramfs-linux.img\n\tsavedefault\n}}\n").format(u=uuid, b=boot_uuid, p=prefix)
     titles = [base, 'NONE-KERNEL'] + [t for t in re.findall(r"^menuentry '(RAM-[^']*-base)'", custom, re.M)]
     custom = remove_entries(custom, titles)
     if not custom.endswith('\n'):
