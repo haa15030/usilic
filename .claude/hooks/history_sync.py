@@ -83,6 +83,11 @@ def extract_qualifying(entry: dict) -> tuple[str, str, str] | None:
         return None
     if entry.get("isMeta"):
         return None
+    # 会話が長くなった時の要約(「This session is being continued …」)。type: userで来るが人間の発言ではなく、
+    # 続くユーザーの発言と同じ話者として1つにまとめられ、「<」が要約の先頭にだけ付いていた(2026-12-12、ユーザー指摘
+    # 「HISTORY.md:104909のユーザーの発言に < が無い」)
+    if entry.get("isCompactSummary"):
+        return None
     timestamp = entry.get("timestamp")
     if not timestamp:
         return None

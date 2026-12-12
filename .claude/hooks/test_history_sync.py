@@ -77,6 +77,12 @@ class ExtractQualifyingTests(unittest.TestCase):
         e = entry(etype="user", timestamp="2026-09-19T22:00:00.000Z", text=raw)
         self.assertEqual(hs.extract_qualifying(e), ("user", "調査してほしい", "2026-09-20"))
 
+    def test_compact_summary_excluded(self):  # 2026-12-12: 要約は人間の発言ではない
+        e = entry(etype="user", timestamp="2026-09-19T22:00:00.000Z",
+                  text="This session is being continued from a previous conversation ...")
+        e["isCompactSummary"] = True
+        self.assertIsNone(hs.extract_qualifying(e))
+
     def test_task_notification_excluded(self):
         e = entry(
             etype="user",
