@@ -837,7 +837,7 @@ make test    # 任意(時間がかかる、上のmacOSの手順5参照)
 ## 仮想マシンで試す(Arch Linux)
 
 本物のSSDに区画を切る前に、仮想マシンに入れて、使う量(`df -h /`)を見る手順。
-2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを最低限まで入れて確かめた(Xfceから先はこれから)。
+2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを入れ、Xfce・usilicのビルドと最初の起動のインストールまで確かめた。
 Fedora等の他の配布も、ディスク・ネットワークの設定は同じ。
 
 ### 1. 仮想マシンを作る
@@ -914,6 +914,7 @@ sudo reboot
 ```
 
 lightdmのログイン画面でログインし、Xfceに入る。
+ここまでで`df -h /`は`3.5G`だった。
 
 ### 5. usilicのビルド
 
@@ -928,6 +929,7 @@ make install
 ```
 
 最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 *sudo pacman -S --needed --noconfirm …* を自動で実行する(Fedoraでは *sudo dnf install -y --skip-unavailable …*、項目1574)。
+入れ終わって`df -h /`は`4.7G`だったので、本物のSSDの区画は10Gで足りる。
 
 ※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。
 代わりに`/var/cache/pacman/pkg`に取ってきたパッケージがたまるので、区画を小さくする時は時々 *sudo pacman -Sc*。

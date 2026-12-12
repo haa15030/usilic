@@ -725,7 +725,7 @@ BIOSのFast Bootは元から無効だったので関係なかった)。㊿#
 仮想マシンで試す(Arch Linux)#
 #
 ⑧本物のSSDに区画を切る前に、仮想マシンに入れて、使う量(≪df -h /≫)を見る手順。
-2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを最低限まで入れて確かめた(Xfceから先はこれから)。
+2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを入れ、Xfce・usilicのビルドと最初の起動のインストールまで確かめた。
 Fedora等の他の配布も、ディスク・ネットワークの設定は同じ。㊿#
 #
 ④1. 仮想マシンを作る⊥㊿#
@@ -793,7 +793,8 @@ rootはパスワードではつなげない(Archの初めの設定)ので、作�
 ⑫  echo 'export LANG=ja_JP.UTF-8' >> ~/.xprofile㊿#
 ⑫  sudo reboot㊿#
 #
-⑧lightdmのログイン画面でログインし、Xfceに入る。㊿#
+⑧lightdmのログイン画面でログインし、Xfceに入る。
+ここまでで≪df -h /≫は≪3.5G≫だった。㊿#
 #
 ④5. usilicのビルド⊥㊿#
 #
@@ -805,7 +806,8 @@ rootはパスワードではつなげない(Archの初めの設定)ので、作�
 ⑫  make usilic㊿#
 ⑫  make install㊿#
 #
-⑧最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <i>sudo pacman -S --needed --noconfirm …</i> を自動で実行する(Fedoraでは <i>sudo dnf install -y --skip-unavailable …</i>、項目1574)。㊿#
+⑧最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <i>sudo pacman -S --needed --noconfirm …</i> を自動で実行する(Fedoraでは <i>sudo dnf install -y --skip-unavailable …</i>、項目1574)。
+入れ終わって≪df -h /≫は≪4.7G≫だったので、本物のSSDの区画は10Gで足りる。㊿#
 #
 ⑧※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。
 代わりに≪/var/cache/pacman/pkg≫に取ってきたパッケージがたまるので、区画を小さくする時は時々 <i>sudo pacman -Sc</i>。㊿#

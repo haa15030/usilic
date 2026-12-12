@@ -341,7 +341,7 @@ cd usilic/src/cpp
 make usilic
 make test    # 任意(時間がかかる、上のmacOSの手順5参照)</code></pre>
 <h2 id="s21">仮想マシンで試す(Arch Linux)</h2>
-<p>本物のSSDに区画を切る前に、仮想マシンに入れて、使う量(<code>df -h /</code>)を見る手順。2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを最低限まで入れて確かめた(Xfceから先はこれから)。Fedora等の他の配布も、ディスク・ネットワークの設定は同じ。</p>
+<p>本物のSSDに区画を切る前に、仮想マシンに入れて、使う量(<code>df -h /</code>)を見る手順。2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを入れ、Xfce・usilicのビルドと最初の起動のインストールまで確かめた。Fedora等の他の配布も、ディスク・ネットワークの設定は同じ。</p>
 <h3 id="s22">1. 仮想マシンを作る</h3>
 <p>isoは、<code>archlinux.org/download</code>の「HTTP Direct Downloads」から国内のミラー(JAIST等)を選び、<code>iso/latest/</code>の<code>archlinux-YYYY.MM.01-x86_64.iso</code>を取る(同じ所の<code>sha256sums.txt</code>で確かめられる)。</p>
 <p>新しい仮想マシンのウィザードで「後でOSをインストール」 ＞ ゲストOSは「Linux」の「その他のLinux 6.x カーネル 64ビット」 ＞ ディスク<code>20G</code>(事前に割り当てない) ＞ メモリ<code>8G</code>(ホストが少なければ4G) ＞ CD/DVDに取ったiso。</p>
@@ -371,7 +371,7 @@ sudo localectl --no-convert set-x11-keymap jp</code></pre>
 sudo locale-gen
 echo 'export LANG=ja_JP.UTF-8' &gt;&gt; ~/.xprofile
 sudo reboot</code></pre>
-<p>lightdmのログイン画面でログインし、Xfceに入る。</p>
+<p>lightdmのログイン画面でログインし、Xfceに入る。ここまでで<code>df -h /</code>は<code>3.5G</code>だった。</p>
 <h3 id="s26">5. usilicのビルド</h3>
 <p>ビルドに要るものを入れる:</p>
 <pre id="k57" class="key"><code>sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf
@@ -379,7 +379,7 @@ git clone https://github.com/haa15030/usilic.git
 cd usilic/src/cpp
 make usilic
 make install</code></pre>
-<p>最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <em>sudo pacman -S --needed --noconfirm …</em> を自動で実行する(Fedoraでは <em>sudo dnf install -y --skip-unavailable …</em>、項目1574)。</p>
+<p>最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 <em>sudo pacman -S --needed --noconfirm …</em> を自動で実行する(Fedoraでは <em>sudo dnf install -y --skip-unavailable …</em>、項目1574)。入れ終わって<code>df -h /</code>は<code>4.7G</code>だったので、本物のSSDの区画は10Gで足りる。</p>
 <p class="note">※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。代わりに<code>/var/cache/pacman/pkg</code>に取ってきたパッケージがたまるので、区画を小さくする時は時々 <em>sudo pacman -Sc</em>。</p>
 <h2 id="s27">FreeBSD(2026-11-05、16.0-CURRENT・RTX 3050でインストールから通しで確認)</h2>
 <p>Makefileは GNU make の書き方なので、FreeBSD標準の<code>make</code>ではなく<code>gmake</code>を使う。コンパイラ(clang)とncursesはベースシステムにある。</p>

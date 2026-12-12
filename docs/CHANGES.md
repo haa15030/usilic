@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1575. **BUILD_.txt: 仮想マシンのArchで、Xfce・usilicまで確かめた(2026-12-12)**: Z390UDのWin11のVMware Workstationで、Xfce(≪df -h /≫が3.5G)、usilicのビルドと、最初の起動の≪sudo pacman -S --needed --noconfirm …≫(項目1574、4.7G)まで通った。Archの区画は10Gで足りる。
+   - 最初の起動の印は≪~/.usilic/history≫が無いことなので、メニューからの起動が先に失敗して≪history≫ができると、次の起動ではインストールが置かれず「見つかりません」だけになる(≪history≫をどけて確かめた)。
+   - メニュー(アクセサリー)からの起動(≪env USILIC_ICON_LAUNCH=1 … -g≫)では、何も出なかった。≪-g≫だけなら起動する。原因はまだ調べていない。
+
 1574. **最初の起動のインストール: Fedoraのdnf・Archのpacmanに対応(2026-12-12)**: Linuxでは≪sudo apt install -y≫しか置かなかったので、Archでは失敗していた(直接のユーザー依頼「pacmanとdnfに対応させて」)。
    - パッケージ管理は、≪apt-get≫があればapt、無くて≪dnf≫があればdnf、≪pacman≫があればpacmanとみなす(C++の≪linuxPackager()≫、Pythonの≪install_offer.linux_packager()≫)。どれも無ければ今まで通りapt。
    - 名前はDebian系の名前から置き換える(≪linuxPackageName()≫・≪linux_package_name()≫)。
