@@ -105,9 +105,21 @@ def list_zfs(env, first, out):
     return parts
 
 
+# Archのパッケージの名前(項目1587、Debianの名前から)
+ARCH_PACKAGE = {'gdisk': 'gptfdisk', 'xz-utils': 'xz', 'exfat-fuse': 'exfatprogs', 'grub-pc-bin': 'grub',
+                'grub-efi-amd64-bin': 'grub'}
+
+
 def install_if_missing(env, package, out):
-    """_is_inst 名前 +: 入っていなければapt-get install。"""
+    """_is_inst 名前 +: 入っていなければapt-get install(Archはpacman -S、名前はARCH_PACKAGEで読み替える)。"""
     system = env.system
+    if getattr(env, 'on_arch', False):
+        package = ARCH_PACKAGE.get(package, package)
+        if system.run(['pacman', '-Q', package])[0] == 0:
+            return
+        out('pacman -S --needed --noconfirm ' + package)
+        system.stream(['pacman', '-S', '--needed', '--noconfirm', package], out)
+        return
     if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', package]):
         return
     out('apt-get install -y ' + package)

@@ -3388,7 +3388,7 @@ rc_local_only() { # -r)
             else
                 cd /tmp/loop0.$TMP_LABEL
                 # 起動中のRAMDISKのもの（fstab は rc.local が u_root= で書いた）とtar自身は上書きしない。イメージ自体は書き換えない
-                tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces --exclude=usr/bin/tar * | tar xfp - -C /
+                tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces --exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py * | tar xfp - -C / # usilic-py: rc.local が写した DEBIAN区画の新しいもの（項目1587）
                 cd /opt
                 _fs $LINENO umount /tmp/loop0.$TMP_LABEL
             fi

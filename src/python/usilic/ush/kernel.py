@@ -257,10 +257,13 @@ def correct_uuid(env, log, path, part_from, part_to, efi=None):
         return False
     text = (system.read_text(path) or '').replace(uuid_from, uuid_to)
     if efi:
+        # ArchはEFIの区画を/bootへ(カーネルもそこ、項目1587)
+        point = '/boot' if getattr(env, 'on_arch', False) else '/boot/efi'
         lines = [l for l in text.splitlines()
-                 if not any(m in l for m in ('/boot/efi', '/mnt/cifs', '/mnt/ext4', '/mnt/ntfs', '/mnt/exfat', '/mnt/zfs'))]
+                 if not any(m in l for m in ('/boot/efi', '/mnt/cifs', '/mnt/ext4', '/mnt/ntfs', '/mnt/exfat', '/mnt/zfs'))
+                 and not (l.split()[1:2] == [point] and not l.lstrip().startswith('#'))]
         efi_uuid = system.output(['blkid', '-c', '/dev/null', '-s', 'UUID', '-o', 'value', efi]).strip()
-        text = ''.join(l + '\n' for l in lines) + 'UUID=%s /boot/efi vfat umask=0077 0 1\n' % efi_uuid
+        text = ''.join(l + '\n' for l in lines) + 'UUID=%s %s vfat umask=0077 0 1\n' % (efi_uuid, point)
     system.write_text(path, text)  # 中身だけ書き換える(40_customの実行権を残す)
     return True
 

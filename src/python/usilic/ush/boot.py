@@ -152,9 +152,11 @@ def rc_local_only(env, log, option, out):
                 host = '%dGB-base' % gb
                 image = ''
             else:
-                # 起動中のRAMDISKのもの(fstabはrc.localがu_root=で書いた)とtar自身は上書きしない
+                # 起動中のRAMDISKのもの(fstabはrc.localがu_root=で書いた)とtar自身は上書きしない。Python版(usilic-py)も
+                # (rc.localがDEBIAN区画の新しいものを写した後なので。イメージの中のものはイメージを作った時の古いもので、
+                # 直した版を試せなかった。2026-12-12、項目1587)
                 system.shell('tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces '
-                             '--exclude=usr/bin/tar * | tar xfp - -C /', cwd=loop0)
+                             '--exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py * | tar xfp - -C /', cwd=loop0)
                 fs(env, log, 'umount', loop0)
         else:
             host = '%dGB-base' % gb
