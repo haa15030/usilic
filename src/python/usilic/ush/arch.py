@@ -72,6 +72,28 @@ WantedBy=multi-user.target
 TAR_EXCLUDE = ['home/*/git', 'home/*/.cache', 'var/cache/pacman/pkg/*', 'var/log/journal/*', 'var/tmp/*']
 
 
+# ?GB-rescueに足すもの(DebianのRESCUE_LIST「gparted gdisk」・RESCUE_LIST_NOREC「emacs-nox」のArchの名前)
+RESCUE_ARCH = ['gparted', 'gptfdisk', 'emacs-nox']
+
+
+def rescue_image(env, log, option, gb, out):
+    """?GB-rescue.img(Debianと同じsave_host、DEBIAN区画の/optへ): BASE.uの状態にRESCUE_ARCHを足して保存し、
+    U.optのNEXT?=をrescueに(RAMDISKで起動すると-rが土台の上に展開する)。できればTrue。"""
+    from .save import save_host
+    system = env.system
+    rescue = '%dGB-rescue' % gb
+    out('pacman -S --needed --noconfirm ' + ' '.join(RESCUE_ARCH))
+    if system.stream(['pacman', '-S', '--needed', '--noconfirm'] + RESCUE_ARCH, out) != 0:
+        log.add('%s: pacman -S %s: failed.' % (option, ' '.join(RESCUE_ARCH)))
+    system.run(['pacman', '-Scc', '--noconfirm'])
+    output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
+    if not save_host(env, log, option, ['rescue'], out):
+        return False
+    lines = [l for l in (system.read_text('/opt/U.opt') or '').splitlines() if not l.startswith('NEXT%d=' % gb)]
+    system.write_text('/opt/U.opt', ''.join(l + '\n' for l in lines + ['NEXT%d=%s' % (gb, rescue)]))
+    return True
+
+
 def kernel_version(system):
     """入っている配布のカーネル(pkgbaseがlinux)の版(/usr/lib/modules/版)。pacman -Syuの後は動いているものと違うことがある。"""
     found = []
@@ -225,6 +247,8 @@ def update_base_arch(env, log, option, ask, out):
         grub_entries(env, version, gb, base, out)
         out("grub-set-default '%s'" % base)
         system.run(['grub-set-default', base])
+        ok = rescue_image(env, log, option, gb, out)
+        lap('%dGB-rescue.img' % gb, out)
     install_from(env, log, 'current.u', out)  # SSDは元のとおりに
     system.run(['rm', '-f', '/opt/current.u'])
     system.run(['pacman', '-Scc', '--noconfirm'])
