@@ -722,6 +722,92 @@ BIOSのFast Bootは元から無効だったので関係なかった)。㊿#
 ⑬  make usilic㊿#
 ⑬  make test    ＃ 任意(時間がかかる、上のmacOSの手順5参照)㊿#
 #
+仮想マシンで試す(Arch Linux)#
+#
+⑧本物のSSDに区画を切る前に、仮想マシンに入れて、使う量(≪df -h /≫)を見る手順。
+2026-12-12に、Z390UDのWindows 11のVMware Workstationで、Arch Linuxを最低限まで入れて確かめた(Xfceから先はこれから)。
+Fedora等の他の配布も、ディスク・ネットワークの設定は同じ。㊿#
+#
+④1. 仮想マシンを作る⊥㊿#
+#
+⑧isoは、≪archlinux.org/download≫の「HTTP Direct Downloads」から国内のミラー(JAIST等)を選び、≪iso/latest/≫の≪archlinux-YYYY.MM.01-x86_64.iso≫を取る(同じ所の≪sha256sums.txt≫で確かめられる)。㊿#
+#
+⑧新しい仮想マシンのウィザードで「後でOSをインストール」 ＞ ゲストOSは「Linux」の「その他のLinux 6.x カーネル 64ビット」 ＞ ディスク≪20G≫(事前に割り当てない) ＞ メモリ≪8G≫(ホストが少なければ4G) ＞ CD/DVDに取ったiso。㊿#
+#
+⑧ネットワーク アダプタは<b>ブリッジ</b>(物理ネットワークに直接接続)にする。
+仮想マシンがルーターからIPアドレスをもらってLANの1台になるので、本物の機械と同じく、別の機械からsshでつなげる。
+NAT(初めの設定)だと、ホストからしかつなげない。㊿#
+#
+⑧※ブリッジが使えない所(ブリッジを通さない一部のWi-Fi等)では、NATのまま、「仮想ネットワーク エディタ」のVMnet8の「NAT 設定」 ＞ 「ポート転送」で、ホストの2222を仮想マシンの22へ転送し、ホストのファイアウォールで受信のTCP 2222を許可して、 <i>ssh -p 2222 ユーザー名@ホストのアドレス</i> でつなぐ(仮想マシンのIPが変わったら転送も直す)。㊿#
+#
+⑧※macOSのVMware Fusionは13以降を使う(8.5等の古い版は、macOS 11以降で「カーネル記号を取得できません」で起動しない)。㊿#
+#
+④2. インストール(archinstall)⊥㊿#
+#
+⑧isoから起動するとrootのプロンプトになるので、メニュー式のインストーラを起動する:㊿#
+#
+⑫  archinstall㊿#
+#
+⑩・【Locales】: 【Keyboard layout】を≪jp106≫。
+【Locale language】は<b>en_US.UTF-8のまま</b>(コンソールは漢字を表示できないので、日本語は後でXfceの中だけにする)。㊿#
+#
+⑩・【Disk configuration】: ディスク全体を使い、ファイルシステムは<b>ext4</b>。㊿#
+#
+⑩・【Profile】: <b>Minimal</b>(Xfceは後で入れる)。㊿#
+#
+⑩・【Network configuration】: 「Copy ISO network configuration」かNetworkManager(選ばないと、入れた後にネットにつながらない)。㊿#
+#
+⑩・【Authentication】 ＞ 【User account】 ＞ 「Add a user」: ユーザーを作り、「Should … be a superuser (sudo)?」に<i>yes</i>。
+同じ所の【Root password】も決めておく。㊿#
+#
+⑧一番上の【Archinstall language】はインストーラ自身の表示の言語で、Englishのままでよい。
+入れ終わったら再起動する。㊿#
+#
+⑧最低限の状態で≪df -h /≫は≪2.0G≫だった。㊿#
+#
+④3. ssh⊥㊿#
+#
+⑧sshのサーバーは入っていないので、仮想マシンの画面で入れる:㊿#
+#
+⑫  sudo pacman -S --needed openssh㊿#
+⑫  sudo systemctl enable --now sshd㊿#
+⑫  ip -4 a㊿#
+#
+⑧≪inet≫のアドレスへ、別の機械から <i>ssh ユーザー名@アドレス</i> でつなぐ。
+rootはパスワードではつなげない(Archの初めの設定)ので、作ったユーザーでつないで≪sudo≫を使う。㊿#
+#
+④4. Xfce⊥㊿#
+#
+⑫  sudo pacman -Syu㊿#
+⑫  sudo pacman -S --needed xorg-server xfce4 xfce4-terminal lightdm lightdm-gtk-greeter noto-fonts-cjk ttf-dejavu open-vm-tools gtkmm3㊿#
+⑫  sudo systemctl enable lightdm vmtoolsd vmware-vmblock-fuse㊿#
+⑫  sudo localectl --no-convert set-x11-keymap jp㊿#
+#
+⑧≪xfce4≫はグループで、「Enter a selection (default=all)」はそのまま<i>Enter</i>。
+≪open-vm-tools≫・≪gtkmm3≫は、画面の大きさの自動調整とホストとのコピー・貼り付けのため。㊿#
+#
+⑧日本語のロケールを作る(≪/etc/locale.gen≫の≪＃ja_JP.UTF-8 UTF-8≫の≪＃≫を外す):㊿#
+#
+⑫  sudo sed -i 's/^＃ja_JP.UTF-8/ja_JP.UTF-8/' /etc/locale.gen㊿#
+⑫  sudo locale-gen㊿#
+⑫  echo 'export LANG=ja_JP.UTF-8' >> ~/.xprofile㊿#
+⑫  sudo reboot㊿#
+#
+⑧lightdmのログイン画面でログインし、Xfceに入る。㊿#
+#
+④5. usilicのビルド⊥㊿#
+#
+⑧usilicの最初の起動のインストール(Linuxでは≪apt≫)はArchの≪pacman≫に対応していないので、要るものを手で入れる:㊿#
+#
+⑫  sudo pacman -S --needed base-devel git pkgconf sdl2 sdl2_ttf groff mg texinfo 7zip w3m fontconfig㊿#
+⑫  git clone https://github.com/haa15030/usilic.git㊿#
+⑫  cd usilic/src/cpp㊿#
+⑫  make usilic㊿#
+⑫  make install㊿#
+#
+⑧※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。
+代わりに≪/var/cache/pacman/pkg≫に取ってきたパッケージがたまるので、区画を小さくする時は時々 <i>sudo pacman -Sc</i>。㊿#
+#
 FreeBSD(2026-11-05、16.0-CURRENT・RTX 3050でインストールから通しで確認)#
 #
 ⑧Makefileは GNU make の書き方なので、FreeBSD標準の≪make≫ではなく≪gmake≫を使う。

@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1573. **BUILD_.txt: 「仮想マシンで試す(Arch Linux)」節を足す(2026-12-12)**: 本物のSSDに区画を切る前に、仮想マシンで使う量(≪df -h /≫)を見るための手順。LinuxとFreeBSDの章の間に置いた。
+   - Z390UDのWin11のVMware Workstationで、Archを最低限まで入れて確かめた(≪df -h /≫は2.0G)。Xfceから先はまだ確かめていない。
+   - ネットワークはブリッジにした(ユーザー判断)。本物の機械と同じく別の機械(mini)からsshでつなげ、設定はアダプタ1か所だけで、ホストの違いが出にくいため。NATのポート転送は※で触れるだけ。
+   - archinstall 3.xでは、ユーザーは【Authentication】の中。【Locale language】はコンソールのためen_US.UTF-8のまま。
+   - macOSのFusion 8.5.10は、macOS 11以降ではカーネル拡張を読めず「カーネル記号を取得できません」で動かないので、13以降を使う、と※に書いた。
+   - usilicの最初の起動のインストールはLinuxでは≪sudo apt install≫だけで、Archの≪pacman≫には対応していないので、要るものは手で入れる形にした。
+
 1572. **BUILD_.txt: HELPから構築の話を移す(2026-12-12)**: HELPの「必要なソフトウェア」にあった構築の手順のうち、BUILDに無かったものを移した。HELP側(src/HELP_.txt、ユーザーがPastEndから写したもの)からは消した。
    - macOS: 更新の後に≪invalid active developer path≫で止まる時は≪xcode-select --install≫で入れ直す、≪xcode-select -p≫でパスが出なければ入っていない(解説へ)。
    - FreeBSD(注意点): wheelに入っていないと≪su≫は「Sorry」になる。rootのパスワードを設定し忘れた時のSingle userでの直し方。
