@@ -399,7 +399,8 @@ def desktop_arch(env, log, option, ask, out):
     system.run(['systemctl', 'enable', '--force', dm])  # 前のディスプレイマネージャのリンクを置き換える
     out('systemctl set-default graphical.target')
     system.run(['systemctl', 'set-default', 'graphical.target'])
-    system.run(['pacman', '-Scc', '--noconfirm'])
+    from .packages import pacman_clean
+    pacman_clean(system)
     log.add('%s: %s' % (option, name))
     log.add("%s: 'sudo systemctl isolate graphical.target' (or reboot) to start it." % option)
 

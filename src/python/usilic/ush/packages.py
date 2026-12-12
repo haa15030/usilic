@@ -146,6 +146,12 @@ def purge_to(env, log, record_name, out):
     return True
 
 
+def pacman_clean(system):
+    """pacmanのダウンロードしたパッケージ(/var/cache/pacman/pkg)を消す。「pacman -Scc --noconfirm」は「全部消すか [y/N]」の
+    既定のNを選んで何も消さなかった(仮想マシンのUSBに1.5GB残っていた、項目1588)。"""
+    system.shell('rm -f /var/cache/pacman/pkg/*')
+
+
 def _purge_to_arch(env, log, record_name, record, out):
     """Archの-p: 記録に無くて自分で入れたものを、依存の印に付け直し(pacman -D --asdeps)、どこからも要らなくなったもの
     (pacman -Qqdtt)を外す(-Rns)。減らなくなるまで10回。記録にあるものが要しているものは、依存として残る(dpkgの

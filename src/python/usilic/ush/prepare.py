@@ -70,7 +70,8 @@ def _prepare_arch(env, log, out):
         if on_line(env):
             out('pacman -Syu --noconfirm')
             system.stream(['pacman', '-Syu', '--noconfirm'], out)
-            system.run(['pacman', '-Scc', '--noconfirm'])
+            from .packages import pacman_clean
+            pacman_clean(system)
         output_u(env, log, ['DEBIAN.u'], out)
 
 

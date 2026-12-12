@@ -49,6 +49,76 @@ def unmount_disk(env, log, disk):
             fs(env, log, 'umount', point)
 
 
+def dd_root(env, log, option, root, root_part, out):
+    """DEBIAN区画rootを区画ごとroot_partへdd(先頭の4MiBは最後に書き、すぐUUIDを変える)。できればTrue。"""
+    system = env.system
+    out('dd if=/dev/zero of=%s bs=4M count=1 conv=fsync' % root_part)  # 前に途中で止まった時の残り
+    system.run(['dd', 'if=/dev/zero', 'of=' + root_part, 'bs=4M', 'count=1', 'conv=fsync'])
+    out('dd if=%s of=%s bs=4M skip=1 seek=1 conv=fsync status=progress' % (root, root_part))
+    error = ''
+    # status=progressは\rで同じ行を書き換えるので、1行ずつ読むstreamでは終わるまで出ない。端末へそのまま(2026-12-01)
+    if system.interactive(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'skip=1', 'seek=1', 'conv=fsync',
+                           'status=progress']) != 0:
+        error = 'dd failed.'
+    else:
+        out('dd if=%s of=%s bs=4M count=1 conv=fsync; tune2fs -U random %s' % (root, root_part, root_part))
+        if system.run(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'count=1', 'conv=fsync'])[0] == 0:
+            system.shell('echo y | tune2fs -U random ' + root_part)  # 確かめ(e2fsck)は後
+            system.stream(['e2fsck', '-f', '-p', root_part], out)
+            out('resize2fs ' + root_part)
+            system.stream(['resize2fs', root_part], out)
+        else:
+            error = 'dd failed (first 4MiB).'
+    if error:
+        out('%s: %s' % (option, error))
+        log.add('%s: %s' % (option, error))
+        return False
+    return True
+
+
+def copy_root_files(env, log, option, src, root_part, out):
+    """srcにroでマウントしたDEBIAN区画を、mkfs.ext4したroot_partへファイルごと(tar、ACL・拡張属性も)。?GB-*.BAK.*は
+    写さない。srcは外す。できればTrue(項目1588)。"""
+    system = env.system
+    dst = env.tmp + '/dst'
+    out('mkfs.ext4 -q -F ' + root_part)
+    system.run(['mkfs.ext4', '-q', '-F', root_part])
+    system.makedirs(dst)
+    if not fs(env, log, 'mount', root_part, dst):
+        fs(env, log, 'umount', src)
+        return False
+    command = ("tar -C %s --xattrs --acls --numeric-owner --exclude='./opt/*.BAK.*' --exclude='./lost+found' -cf - . "
+               "| tar -C %s --xattrs --acls --numeric-owner -xpf -" % (src, dst))
+    out(command)
+    errors = env.tmp + '/tar.err'
+    code = system.shell(command + ' 2>' + errors)[0]
+    error_text = (system.read_text(errors) or '').strip()
+    out(system.output(['df', '-h', dst]).rstrip('\n'))
+    fs(env, log, 'umount', dst)
+    fs(env, log, 'umount', src)
+    if code != 0:
+        message = '%s: tar %s -> %s failed. %s' % (option, src, root_part, error_text)
+        out(message)
+        log.add(message)
+        return False
+    return True
+
+
+def _used_kb(system, path):
+    """pathの区画の使用量(KB、df)。"""
+    try:
+        return int(system.output(['df', '-k', path]).splitlines()[1].split()[2])
+    except (IndexError, ValueError):
+        return 0
+
+
+def _du_glob_kb(system, pattern):
+    """patternに合うものの合計(KB、du)。無ければ0。"""
+    _, text = system.shell('du -skc %s 2>/dev/null | tail -n1 | cut -f1' % pattern)
+    words = text.split()
+    return int(words[-1]) if words and words[-1].isdigit() else 0
+
+
 def make_usb(env, log, option, args, ask, out):
     system = env.system
     if not env.on_ramdisk:
@@ -83,13 +153,30 @@ def make_usb(env, log, option, args, ask, out):
         return False
     root_kb = int(env.conf('ROOT_GB', '14') or 14) * 1024 * 1024
     source_kb = _size(system, root) // 1024
-    if source_kb > root_kb:  # 区画ごとddで写すので、ルートはDEBIAN区画より小さくできない
-        root_kb = (source_kb + 2047) // 1024 * 1024
     disk_size = _size(system, disk)
     # EFIの区画: Debianは100MiB。Archはカーネル・initramfs(どの機械でも起動できるautodetect無しは100MB超)・grubが
     # 入るので1GiB(archinstallと同じ。100MiBでは「No space left on device」、項目1587)
     efi_mib = 1024 if env.on_arch else 100
-    if disk_size < (source_kb + (efi_mib + 3) * 1024) * 1024:  # 足りなければ、消す前にやめる(EFI・BIOS boot・GPTの分)
+    avail_kb = disk_size // 1024 - (efi_mib + 3) * 1024  # EFI・BIOS boot・GPTの分を除いた残り
+    # DEBIAN区画がROOT_GBより大きければ、区画ごとddではなくファイルごと(tar)写す。中身が入ればいい(2026-12-12、直接の
+    # ユーザー指摘「16G-USBメモリには収まりそうに無い？」: archinstallでディスク全体を使ったArchのルートは19GBで、
+    # ddでは16GBのUSBメモリ(14.4〜14.9GiB)に入らなかった。項目1588)。?GB-*.BAK.*(-uの前のrescueの控え)は写さない
+    copy_files = source_kb > root_kb
+    src = env.tmp + '/src'
+    if copy_files:
+        system.makedirs(src)
+        if not fs(env, log, 'mount', '-o', 'ro', root, src):
+            return False
+        used_kb = _used_kb(system, src) - _du_glob_kb(system, src + '/opt/*.BAK.*')
+        need_kb = used_kb * 11 // 10 + 256 * 1024  # ext4の管理の分と余裕
+        out('%s: %dMiB, used %dMiB (without *.BAK.*) -> copy files (tar)'
+            % (root, source_kb // 1024, used_kb // 1024))
+        if need_kb > avail_kb:  # 足りなければ、消す前にやめる
+            fs(env, log, 'umount', src)
+            log.add('%s: %s: too small for %s (used %dMiB).' % (option, disk, root, used_kb // 1024))
+            return False
+        root_kb = max(min(root_kb, avail_kb), need_kb) // 1024 * 1024
+    elif disk_size < (source_kb + (efi_mib + 3) * 1024) * 1024:  # 足りなければ、消す前にやめる
         log.add('%s: %s: too small for %s (%dMiB).' % (option, disk, root, source_kb // 1024))
         return False
     if disk_size < (root_kb + (efi_mib + 1 + 512) * 1024) * 1024:
@@ -104,6 +191,8 @@ def make_usb(env, log, option, args, ask, out):
     else:
         out('-> %s1:EFI(%dMiB) %s2:BIOS boot(1MiB) %s:/(rest)' % (disk, efi_mib, disk, root_part))
     if ask('Erase %s and copy %s? (Y/N): ' % (disk, root), 'N').strip() not in ('Y', 'y'):
+        if copy_files:
+            fs(env, log, 'umount', src)
         return False
     install_if_missing(env, 'gdisk', out)
     install_if_missing(env, 'dosfstools', out)
@@ -119,29 +208,13 @@ def make_usb(env, log, option, args, ask, out):
         return False
     system.run(['udevadm', 'settle'])
     system.sleep(2)
-    if _size(system, root) > _size(system, root_part):
+    if not copy_files and _size(system, root) > _size(system, root_part):
         log.add('%s: %s is smaller than %s.' % (option, root_part, root))
         return False
-    out('dd if=/dev/zero of=%s bs=4M count=1 conv=fsync' % root_part)  # 前に途中で止まった時の残り
-    system.run(['dd', 'if=/dev/zero', 'of=' + root_part, 'bs=4M', 'count=1', 'conv=fsync'])
-    out('dd if=%s of=%s bs=4M skip=1 seek=1 conv=fsync status=progress' % (root, root_part))
-    error = ''
-    # status=progressは\rで同じ行を書き換えるので、1行ずつ読むstreamでは終わるまで出ない。端末へそのまま(2026-12-01)
-    if system.interactive(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'skip=1', 'seek=1', 'conv=fsync',
-                           'status=progress']) != 0:
-        error = 'dd failed.'
-    else:
-        out('dd if=%s of=%s bs=4M count=1 conv=fsync; tune2fs -U random %s' % (root, root_part, root_part))
-        if system.run(['dd', 'if=' + root, 'of=' + root_part, 'bs=4M', 'count=1', 'conv=fsync'])[0] == 0:
-            system.shell('echo y | tune2fs -U random ' + root_part)  # 確かめ(e2fsck)は後
-            system.stream(['e2fsck', '-f', '-p', root_part], out)
-            out('resize2fs ' + root_part)
-            system.stream(['resize2fs', root_part], out)
-        else:
-            error = 'dd failed (first 4MiB).'
-    if error:
-        out('%s: %s' % (option, error))
-        log.add('%s: %s' % (option, error))
+    if copy_files:
+        if not copy_root_files(env, log, option, src, root_part, out):
+            return False
+    elif not dd_root(env, log, option, root, root_part, out):
         return False
     system.stream(['e2fsck', '-f', '-p', root_part], out)
     out('mkfs.vfat -F 32 -n EFI ' + efi_part)

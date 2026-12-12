@@ -12,7 +12,7 @@ RAMDISKで起動すると、土台の中のrc.local(rc-local.service)がush.py -
 import re
 
 from .fs import fs
-from .packages import install_from, output_u, purge_to
+from .packages import install_from, output_u, pacman_clean, purge_to
 
 U_BASE_DIR = '/etc/u-base'
 
@@ -85,7 +85,7 @@ def rescue_image(env, log, option, gb, out):
     out('pacman -S --needed --noconfirm ' + ' '.join(RESCUE_ARCH))
     if system.stream(['pacman', '-S', '--needed', '--noconfirm'] + RESCUE_ARCH, out) != 0:
         log.add('%s: pacman -S %s: failed.' % (option, ' '.join(RESCUE_ARCH)))
-    system.run(['pacman', '-Scc', '--noconfirm'])
+    pacman_clean(system)
     output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
     if not save_host(env, log, option, ['rescue'], out):
         return False
@@ -228,7 +228,7 @@ def update_base_arch(env, log, option, ask, out):
     if system.stream(['pacman', '-Syu', '--needed', '--noconfirm', 'python', 'xz', 'lz4', 'grub', 'inetutils'], out) != 0:
         log.add('%s: pacman -Syu: failed.' % option)
         return False
-    system.run(['pacman', '-Scc', '--noconfirm'])
+    pacman_clean(system)
     version = kernel_version(system)
     if not version:
         log.add('%s: /usr/lib/modules/*/pkgbase (linux): not found.' % option)
@@ -251,7 +251,7 @@ def update_base_arch(env, log, option, ask, out):
         lap('%dGB-rescue.img' % gb, out)
     install_from(env, log, 'current.u', out)  # SSDは元のとおりに
     system.run(['rm', '-f', '/opt/current.u'])
-    system.run(['pacman', '-Scc', '--noconfirm'])
+    pacman_clean(system)
     lap('done', out)
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))
     if ok:
