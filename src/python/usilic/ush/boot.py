@@ -51,6 +51,10 @@ def start_rc(env, out, log):
             continue
         if code != 0 and message.strip():
             errors.append(message.strip())
+    # イメージで足したソケット(enabled_unitsはサービスだけ)。Archのpolkitはパスワードの照合がpolkit-agent-helper.socketに
+    # なっていて、起動していないとgpartedがパスワードを聞く画面を一瞬出して終わった(項目1594)
+    out('systemctl start sockets.target')
+    system.run(['systemctl', 'start', '--no-block', 'sockets.target'])
     if system.exists(conf):
         out('systemctl start NetworkManager.service')
         system.run(['systemctl', 'start', '--no-block', 'NetworkManager.service'])

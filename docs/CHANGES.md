@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1594. **U.sh(Python版): ArchのRAMDISKでgpartedがパスワードを聞く画面を一瞬出して終わった(2026-12-13)**。直接のユーザー報告「Archではウィンドウがブレるような動きが一瞬出て起動しない」。Archのpolkitは、パスワードの照合(polkit-agent-helper-1)がsetuidではなくpolkit-agent-helper.socketの待ち受けになっている。-r(boot.start_rc)はイメージで足したサービスは起動するがソケットは起動しないので、待ち受けが無く、すぐ認証に失敗していた。Fedoraはsetuidのままなので起きない。
+   - start_rcでNetworkManagerの前に`systemctl start --no-block sockets.target`(有効なソケットのうち動いていないものだけが起動する)。
+   - 確かめたこと: ArchのRAMDISKでソケットを止めてから同じコマンドで起動し、Xfceの端末からgpartedを起動すると、パスワードを聞く画面が出たままになる。起動の時の-rを通しての確認は、次に-uでイメージを作り直した時。test_ush 49件OK。
+
 1593. **U.sh(Python版): Arch・Fedoraの4GB-rescueをDebian・Ubuntuと同じ形に(2026-12-13)**。直接のユーザー依頼「できればubuntuやdebianと同じ形のrescueにして欲しいんだが。レスキュー用途ならbaseだけで充分だけど、それじゃ面白くないんで」。それまではgparted・gdisk・emacsだけの文字の画面だった。
    - **tools/setup-debian.sh**: Fedora(dnf、弱い依存は入れないのでXfceの部品も1つずつ)・Arch(pacman)でも使えるようにした。言語はlocalectl set-locale、キーボードはlocalectl set-x11-keymap(jpの時だけ)。パスワードを聞く画面はFedoraがxfce-polkit(無いとdnfがgnome-shellを選ぶ)、Archがpolkit-gnome(自動起動の設定が付いてこないので書く)。純正nvidiaは入れない(GPUの段は飛ばす)。lightdmはenable --force。
    - **rescue.py(新規)**: -uのrescueは、そのスクリプトの環境(Xfce・日本語入力・firefox・mpv・ビルドしたusilic)から、ビルドにだけ要るもの(BASE.uにあるものは除く)を外し、gparted・gdisk・emacsを足して保存する。終わると、前からデスクトップがあったSSDは元の記録(current.u)とディスプレイマネージャに戻し、無かったSSDはDebianと同じくこの環境のまま残す。
