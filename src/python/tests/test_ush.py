@@ -616,6 +616,41 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class FedoraTest(unittest.TestCase):
+    """Fedora(項目1589): -o・-p・-iをrpm・dnfで。"""
+
+    def fedora_fake(self, packages):
+        return fake(files={'/etc/os-release': 'NAME="Fedora Linux"\nID=fedora\n', '/etc/issue': '\\S\nKernel \\r on \\m (\\l)\n'},
+                    packages=packages)
+
+    def test_env(self):
+        from usilic.ush.env import Env
+        system = self.fedora_fake(['bash'])
+        system.files.pop('/opt/U.sh', None)  # 試験用のものはDEBIAN=debian
+        env = Env(system, uname='7.3.8-300.fc45.x86_64')
+        self.assertEqual((env.debian, env.on_fedora, env.on_arch, env.on_ubuntu), ('fedora', True, False, False))
+
+    def test_record_excludes_kernel(self):
+        system = self.fedora_fake(['kernel', 'kernel-core', 'kernel-modules-core', 'kernel-headers', 'grub2-pc', 'shim-x64',
+                                   'gpg-pubkey', 'python3', 'python3-libs', 'python3-dbus', 'bash', 'bash'])
+        run(system, '-o', 'BASE.u')
+        self.assertEqual(system.files['/opt/BASE.u'], 'bash\nkernel-headers\npython3-dbus\n')
+
+    def test_purge_and_install(self):
+        system = self.fedora_fake(['bash', 'gtk3', 'lightdm', 'newlib', 'kernel-core'])
+        system.files['/opt/BASE.u'] = 'bash\n'
+        system.needed = {'newlib': 'bash-5'}  # 更新で、残す側が要するようになったもの
+        code, text = run(system, '-p', 'BASE.u')
+        self.assertIn(['dnf', 'remove', '-y', '--no-autoremove', 'gtk3', 'lightdm'], system.calls)
+        self.assertEqual(system.packages, ['bash', 'newlib', 'kernel-core'])
+        self.assertIn('newlib is needed by bash-5', text)
+        system.files['/opt/JP.u'] = 'bash\nfcitx5\nnothere\n'
+        system.repo = ['bash', 'fcitx5']
+        code, text = run(system, '-i', 'JP.u')
+        self.assertIn('fcitx5', system.packages)
+        self.assertIn('not installed: nothere', text)
+
+
 class ArchTest(unittest.TestCase):
     """Arch(項目1578): -o・-p・-iをpacmanで。"""
 

@@ -2,7 +2,7 @@
 # DEBIAN区画（SSD 等のルート）を RAMDISK でマウントする /mnt/$DEBIAN と、STRAGE のイメージ等の置き場所（STRAGE/img.$DEBIAN）の名前。
 # Ubuntu は ubuntu（Debian と Ubuntu で同じ STRAGE を使っても、?GB-名前.img 等を取り違えない。Debian の土台で Ubuntu の
 # イメージを展開すると、画面が真っ暗なままだった）。LiveUSB稼働想定なら「vbox」非推奨
-readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || (grep -qx 'ID=arch' /etc/os-release 2>/dev/null && echo arch) || echo debian`
+readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || (grep -qx 'ID=arch' /etc/os-release 2>/dev/null && echo arch) || (grep -qx 'ID=fedora' /etc/os-release 2>/dev/null && echo fedora) || echo debian`
 readonly USR=`awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ "^/home/" {print $1; exit}' /etc/passwd` # インストーラで作ったユーザー（/home の最初の一般ユーザー）
 SH=bash	# U.sh デフォルト実行シェル
 
@@ -394,12 +394,12 @@ readonly NETWORK_MANAGER_CONF=/etc/NetworkManager/NetworkManager.conf
 readonly NUMERATOR=11 # $NUMERATOR * ｢ルートファイルシステムサイズ｣ / 10 -> ｢同システム.img｣サイズ
 readonly DISPLAY_MANAGER_LIST="lightdm sddm gdm3 wdm xdm"
 readonly UNAME_R=`uname -r`
-readonly ON_WSL=`echo $UNAME_R | fgrep 'WSL'`
-readonly ON_RAMDISK=`fgrep -e 'remount-ro' /etc/fstab | fgrep /dev/ram`
+readonly ON_WSL=`echo $UNAME_R | grep -F 'WSL'`
+readonly ON_RAMDISK=`grep -F -e 'remount-ro' /etc/fstab | grep -F /dev/ram`
 readonly ON_LINE=`ip a | grep 'inet ' | grep global`
 # Arch の /etc/issue（\S{PRETTY_NAME} 〜）を Ubuntu と取り違えると、/boot/config*generic が無くて止まった（2026-12-12、
 # docs/CHANGES.md 項目1579。Arch は main の入口で Python 版へ渡すので、ここは Debian と同じ扱いで値だけ通ればよい）
-readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
+readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && [ "$DEBIAN" != "fedora" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
 readonly ON_TORAM=`[ "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs ] && echo y` # ルートの区画をtmpfsへコピーして起動している（Ubuntu、-u で設定）
 # ディストリビューションのカーネルでSSD等の区画から起動している（Debian: 〜-amd64、Ubuntu: 〜-generic。TORAM は除く）
 if [ ! "$ON_TORAM" ]; then
@@ -1120,7 +1120,7 @@ _unmount_part() {
     local _partition _PART=$1
 
     cd /opt
-    fgrep $_PART /etc/mtab | awk '{print $1}' | \
+    grep -F $_PART /etc/mtab | awk '{print $1}' | \
 	while read _partition
 	do
 	    _fs $LINENO umount $_partition
@@ -1939,7 +1939,7 @@ _base_more() { # /opt/$1.gz（RAM の土台、xz）と同じ中身を、RAM_BASE
 
     for _c in bz2 zst lz4
     do
-        if [ ! "`echo \" $RAM_BASE_MORE \" | fgrep \" $_c \"`" ] && [ -f /opt/$1.$_c ]; then
+        if [ ! "`echo \" $RAM_BASE_MORE \" | grep -F \" $_c \"`" ] && [ -f /opt/$1.$_c ]; then
             echo "rm -f /opt/$1.$_c (not in RAM_BASE_MORE)"
             rm -f /opt/$1.$_c
         fi
@@ -2531,7 +2531,7 @@ make_usb() { # -m)
     _fs $LINENO umount $MNT_DEBIAN
     _unmount_part $_SRC_DISK
     _unmount_part $_DST_DISK
-    if mountpoint -q $MNT_DEBIAN || [ "`fgrep $_DST_DISK /etc/mtab`" ]; then
+    if mountpoint -q $MNT_DEBIAN || [ "`grep -F $_DST_DISK /etc/mtab`" ]; then
         echo "$1: $MNT_DEBIAN or $_DST_DISK: Busy. : $LINENO" >> /tmp/log.$TMP_LABEL
         # 写す前に外せない時、$MNT_DEBIAN の中にいるもの（2026-11-26、直接のユーザー依頼: -v の後に /mnt/ubuntu で
         # シェルを開いてマウントを保っていると、ここで止まる）
@@ -3169,7 +3169,7 @@ _start_rc() { # next_host でホストイメージを展開した後、systemd �
 	echo "systemctl stop networking.service"
 	systemctl stop networking.service 2>/dev/null
 	sed -i /etc/network/interfaces -e "s/allow-hotplug/#allow-hotplug/" -e "s/iface/#iface/" -e "s/#iface lo/iface lo/"
-	if [ "`fgrep 'managed=false' $NETWORK_MANAGER_CONF`" ]; then
+	if [ "`grep -F 'managed=false' $NETWORK_MANAGER_CONF`" ]; then
 	    sed -i $NETWORK_MANAGER_CONF -e "s/managed=false/managed=true/"
 	fi
 	systemctl enable NetworkManager.service 2>/dev/null
@@ -3229,7 +3229,7 @@ _tmp_debian() {
 	return
     fi
     if [ ! "$DEBIAN_ROOT_UUID" ]; then
-	DEBIAN_ROOT_UUID=`fgrep -e 'remount-ro' /etc/fstab | awk -F= '{print $2}' | awk '{print $1}'`
+	DEBIAN_ROOT_UUID=`grep -F -e 'remount-ro' /etc/fstab | awk -F= '{print $2}' | awk '{print $1}'`
     fi
     echo "mkdir /tmp/$DEBIAN.$TMP_LABEL"
     mkdir /tmp/$DEBIAN.$TMP_LABEL
@@ -3252,10 +3252,10 @@ _tmp_debian() {
     if [ ! "$1" ] || [ "$1" = "+" ]; then
 	echo "mkdir etc"
 	mkdir etc
-	echo 'fgrep -ve /mnt/debian -ve $MNT_DEBIAN -ve /boot/efi -ve /mnt/ext4 -ve /mnt/ntfs -ve /mnt/exfat -ve /mnt/zfs /etc/fstab | awk (/ -> /dev/ram, swap file -> #) > etc/fstab'
+	echo 'grep -F -ve /mnt/debian -ve $MNT_DEBIAN -ve /boot/efi -ve /mnt/ext4 -ve /mnt/ntfs -ve /mnt/exfat -ve /mnt/zfs /etc/fstab | awk (/ -> /dev/ram, swap file -> #) > etc/fstab'
 	# ルートの行は「/dev/ram / ext4 errors=remount-ro」（ON_RAMDISK はこれで見分ける。Ubuntu の fstab は /dev/disk/by-uuid/〜 で
 	# errors=remount-ro も無い）。ルートの区画の中のスワップファイル（Ubuntu の /swap.img）は RAMDISK に無いので外す
-	fgrep -ve /mnt/debian -ve $MNT_DEBIAN -ve /boot/efi -ve /mnt/ext4 -ve /mnt/ntfs -ve /mnt/exfat -ve /mnt/zfs /etc/fstab | \
+	grep -F -ve /mnt/debian -ve $MNT_DEBIAN -ve /boot/efi -ve /mnt/ext4 -ve /mnt/ntfs -ve /mnt/exfat -ve /mnt/zfs /etc/fstab | \
 	    awk '$1 !~ /^#/ && $2 == "/" {print "/dev/ram / ext4 errors=remount-ro 0 1"; next} $1 ~ /^\// && $1 !~ /^\/dev\// && $3 == "swap" {print "#" $0; next} {print}' > etc/fstab
 	echo 'echo "UUID=$DEBIAN_ROOT_UUID $MNT_DEBIAN ext4 rw,noauto	    0 1" >> etc/fstab'
 	echo "UUID=$DEBIAN_ROOT_UUID $MNT_DEBIAN ext4 rw,noauto	    0 1" >> etc/fstab
@@ -3434,7 +3434,7 @@ _save_host() {
     _fs $LINENO mount $mnt_strage
     if [ "$ON_UBUNTU" ] && [ ! "$ON_RAMDISK" ] && [ ! "$ON_NONE" ]; then
         _new_host=`hostname`
-        if [ ! "`echo $_new_host|fgrep ${RAMDISK_GB}GB`" ]; then
+        if [ ! "`echo $_new_host|grep -F ${RAMDISK_GB}GB`" ]; then
             _new_host=${RAMDISK_GB}GB-$_new_host
         fi
         if [ "$2" = "+" ]; then
@@ -3474,7 +3474,7 @@ _save_host() {
     fi
     echo "HOST:$_new_host"
     _fs $LINENO umount /usr/src
-    if [ "`fgrep /usr/src /etc/mtab`" ]; then
+    if [ "`grep -F /usr/src /etc/mtab`" ]; then
         echo "$1: /usr/src: Busy. : $LINENO" >> /tmp/log.$TMP_LABEL
         return
     fi
@@ -4058,7 +4058,7 @@ EOF
     fi
     echo "dracut --force --kver $UNAME_R"
     dracut --force --kver $UNAME_R || return
-    if [ ! "`fgrep "menuentry 'TORAM'" /etc/grub.d/40_custom`" ]; then # tmpfs で起動する項目（/boot/vmlinuz は最新のカーネル）
+    if [ ! "`grep -F "menuentry 'TORAM'" /etc/grub.d/40_custom`" ]; then # tmpfs で起動する項目（/boot/vmlinuz は最新のカーネル）
         cat <<EOF >> /etc/grub.d/40_custom
 menuentry 'TORAM' {
 	insmod part_gpt
@@ -4600,7 +4600,7 @@ update_base() { # -u)
     fi
     _fs $LINENO umount /usr/src
     _fs $LINENO mount $mnt_strage
-    if [ ! "`fgrep NONE-KERNEL /etc/grub.d/40_custom`" ]; then
+    if [ ! "`grep -F NONE-KERNEL /etc/grub.d/40_custom`" ]; then
         cat <<EOF >> /etc/grub.d/40_custom
 menuentry 'NONE-KERNEL' {
 	insmod part_gpt
@@ -4943,11 +4943,11 @@ verbose() { # -v)
     if [ "$mnt_strage" ] && [ "$mnt_strage" != "$MNT_DEBIAN" ]; then
 	mkdir -p $mnt_strage
 	if [ "$UUID" ] && [ "$mnt_strage" != "/mnt/zfs" ]; then
-	    if [ ! "`fgrep $mnt_strage /etc/mtab`" ]; then
+	    if [ ! "`grep -F $mnt_strage /etc/mtab`" ]; then
 		_fs $LINENO mount -o rw UUID=$UUID $mnt_strage
 	    fi
 	else
-	    if [ ! "`fgrep $mnt_strage /etc/mtab`" ]; then
+	    if [ ! "`grep -F $mnt_strage /etc/mtab`" ]; then
 		_fs $LINENO mount $mnt_strage
 	    fi
 	fi
@@ -5064,11 +5064,11 @@ EOF
 	echo "STRAGE=\"\"" > /opt/U.opt
 	echo "SH=$SH" >> /opt/U.opt
     fi
-    if [ "$DEBIAN" = "arch" ]; then # Arch は Python 版だけ（2026-12-12、docs/CHANGES.md 項目1578。pacman 等はそちら）
+    if [ "$DEBIAN" = "arch" ] || [ "$DEBIAN" = "fedora" ]; then # Arch・Fedora は Python 版だけ（docs/CHANGES.md 項目1578・1589。pacman・dnf はそちら）
 	if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
 	    python3 /usr/local/lib/usilic-py/ush.py $1 $2 $3 $4 $5 $6 $7 $8 $9
 	else
-	    echo "U.sh: Arch is supported only by the Python version: /usr/local/lib/usilic-py/ush.py: not exist."
+	    echo "U.sh: $DEBIAN is supported only by the Python version: /usr/local/lib/usilic-py/ush.py: not exist."
 	fi
 	return
     fi
@@ -5299,7 +5299,7 @@ echo _ETH_DEVICE_LIST=$_ETH_DEVICE_LIST
 	fi
 	read -p "Option: -" _n
 	_ARG_LIST=-${_n} # -eおよび-nがechoのためのオプションではないことを明示
-	if [ "`echo $_ARG_LIST | fgrep ' '`" ]; then
+	if [ "`echo $_ARG_LIST | grep -F ' '`" ]; then
 	    _option=`echo $_ARG_LIST | awk '{print $1}'`
 	else
 	    _option=$_ARG_LIST

@@ -83,21 +83,24 @@ class Env:
         # Arch(2026-12-12、直接のユーザー依頼"U.shもarch試用でよろしく"、docs/CHANGES.md項目1578): Python版だけが対応する。
         # パッケージはpacman(packages.py)、置き場所の名前はarch
         self.on_arch = 'ID=arch' in os_release
+        # Fedora(2026-12-13、項目1589): Archと同じくPython版だけ。パッケージはdnf、置き場所の名前はfedora
+        self.on_fedora = 'ID=fedora' in os_release
+        self.on_other = self.on_arch or self.on_fedora  # aptでなく、RAMDISKでも配布のカーネルのままのもの
         debian = shell_value(ush, 'DEBIAN')
         if not debian or '`' in debian:
-            debian = 'ubuntu' if 'ID=ubuntu' in os_release else 'arch' if self.on_arch else 'debian'
+            debian = 'ubuntu' if 'ID=ubuntu' in os_release else 'arch' if self.on_arch else 'fedora' if self.on_fedora else 'debian'
         self.debian = debian
         self.mnt_debian = '/mnt/' + self.debian
         self.fstab = system.read_text('/etc/fstab') or ''
         self.on_wsl = 'WSL' in self.uname
         self.on_ramdisk = any('remount-ro' in l and '/dev/ram' in l for l in self.fstab.splitlines())
         issue = system.read_text('/etc/issue') or ''
-        # Archの/etc/issueは「Arch Linux \r (\l)」なので、Debian以外の行があってもUbuntuとしない
-        self.on_ubuntu = not self.on_arch and any(l.strip() and 'Debian GNU/Linux' not in l for l in issue.splitlines())
+        # Archの/etc/issueは「Arch Linux \r (\l)」、Fedoraは「\S」なので、Debian以外の行があってもUbuntuとしない
+        self.on_ubuntu = not self.on_other and any(l.strip() and 'Debian GNU/Linux' not in l for l in issue.splitlines())
         self.on_toram = system.output(['findmnt', '-no', 'FSTYPE', '/']).strip() == 'tmpfs'
         # 配布のカーネル(NONE-KERNEL)。Archは6.x.y-arch1-1・-lts・-zen等
         # RAMDISKはArchでも配布のカーネルのまま(項目1581)なので、名前だけでは決めない
-        self.on_none = not self.on_toram and not (self.on_arch and self.on_ramdisk) and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+)$',
+        self.on_none = not self.on_toram and not (self.on_other and self.on_ramdisk) and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+|\.fc[0-9]+\.x86_64)$',
                                                             self.uname))
         self.keep_mnt_debian = not self.on_ramdisk and system.is_mountpoint(self.mnt_debian)
         if self.on_ramdisk:
@@ -129,7 +132,7 @@ class Env:
         self.rescue_gb = 4  # Ubuntuも4(2026-12-03。2026-12-02に8から5、ヘッダ・UBUNTU_TOOLS_PURGEを外して4に)
         m = re.search(r'\+([0-9]+)gb', self.uname)
         from_uname = int(m.group(1)) if m else 0
-        if self.on_ramdisk and self.on_arch:  # Archは起動オプションu_gb=(項目1581、カーネルの名前に大きさが無い)
+        if self.on_ramdisk and self.on_other:  # Arch・Fedoraは起動オプションu_gb=(項目1581、カーネルの名前に大きさが無い)
             m = re.search(r'\bu_gb=([0-9]+)', system.read_text('/proc/cmdline') or '')
             self.ramdisk_gb = int(m.group(1)) if m else self.rescue_gb
         elif self.on_ramdisk:

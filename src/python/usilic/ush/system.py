@@ -206,6 +206,26 @@ class FakeSystem(System):
             return 0, ''
         return 0, ''
 
+    def _rpm(self, args):
+        """needed: {外すと困るもの: それを要する残る側}(能力の名前はパッケージの名前と同じとする)。"""
+        if args[:1] == ['-qa']:
+            return 0, ''.join(p + '\n' for p in self.packages)
+        if args[:2] == ['-e', '--test']:
+            bad = [(p, by) for p, by in getattr(self, 'needed', {}).items() if p in args[2:] and by not in args[2:]]
+            return (1 if bad else 0), ''.join('\t%s is needed by (installed) %s\n' % b for b in bad)
+        if args[:2] == ['-q', '--whatprovides']:
+            return 0, args[2] + '\n'
+        return 0, ''
+
+    def _dnf(self, args):
+        names = [a for a in args[1:] if not a.startswith('-')]
+        if args[:1] == ['remove']:
+            self.packages = [p for p in self.packages if p not in names]
+        if args[:1] == ['install']:
+            repo = getattr(self, 'repo', None)
+            self.packages += [p for p in names if p not in self.packages and (repo is None or p in repo)]
+        return 0, ''
+
     def sleep(self, seconds):
         return False
 
@@ -242,6 +262,10 @@ class FakeSystem(System):
                 for p in argv[2:] if p in self.held)
         if name == 'pacman':  # Arch(項目1578): -Qqe自分で入れたもの、-Qqdtt要らない依存、-D --asdeps、-Rns、-S、-Slq
             return self._pacman(argv[1:])
+        if name == 'rpm':  # Fedora(項目1589)
+            return self._rpm(argv[1:])
+        if name == 'dnf':
+            return self._dnf(argv[1:])
         if name == 'apt-get' and argv[1:2] == ['install']:
             for p in argv[2:]:
                 if not p.startswith('-') and p not in self.packages:

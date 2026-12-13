@@ -108,6 +108,9 @@ def list_zfs(env, first, out):
 # Archのパッケージの名前(項目1587、Debianの名前から)
 ARCH_PACKAGE = {'gdisk': 'gptfdisk', 'xz-utils': 'xz', 'exfat-fuse': 'exfatprogs', 'grub-pc-bin': 'grub',
                 'grub-efi-amd64-bin': 'grub'}
+# Debianの名前 -> Fedoraの名前(項目1589。書いていないものは同じ名前)
+FEDORA_PACKAGE = {'xz-utils': 'xz', 'exfat-fuse': 'exfatprogs', 'grub-pc-bin': 'grub2-pc-modules',
+                  'grub-efi-amd64-bin': 'grub2-efi-x64-modules'}
 
 
 def install_if_missing(env, package, out):
@@ -119,6 +122,13 @@ def install_if_missing(env, package, out):
             return
         out('pacman -S --needed --noconfirm ' + package)
         system.stream(['pacman', '-S', '--needed', '--noconfirm', package], out)
+        return
+    if getattr(env, 'on_fedora', False):
+        package = FEDORA_PACKAGE.get(package, package)
+        if system.run(['rpm', '-q', package])[0] == 0:
+            return
+        out('dnf install -y ' + package)
+        system.stream(['dnf', 'install', '-y', package], out)
         return
     if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', package]):
         return

@@ -43,9 +43,11 @@ def prepare(env, log, option, out):
         system.write_text('/opt/U.opt', 'STRAGE=""\nSH=bash\n')
     if env.on_arch:  # Archはaptの準備(時刻・sources・wget・coreutils)が要らない(項目1580)
         _prepare_arch(env, log, out)
+    elif env.on_fedora:
+        _prepare_fedora(env, log, out)
     else:
         _prepare_apt(env, log, out)
-    if env.on_arch:
+    if env.on_other:
         if '<BROADCAST' not in system.output(['ip', 'a']) or not on_line(env):
             log.add('Network unreachable.')  # NetworkManagerに任せる(/etc/network/interfacesは無い)
     else:
@@ -72,6 +74,17 @@ def _prepare_arch(env, log, out):
             system.stream(['pacman', '-Syu', '--noconfirm'], out)
             from .packages import pacman_clean
             pacman_clean(system)
+        output_u(env, log, ['DEBIAN.u'], out)
+
+
+def _prepare_fedora(env, log, out):
+    """Fedora: 入れたばかりの状態の記録(DEBIAN.u)の前に最新に(dnf upgrade)。"""
+    system = env.system
+    if env.on_none and not system.exists('/opt/DEBIAN.u'):
+        if on_line(env):
+            out('dnf upgrade -y --refresh')
+            system.stream(['dnf', 'upgrade', '-y', '--refresh'], out)
+            system.stream(['dnf', 'clean', 'packages'], out)
         output_u(env, log, ['DEBIAN.u'], out)
 
 

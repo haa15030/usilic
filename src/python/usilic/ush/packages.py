@@ -6,6 +6,10 @@ U.shが作った記録(BASE.u・DEBIAN.u等)をそのまま使える。比べる
 Arch(docs/CHANGES.md項目1578)はpacman: 記録は「pacman -Qqe」(自分で入れたもの、依存で入ったものは載せない)の1行1名前。
 戻す(-p)は増えた分を依存として印を付け直し(-D --asdeps)、どこからも要らなくなったもの(-Qdt)を外すのを繰り返す。
 足す(-i)は「pacman -S --needed」。
+
+Fedora(項目1589)はdnf: 記録はDebianと同じく入っているもの全部(rpm -qaの名前)。戻す(-p)は記録に無いものを名指しで
+dnf remove --no-autoremove。依存の印(dnf mark dependency)とautoremoveでは、弱い依存(Recommends・Supplements)で
+つながったものが残り、402個のうち約220個が外れなかった。足す(-i)はdnf install --skip-unavailable(弱い依存は足さない)。
 """
 import re
 
@@ -22,24 +26,37 @@ EXCLUDE_ARCH = [r'^linux(-lts|-zen|-hardened|-rt)?$', r'^linux.*-headers$', r'^g
                 r'^python$', r'^intel-ucode$', r'^amd-ucode$']
 
 
-def is_arch(system):
-    """Arch(/etc/os-releaseのID=arch)か。"""
-    return 'ID=arch' in (system.read_text('/etc/os-release') or '').splitlines()
+# Fedoraで記録に載せないもの(カーネル・GRUB等。python3-〜はデスクトップの一部なので、RESCUEが使う本体だけ。gpg-pubkeyは
+# rpmの鍵でパッケージではない)。kernel-headers・kernel-develは普通のパッケージとして扱う
+EXCLUDE_FEDORA = [r'^kernel(-core|-modules(-.*)?|-uki.*)?$', r'^grub2', r'^shim', r'^efibootmgr$', r'^os-prober$',
+                  r'^python3$', r'^python3-libs$', r'^python-pip-wheel$', r'^gpg-pubkey$']
+EXCLUDES = {'': EXCLUDE, 'arch': EXCLUDE_ARCH, 'fedora': EXCLUDE_FEDORA}
+
+
+def distro(system):
+    """/etc/os-releaseのIDで、aptでないもの: 'arch'・'fedora'。Debian・Ubuntu(apt)は空。"""
+    for line in (system.read_text('/etc/os-release') or '').splitlines():
+        if line in ('ID=arch', 'ID=fedora'):
+            return line[3:]
+    return ''
 
 
 def current_lines(system):
-    """今の記録の行(U.shの`echo $_bar | sh`。Archはpacman -Qqe)。"""
-    if is_arch(system):
-        return record_lines(system.output(['pacman', '-Qqe']), arch=True)
+    """今の記録の行(U.shの`echo $_bar | sh`。Archはpacman -Qqe、Fedoraはrpm -qaの名前)。"""
+    kind = distro(system)
+    if kind == 'arch':
+        return record_lines(system.output(['pacman', '-Qqe']), kind)
+    if kind == 'fedora':  # 同じ名前(i686とx86_64等)は1行に
+        return sorted(set(record_lines(system.output(['rpm', '-qa', '--qf', '%{NAME}\\n']), kind)))
     return record_lines(system.output(['dpkg', '--get-selections']))
 
 
-def record_lines(text, arch=False):
+def record_lines(text, kind=''):
     """記録に載せる行(EXCLUDEを除き、「\tinstall」を消す)。今の一覧にも、読んだ記録にも。"""
     out = []
     for line in text.splitlines():
-        if not line.strip() or any(re.search(p, line if not arch else line.split()[0])
-                                   for p in (EXCLUDE_ARCH if arch else EXCLUDE)):
+        if not line.strip() or any(re.search(p, line if not kind else line.split()[0])
+                                   for p in EXCLUDES[kind]):
             continue
         out.append(line.replace('\tinstall', '', 1).replace('\tpurge', '', 1))
     return out
@@ -117,8 +134,9 @@ def purge_to(env, log, record_name, out):
     if record is None:  # 記録が無い時に空として扱うと、今あるものを全部外してしまう(U.shの_output_uは「not exist」で止める)
         log.add('-o : /opt/%s: not exist.' % record_name)
         return False
-    if is_arch(system):
-        return _purge_to_arch(env, log, record_name, record, out)
+    kind = distro(system)
+    if kind:
+        return (_purge_to_arch if kind == 'arch' else _purge_to_fedora)(env, log, record_name, record, out)
     if record_name == 'BASE.u':  # BASEへ戻す時はpython3の開発用も(記録に載らないので外れない。rescueの後でも残った、2026-12-03)
         purge_python_dev(env, out)
     record = record_lines(record)
@@ -160,7 +178,7 @@ def _purge_to_arch(env, log, record_name, record, out):
     替えた時、lightdmの任意のlightdm-gtk-greeter・open-vm-toolsの任意のgtkmm3が残り、それが要するlightdm・thunar等も
     残った)ので、tを2つにして任意の依存でしかないものも外す(DebianのBASE.uへ戻すと推奨も外れるのと同じ)。"""
     system = env.system
-    record = record_lines(record, arch=True)
+    record = record_lines(record, 'arch')
     packages = added(record, current_lines(system))
     if not packages:
         return False
@@ -183,7 +201,7 @@ def _install_from_arch(env, log, record_name, record, out):
     """Archの-i: 記録にあって今無いものをpacman -S --needed(リポジトリに無い名前は先に除く。1つでもあると全体が止まる)。
     全体で止まったら1つずつ。"""
     system = env.system
-    record = record_lines(record, arch=True)
+    record = record_lines(record, 'arch')
     packages = added(current_lines(system), record)
     if not packages:
         return False
@@ -205,6 +223,65 @@ def _install_from_arch(env, log, record_name, record, out):
     return True
 
 
+def _rpm_blockers(system, packages):
+    """packagesをまとめて外すと困るもの({packagesの中の名前: それを要する残る側})。rpm -e --test(試すだけ)の
+    「<能力> is needed by (installed) <残る側>」の能力を、rpm -q --whatprovidesで名前にする。"""
+    _, text = system.run(['env', 'LC_ALL=C', 'rpm', '-e', '--test'] + packages)
+    have, blockers = set(packages), {}
+    for line in text.splitlines():
+        m = re.match(r'^\s+(.+) is needed by \(installed\) (\S+)', line)
+        if m:
+            for name in system.output(['rpm', '-q', '--whatprovides', m.group(1), '--qf', '%{NAME}\\n']).split():
+                if name in have:
+                    blockers.setdefault(name, m.group(2))
+    return blockers
+
+
+def _purge_to_fedora(env, log, record_name, record, out):
+    """Fedoraの-p: 記録に無いものを全部、名指しで外す(dnf remove --no-autoremove)。dnf removeは、外すものを要する側も一緒に
+    外すので、記録にあるもの(残す側)が要しているものは先に除く(dpkgの「dependency problems」で残るのと同じ)。"""
+    system = env.system
+    packages = added(record_lines(record, 'fedora'), current_lines(system))
+    if not packages:
+        return False
+    if record_name == 'BASE.u':
+        env.base_purged = True
+    kept = {}
+    while packages:  # 残すものが増えると、それが要するものも残すことになるので、無くなるまで
+        blockers = _rpm_blockers(system, packages)
+        if not blockers:
+            break
+        kept.update(blockers)
+        packages = [p for p in packages if p not in blockers]
+    if kept:
+        log.add('-o %s -p: not purged: %s' % (record_name, ' '.join(sorted(kept))))
+        for name, by in sorted(kept.items())[:20]:
+            log.add('%s is needed by %s' % (name, by))
+    if not packages:
+        return False
+    out('dnf remove -y --no-autoremove ' + ' '.join(packages))
+    if system.stream(['dnf', 'remove', '-y', '--no-autoremove'] + packages, out) != 0:
+        log.add('-o %s -p: dnf remove failed.' % record_name)
+    return True
+
+
+def _install_from_fedora(env, log, record_name, record, out):
+    """Fedoraの-i: 記録にあって今無いものをdnf installで。無い名前は飛ばし(--skip-unavailable)、弱い依存(Recommends)は
+    足さない(記録は入っていたもの全部なので、要るものは記録にある)。入らなかったものはログへ。"""
+    system = env.system
+    record = record_lines(record, 'fedora')
+    packages = added(current_lines(system), record)
+    if not packages:
+        return False
+    out('dnf install -y --skip-unavailable --setopt=install_weak_deps=False ' + ' '.join(packages))
+    system.stream(['dnf', 'install', '-y', '--skip-unavailable', '--setopt=install_weak_deps=False'] + packages, out)
+    none = added(current_lines(system), packages)
+    if none:
+        log.add('-o %s -i: not installed: %s' % (record_name, ' '.join(none)))
+        out('not installed: ' + ' '.join(none))
+    return len(none) < len(packages)
+
+
 def install_from(env, log, record_name, out):
     """記録へ足す(-i): 記録にあって今無いものをapt-get install(全体で止まったら1つずつ)。足したかどうか。"""
     system = env.system
@@ -212,8 +289,9 @@ def install_from(env, log, record_name, out):
     if record is None:
         log.add('-o : /opt/%s: not exist.' % record_name)
         return False
-    if is_arch(system):
-        return _install_from_arch(env, log, record_name, record, out)
+    kind = distro(system)
+    if kind:
+        return (_install_from_arch if kind == 'arch' else _install_from_fedora)(env, log, record_name, record, out)
     record = record_lines(record)
     packages = added(current_lines(system), record)
     if not packages:
