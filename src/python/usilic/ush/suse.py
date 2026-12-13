@@ -28,7 +28,8 @@ def grub_entries(env, version, gb, base, out):
 
 def usb_command(version, disk, entry):
     """-m: USB(/mnt/usb)へchrootして動かすもの。fedora.usb_commandと同じ考えで、BLSの項目の書き換えが無い。
-    grub_installdevice(GRUBを入れ直す時の先)は作った機械のディスクを指すので消す。"""
+    grub_installdevice(GRUBを入れ直す時の先)は作った機械のディスクを指すので消す。
+    /etc/default/grubがGRUB_DISABLE_OS_PROBER=falseなので、環境変数では止まらず、作った機械のSSDの項目がUSBに入った。"""
     return (
         'set -e\n'
         'rpm -q grub2-x86_64-efi grub2-i386-pc || {i} grub2-x86_64-efi grub2-i386-pc\n'
@@ -36,7 +37,8 @@ def usb_command(version, disk, entry):
         'dracut --force --no-hostonly --no-hostonly-cmdline /boot/initrd-{v} {v}\n'
         'grub2-install --target=i386-pc {d}\n'
         'grub2-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --force\n'
-        'GRUB_DISABLE_OS_PROBER=true grub2-mkconfig -o /boot/grub2/grub.cfg\n'
+        'sed -i "s/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=true/" /etc/default/grub\n'
+        'grub2-mkconfig -o /boot/grub2/grub.cfg\n'
         "grub2-editenv /boot/grub2/grubenv set 'saved_entry={e}'\n"
         'if [ -f /etc/selinux/targeted/contexts/files/file_contexts ]; then\n'
         '    echo "setfiles (SELinux labels) ..."\n'
