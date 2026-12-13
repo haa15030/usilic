@@ -355,11 +355,56 @@ ARCH_DESKTOPS = [
 ARCH_JP = ['xorg-server', 'noto-fonts-cjk', 'fcitx5-im', 'fcitx5-mozc']
 
 
-def desktop_arch(env, log, option, ask, out):
-    """Archの-d(項目1580): RAMDISK(-u)がまだ無いので、今のシステムの上で、BASE.uへ戻してから選んだデスクトップを
-    日本語環境(ARCH_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中
+# Fedoraの-dの一覧(項目1590): 「@」はdnfのグループ。環境(@xfce-desktop-environment等)は印刷・モデム等まで入って4GB前後に
+# なるので、本体のグループだけ(画面の土台のbase-xはFEDORA_JPに)
+FEDORA_DESKTOPS = [
+    ('@xfce-desktop', 'Xfce', 'lightdm'),
+    ('@kde-desktop', 'KDE-Plasma', 'plasmalogin'),
+    ('@gnome-desktop', 'GNOME', 'gdm'),
+    ('@lxqt-desktop', 'LXQt', 'sddm'),
+    ('@mate-desktop', 'MATE', 'lightdm'),
+    ('@cinnamon-desktop', 'Cinnamon', 'lightdm'),
+]
+FEDORA_JP = ['@base-x', 'google-noto-sans-cjk-fonts', 'fcitx5', 'fcitx5-mozc', 'fcitx5-autostart']
+
+
+def _install_desktop_arch(env, log, option, packages, out):
+    system = env.system
+    install = ARCH_JP + packages
+    out('pacman -Syu --needed --noconfirm ' + ' '.join(install))
+    if system.stream(['pacman', '-Syu', '--needed', '--noconfirm'] + install, out) != 0:
+        log.add('%s: pacman: failed.' % option)
+        return False
+    # --neededは入っているもの(xorg-server等)を飛ばし、依存の印のままになる(後の-pで外れる)ので、自分で入れたものの印に。
+    # グループ(xfce4等)の名前はパッケージでないので、入っているものだけ
+    explicit = [p for p in install if system.run(['pacman', '-Qq', p])[0] == 0]
+    if explicit:
+        system.run(['pacman', '-D', '--asexplicit'] + explicit)
+    from .packages import pacman_clean
+    pacman_clean(system)
+    return True
+
+
+def _install_desktop_fedora(env, log, option, packages, out):
+    system = env.system
+    # -pはパッケージを名指しで外すので、グループは「入っている」印のまま残る。印があると、もう一度入れる時に中身を入れない
+    groups = ['base-x'] + [d[0][1:] for d in FEDORA_DESKTOPS]
+    system.run(['dnf', 'group', 'remove', '-y', '--no-packages'] + groups)
+    install = FEDORA_JP + packages
+    out('dnf install -y --refresh ' + ' '.join(install))
+    if system.stream(['dnf', 'install', '-y', '--refresh'] + install, out) != 0:
+        log.add('%s: dnf: failed.' % option)
+        return False
+    system.run(['dnf', 'clean', 'packages'])
+    return True
+
+
+def desktop_other(env, log, option, ask, out):
+    """Arch(項目1580)・Fedora(項目1590)の-d: 今のシステムの上で、BASE.uへ戻してから選んだデスクトップを日本語環境
+    (ARCH_JP・FEDORA_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中
     (の端末)からは動かない(戻す時にデスクトップが止まる)。"""
     system = env.system
+    desktops = ARCH_DESKTOPS if env.on_arch else FEDORA_DESKTOPS
     if in_gui():
         log.add("%s: Please log in on a text console (Ctrl+Alt+F3) or via ssh and type '. U -d' there." % option)
         return
@@ -367,16 +412,16 @@ def desktop_arch(env, log, option, ask, out):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
         return
     out(' No)NAME (package)')
-    for i, (packages, name, dm) in enumerate(ARCH_DESKTOPS, 1):
+    for i, (packages, name, dm) in enumerate(desktops, 1):
         out(' %d)%s (%s)' % (i, name, packages.split(',')[0]))
     out('  )<EXIT>')
     word = ask("Input No (e.g. '2'):").strip()
     if not word:
         return
-    if not word.isdigit() or not 1 <= int(word) <= len(ARCH_DESKTOPS):
+    if not word.isdigit() or not 1 <= int(word) <= len(desktops):
         log.add('%s: %s: Invalid No.' % (option, word))
         return
-    packages, name, dm = ARCH_DESKTOPS[int(word) - 1]
+    packages, name, dm = desktops[int(word) - 1]
     out('(-> BASE.u, then %s: the desktop stops now)' % name)
     if ask('Install? (Y/N): ', 'N').strip() not in ('Y', 'y'):
         return
@@ -385,22 +430,13 @@ def desktop_arch(env, log, option, ask, out):
     purge_to(env, log, 'BASE.u', out)
     if not on_line(env):
         net_restart(env, out)
-    install = ARCH_JP + packages.split(',')
-    out('pacman -Syu --needed --noconfirm ' + ' '.join(install))
-    if system.stream(['pacman', '-Syu', '--needed', '--noconfirm'] + install, out) != 0:
-        log.add('%s: pacman: failed.' % option)
+    install = _install_desktop_arch if env.on_arch else _install_desktop_fedora
+    if not install(env, log, option, packages.split(','), out):
         return
-    # --neededは入っているもの(xorg-server等)を飛ばし、依存の印のままになる(後の-pで外れる)ので、自分で入れたものの印に。
-    # グループ(xfce4等)の名前はパッケージでないので、入っているものだけ
-    explicit = [p for p in install if system.run(['pacman', '-Qq', p])[0] == 0]
-    if explicit:
-        system.run(['pacman', '-D', '--asexplicit'] + explicit)
     out('systemctl enable --force ' + dm)
     system.run(['systemctl', 'enable', '--force', dm])  # 前のディスプレイマネージャのリンクを置き換える
     out('systemctl set-default graphical.target')
     system.run(['systemctl', 'set-default', 'graphical.target'])
-    from .packages import pacman_clean
-    pacman_clean(system)
     log.add('%s: %s' % (option, name))
     log.add("%s: 'sudo systemctl isolate graphical.target' (or reboot) to start it." % option)
 
@@ -411,8 +447,8 @@ def desktop_select(env, log, option, ask, out):
     ホストでは、先にBASE.uへ戻す(テキストのコンソールかsshから)。最後に、最後に入れたものをその場で始めるか聞く。"""
     from .save import save_host
     system = env.system
-    if env.on_arch:
-        desktop_arch(env, log, option, ask, out)
+    if env.on_other:
+        desktop_other(env, log, option, ask, out)
         return
     gb = env.conf('EXTRA_GB', '') or str(env.rescue_gb * 2)
     gb = int(gb) if gb.isdigit() else env.rescue_gb * 2

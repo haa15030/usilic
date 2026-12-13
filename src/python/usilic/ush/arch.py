@@ -76,16 +76,20 @@ TAR_EXCLUDE = ['home/*/git', 'home/*/.cache', 'var/cache/pacman/pkg/*', 'var/log
 RESCUE_ARCH = ['gparted', 'gptfdisk', 'emacs-nox']
 
 
-def rescue_image(env, log, option, gb, out):
-    """?GB-rescue.img(Debianと同じsave_host、DEBIAN区画の/optへ): BASE.uの状態にRESCUE_ARCHを足して保存し、
+def rescue_image(env, log, option, gb, out, install=None):
+    """?GB-rescue.img(Debianと同じsave_host、DEBIAN区画の/optへ): BASE.uの状態にRESCUE_ARCH(Fedoraはinstallで)を足して保存し、
     U.optのNEXT?=をrescueに(RAMDISKで起動すると-rが土台の上に展開する)。できればTrue。"""
     from .save import save_host
     system = env.system
     rescue = '%dGB-rescue' % gb
-    out('pacman -S --needed --noconfirm ' + ' '.join(RESCUE_ARCH))
-    if system.stream(['pacman', '-S', '--needed', '--noconfirm'] + RESCUE_ARCH, out) != 0:
-        log.add('%s: pacman -S %s: failed.' % (option, ' '.join(RESCUE_ARCH)))
-    pacman_clean(system)
+    install = install or ['pacman', '-S', '--needed', '--noconfirm'] + RESCUE_ARCH
+    out(' '.join(install))
+    if system.stream(install, out) != 0:
+        log.add('%s: %s: failed.' % (option, ' '.join(install)))
+    if env.on_arch:
+        pacman_clean(system)
+    else:
+        system.run(['dnf', 'clean', 'all'])  # リポジトリの一覧(約90MB)も入れない
     output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
     if not save_host(env, log, option, ['rescue'], out):
         return False
@@ -124,7 +128,7 @@ def loader(env, log, version, img, out):
     return True
 
 
-def base_image(env, log, gb, base, out):
+def base_image(env, log, gb, base, out, exclude=()):
     """今のルートを?GBのext4(/opt/IMG0.img)に写し、RAMDISKの設定を足して/opt/base.gz(xz)へ。できればTrue。"""
     from .save import tmp_debian
     from .update import data
@@ -137,7 +141,7 @@ def base_image(env, log, gb, base, out):
     fs(env, log, 'umount', loop0)
     fs(env, log, 'mount', '-o', 'loop', img0, loop0)
     # /bin・/lib・/sbin等はusrへのリンク(骨組みが作る)。/opt・/boot・/mnt・/proc等は写さない
-    command = ('tar cf - ' + ' '.join("--exclude='%s'" % x for x in TAR_EXCLUDE) +
+    command = ('tar cf - ' + ' '.join("--exclude='%s'" % x for x in TAR_EXCLUDE + list(exclude)) +
                ' etc home root srv usr var | tar xfp - -C ' + loop0)
     out(command)
     errors = env.tmp + '/tar.err'
@@ -168,8 +172,13 @@ def base_image(env, log, gb, base, out):
     return True
 
 
-def grub_entries(env, version, gb, base, out):
-    """40_customにRAMの土台とNONE-KERNELの項目を(前の同じ名前の項目は除いて)。GRUB_DEFAULT=savedにしてgrub-mkconfig。"""
+# RAMの土台の起動オプション({u}はDEBIAN区画のUUID、{g}は?GB、{b}は土台の名前)
+RAM_CMDLINE = 'root=/dev/ram0 ro u_gb={g} u_root={u} u_base=/opt/{b}'
+
+
+def custom_entries(env, version, gb, base, kernel='vmlinuz-linux', initrd='initramfs-linux.img', options='rw',
+                   ram_options=RAM_CMDLINE):
+    """40_customにRAMの土台とNONE-KERNEL(/bootのkernel・initrd)の項目を(前の同じ名前の項目は除いて)。GRUB_DEFAULT=savedに。"""
     from .kernel import INITRD_CHECK, remove_entries
     system = env.system
     uuid = env.debian_root_uuid
@@ -177,7 +186,7 @@ def grub_entries(env, version, gb, base, out):
     head = "menuentry '{n}' {{\n\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n" \
            "\tsearch --no-floppy --fs-uuid --set=root {u}\n"
     ram = (head + "\techo\t'Loading {b} from {u} ...'\n"
-           "\tlinux\t/opt/RAM-{v}-vmlinuz root=/dev/ram0 ro u_gb={g} u_root={u} u_base=/opt/{b}\n"
+           "\tlinux\t/opt/RAM-{v}-vmlinuz " + ram_options + "\n"
            "\tinitrd\t/opt/RAM-{v}+{g}gb-loader.img\n" + INITRD_CHECK + "\tsavedefault\n}}\n").format(
         n=base, u=uuid, v=version, g=gb, b=base)
     # archinstallはEFIの区画を/bootへ(カーネルはその直下)。前はルートの区画の/boot/vmlinuz-linuxを読もうとして、
@@ -188,15 +197,16 @@ def grub_entries(env, version, gb, base, out):
         boot_uuid, prefix = uuid, '/boot'
     none = ("menuentry 'NONE-KERNEL' {{\n\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n\tinsmod fat\n"
             "\tsearch --no-floppy --fs-uuid --set=root {b}\n"
-            "\tlinux\t{p}/vmlinuz-linux root=UUID={u} rw\n"
-            "\tinitrd\t{p}/initramfs-linux.img\n\tsavedefault\n}}\n").format(u=uuid, b=boot_uuid, p=prefix)
+            "\tlinux\t{p}/{k} root=UUID={u} {o}\n"
+            "\tinitrd\t{p}/{i}\n\tsavedefault\n}}\n").format(
+        u=uuid, b=boot_uuid, p=prefix, k=kernel, i=initrd, o=options)
     titles = [base, 'NONE-KERNEL'] + [t for t in re.findall(r"^menuentry '(RAM-[^']*-base)'", custom, re.M)]
     custom = remove_entries(custom, titles)
     if not custom.endswith('\n'):
         custom += '\n'
     system.write_text('/etc/grub.d/40_custom', custom + none + ram, 0o755)
     grub = system.read_text('/etc/default/grub') or ''
-    if grub and not re.search(r'^GRUB_DEFAULT=saved', grub, re.M):
+    if grub and not ('GRUB_DEFAULT=saved' in grub.splitlines() and 'GRUB_SAVEDEFAULT=true' in grub.splitlines()):
         if not system.exists('/opt/grub.ORG'):
             system.run(['cp', '/etc/default/grub', '/opt/grub.ORG'])
         grub = re.sub(r'^GRUB_DEFAULT=.*$', 'GRUB_DEFAULT=saved', grub, flags=re.M)
@@ -204,8 +214,13 @@ def grub_entries(env, version, gb, base, out):
         if 'GRUB_SAVEDEFAULT=true' not in grub:
             grub += 'GRUB_SAVEDEFAULT=true\n'
         system.write_text('/etc/default/grub', grub)
+
+
+def grub_entries(env, version, gb, base, out):
+    """Arch: 40_customの項目を書いて、grub-mkconfig。"""
+    custom_entries(env, version, gb, base)
     out('grub-mkconfig -o /boot/grub/grub.cfg')
-    system.stream(['grub-mkconfig', '-o', '/boot/grub/grub.cfg'], out)
+    env.system.stream(['grub-mkconfig', '-o', '/boot/grub/grub.cfg'], out)
 
 
 def update_base_arch(env, log, option, ask, out):

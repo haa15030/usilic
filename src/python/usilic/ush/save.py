@@ -100,7 +100,7 @@ def ram_fstab(env, fstab_text):
         f = line.split()
         # ArchはEFIの区画を/bootへ(Debianは/boot/efi)。RAMDISKからpacmanでlinuxを入れ直すと、SSDの/bootの
         # vmlinuzだけが新しくなり、SSDのモジュールと合わなくなるので、RAMDISKではマウントしない(項目1581)
-        if env.on_arch and len(f) >= 2 and not f[0].startswith('#') and f[1] == '/boot':
+        if env.on_other and len(f) >= 2 and not f[0].startswith('#') and f[1] == '/boot':
             continue
         if f and not f[0].startswith('#') and len(f) >= 2 and f[1] == '/':
             out.append('/dev/ram / ext4 errors=remount-ro 0 1')
@@ -204,8 +204,9 @@ def save_host(env, log, option, args, out):
     if any(m == '/usr/src' for _, m, _, _ in system.mounts()):
         log.add('%s: /usr/src: Busy.' % option)
         return False
-    out('apt-get clean')
-    system.run(['apt-get', 'clean'])
+    if not env.on_other:  # Arch・Fedoraは-uが先に消す
+        out('apt-get clean')
+        system.run(['apt-get', 'clean'])
     excludes = ' '.join(env.img_exclude)
     if env.on_none or (env.on_ubuntu and not env.on_ramdisk):
         # 使用量(カーネルのモジュールとIMG_EXCLUDEを除く)のNUMERATOR/10倍+100MB

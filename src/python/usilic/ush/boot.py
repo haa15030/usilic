@@ -16,7 +16,7 @@ def start_rc(env, out, log):
     base_units = (system.read_text(env.mnt_debian + '/opt/rc_systemd.txt') or '').split()
     conf = env.conf('NETWORK_MANAGER_CONF', '/etc/NetworkManager/NetworkManager.conf')
     errors = []
-    if not env.on_ubuntu and system.exists(conf):  # Debian: ifupdownからNetworkManagerへ
+    if not env.on_ubuntu and not env.on_fedora and system.exists(conf):  # Debian: ifupdownからNetworkManagerへ
         out('systemctl stop networking.service')
         system.run(['systemctl', 'stop', 'networking.service'])
         interfaces = system.read_text('/etc/network/interfaces') or ''
@@ -38,9 +38,9 @@ def start_rc(env, out, log):
     # logindがバスから切れて応えなくなり、lightdmが「Failed to get list of logind seats: Timeout was reached」で25秒
     # 待った。バスは設定の変化を自分で読み直す)
     skip = ('rc-local.service', 'display-manager.service', 'dbus.service', 'dbus-broker.service',
-            'systemd-logind.service')
+            'systemd-logind.service', 'auditd.service')  # auditdは手で再起動できない(Fedora、項目1591)
     for unit in enabled_units(env):
-        if unit in skip or unit.startswith(('gdm', 'lightdm', 'sddm', 'wdm', 'xdm', 'systemd-journald')):
+        if unit in skip or unit.startswith(('gdm', 'lightdm', 'sddm', 'plasmalogin', 'wdm', 'xdm', 'systemd-journald')):
             continue
         if unit in base_units:  # BASEにもあるもの: 動いていれば再起動(設定がイメージ側に変わっているため)
             code, message = system.run(['systemctl', 'try-restart', '--no-block', unit])
@@ -58,7 +58,9 @@ def start_rc(env, out, log):
     out('udevadm trigger --subsystem-match=input --action=change')
     system.run(['udevadm', 'trigger', '--subsystem-match=input', '--action=change'])
     system.run(['udevadm', 'settle', '--timeout=10'])
-    if system.islink('/etc/systemd/system/display-manager.service'):  # ディスプレイマネージャは最後に
+    # ディスプレイマネージャは最後に。BASE.uへ戻した時に外れたもののリンクが残っていることがある(先が無ければ起動しない)
+    if system.islink('/etc/systemd/system/display-manager.service') and \
+            system.exists('/etc/systemd/system/display-manager.service'):
         out('systemctl start display-manager.service')
         system.run(['systemctl', 'start', '--no-block', 'display-manager.service'])
     elif system.output(['systemctl', 'get-default']).strip() == 'graphical.target':

@@ -651,6 +651,17 @@ class FedoraTest(unittest.TestCase):
         self.assertIn('not installed: nothere', text)
 
 
+    def test_d(self):  # 項目1590
+        system = self.fedora_fake(['bash', 'xfwm4'])
+        system.files['/opt/BASE.u'] = 'bash\n'
+        code, text = run(system, '-d', '--ans=4', '--ans=Y')
+        self.assertIn(' 4)LXQt (@lxqt-desktop)', text)
+        self.assertNotIn('xfwm4', system.packages)
+        self.assertIn('@lxqt-desktop', system.packages)
+        self.assertIn(['systemctl', 'enable', '--force', 'sddm'], system.calls)
+        self.assertTrue(any(c[:4] == ['dnf', 'group', 'remove', '-y'] for c in system.calls))
+
+
 class ArchTest(unittest.TestCase):
     """Arch(項目1578): -o・-p・-iをpacmanで。"""
 
