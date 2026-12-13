@@ -12,7 +12,8 @@ RAMDISKで起動すると、土台の中のrc.local(rc-local.service)がush.py -
 import re
 
 from .fs import fs
-from .packages import install_from, output_u, pacman_clean, purge_to
+from .packages import output_u, pacman_clean, purge_to
+from .rescue import clean, display_manager, install_command, restore_ssd, setup_environment
 
 U_BASE_DIR = '/etc/u-base'
 
@@ -76,20 +77,20 @@ TAR_EXCLUDE = ['home/*/git', 'home/*/.cache', 'var/cache/pacman/pkg/*', 'var/log
 RESCUE_ARCH = ['gparted', 'gptfdisk', 'emacs-nox']
 
 
-def rescue_image(env, log, option, gb, out, install=None):
-    """?GB-rescue.img(Debianと同じsave_host、DEBIAN区画の/optへ): BASE.uの状態にRESCUE_ARCH(Fedoraはinstallで)を足して保存し、
+def rescue_image(env, log, option, gb, out, packages):
+    """?GB-rescue.img(Debianと同じsave_host、DEBIAN区画の/optへ): BASE.uの状態に、tools/setup-debian.shの環境
+    (rescue.py、項目1593)とpackagesを足して保存し、
     U.optのNEXT?=をrescueに(RAMDISKで起動すると-rが土台の上に展開する)。できればTrue。"""
     from .save import save_host
     system = env.system
     rescue = '%dGB-rescue' % gb
-    install = install or ['pacman', '-S', '--needed', '--noconfirm'] + RESCUE_ARCH
+    if not setup_environment(env, log, option, out):
+        return False
+    install = install_command(env) + packages
     out(' '.join(install))
     if system.stream(install, out) != 0:
         log.add('%s: %s: failed.' % (option, ' '.join(install)))
-    if env.on_arch:
-        pacman_clean(system)
-    else:
-        system.run(['dnf', 'clean', 'all'])  # リポジトリの一覧(約90MB)も入れない
+    clean(env)
     output_u(env, log, [rescue + '.u'], out)  # 何が入っているかの記録
     if not save_host(env, log, option, ['rescue'], out):
         return False
@@ -130,7 +131,7 @@ def loader(env, log, version, img, out):
 
 def base_image(env, log, gb, base, out, exclude=()):
     """今のルートを?GBのext4(/opt/IMG0.img)に写し、RAMDISKの設定を足して/opt/base.gz(xz)へ。できればTrue。"""
-    from .save import tmp_debian
+    from .save import OTHER_EXCLUDE, tmp_debian
     from .update import data
     system = env.system
     img0, loop0 = '/opt/IMG0.img', env.tmp + '/loop0'
@@ -141,7 +142,7 @@ def base_image(env, log, gb, base, out, exclude=()):
     fs(env, log, 'umount', loop0)
     fs(env, log, 'mount', '-o', 'loop', img0, loop0)
     # /bin・/lib・/sbin等はusrへのリンク(骨組みが作る)。/opt・/boot・/mnt・/proc等は写さない
-    command = ('tar cf - ' + ' '.join("--exclude='%s'" % x for x in TAR_EXCLUDE + list(exclude)) +
+    command = ('tar cf - ' + ' '.join("--exclude='%s'" % x for x in TAR_EXCLUDE + list(OTHER_EXCLUDE) + list(exclude)) +
                ' etc home root srv usr var | tar xfp - -C ' + loop0)
     out(command)
     errors = env.tmp + '/tar.err'
@@ -150,6 +151,8 @@ def base_image(env, log, gb, base, out, exclude=()):
     error_text = (system.read_text(errors) or '').strip()
     if error_text:  # 動いているもの(ソケット等)の警告は止めない
         out(error_text)
+    from .kernel import trim_base
+    trim_base(env, gb, loop0, out)  # rescueに要らないもの(gcc・nvidiaのfirmware・説明書等、Debianと同じ。項目1593)
     skeleton = tmp_debian(env, out)  # dev・proc・run・tmp・mnt/arch・/bin等のリンク・etc/fstab(/dev/ram)
     system.shell('tar cf - * | tar xfp - -C ' + loop0, cwd=skeleton)
     system.write_text(loop0 + '/etc/rc.local', data('rc.local').replace('@MNT_DEBIAN@', env.mnt_debian), 0o755)
@@ -233,7 +236,8 @@ def update_base_arch(env, log, option, ask, out):
     if not system.exists('/opt/BASE.u'):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
         return False
-    from .desktop import text_screen
+    from .desktop import has_desktop, text_screen
+    had_desktop, dm = has_desktop(env), display_manager(system)
     graphical = text_screen(env, log, option, out)
     if graphical is None:
         return False
@@ -266,13 +270,11 @@ def update_base_arch(env, log, option, ask, out):
         grub_entries(env, version, gb, base, out)
         out("grub-set-default '%s'" % base)
         system.run(['grub-set-default', base])
-        ok = rescue_image(env, log, option, gb, out)
+        ok = rescue_image(env, log, option, gb, out, RESCUE_ARCH)
         lap('%dGB-rescue.img' % gb, out)
-    install_from(env, log, 'current.u', out)  # SSDは元のとおりに
-    system.run(['rm', '-f', '/opt/current.u'])
-    pacman_clean(system)
+    restore_ssd(env, log, had_desktop, dm, out)
     lap('done', out)
-    if graphical:
+    if graphical or (ok and not had_desktop):
         out('systemctl isolate graphical.target')
         system.run(['systemctl', 'isolate', 'graphical.target'])
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))

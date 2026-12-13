@@ -13,12 +13,13 @@ import re
 
 from .arch import RAM_CMDLINE, base_image, custom_entries, rescue_image
 from .kernel import DRACUT_U_BASE, DRACUT_U_BASE_OMIT, U_BASE_DIR, Lap
-from .packages import install_from, output_u, purge_to
+from .packages import output_u, purge_to
+from .rescue import display_manager, restore_ssd
 
 # ?GB-rescueに足すもの(DebianのRESCUE_LIST「gparted gdisk」・RESCUE_LIST_NOREC「emacs-nox」のFedoraの名前)。弱い依存は
 # 入れない(入れるとevolution・bluez・フォント等まで469個、3.2GBになり、4GBのRAMDISKがほぼ埋まった)
-# lxpolkit: gpartedはPolicyKit-authentication-agentを要し、名指ししないとdnfがgnome-shell(とgdm)を選んだ
-RESCUE_FEDORA = ['gparted', 'lxpolkit', 'gdisk', 'emacs-nw']
+# gpartedはPolicyKit-authentication-agentを要し、無いとdnfがgnome-shell(とgdm)を選んだ(setup-debian.shがxfce-polkitを入れる)
+RESCUE_FEDORA = ['gparted', 'gdisk', 'emacs-nw']
 
 U_BRD = """#!/bin/sh
 # U.sh -u が作る（Fedora、RAM-*-loader.img の中の /usr/bin/u-brd.sh）。brd（/dev/ram0）を u_gb= GB で読み込む
@@ -128,7 +129,8 @@ def update_base_fedora(env, log, option, ask, out):
     if not system.exists('/opt/BASE.u'):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
         return False
-    from .desktop import text_screen
+    from .desktop import has_desktop, text_screen
+    had_desktop, dm = has_desktop(env), display_manager(system)
     graphical = text_screen(env, log, option, out)
     if graphical is None:
         return False
@@ -162,14 +164,11 @@ def update_base_fedora(env, log, option, ask, out):
         grub_entries(env, version, gb, base, out)
         out("grub2-set-default '%s'" % base)
         system.run(['grub2-set-default', base])
-        ok = rescue_image(env, log, option, gb, out,
-                          ['dnf', 'install', '-y', '--setopt=install_weak_deps=False'] + RESCUE_FEDORA)
+        ok = rescue_image(env, log, option, gb, out, RESCUE_FEDORA)
         lap('%dGB-rescue.img' % gb, out)
-    install_from(env, log, 'current.u', out)  # SSDは元のとおりに
-    system.run(['rm', '-f', '/opt/current.u'])
-    system.run(['dnf', 'clean', 'packages'])
+    restore_ssd(env, log, had_desktop, dm, out)
     lap('done', out)
-    if graphical:
+    if graphical or (ok and not had_desktop):
         out('systemctl isolate graphical.target')
         system.run(['systemctl', 'isolate', 'graphical.target'])
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))

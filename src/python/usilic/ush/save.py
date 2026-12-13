@@ -43,6 +43,17 @@ def tmpfs_size(env, used=None):
 RESCUE_EXCLUDE = ('usr/src/*', 'usr/lib/firmware/nvidia/*', 'usr/lib/firmware/amdgpu/*', 'usr/lib/firmware/radeon/*',
                   'usr/lib/gcc/*', 'usr/libexec/gcc/*', 'etc/modprobe.d/U-nouveau.conf', 'usr/share/doc/*', 'usr/share/help/*')
 
+# Arch・Fedoraの土台とrescueに入れないもの(項目1593)。Debianでは別のパッケージ(-dev・fonts-noto-cjk-extra)なので入っていない。
+# Archは分けずに1つのパッケージで配るので、ヘッダ189MB・静的ライブラリ131MB・gir 36MB・Noto CJKの太さ(標準と太字以外)
+# 220MBがrescueに入り、4GBのRAMDISKに収まらなかった
+OTHER_EXCLUDE = ('usr/include/*', 'usr/lib/*.a', 'usr/lib64/*.a', 'usr/share/gir-1.0/*') + tuple(
+    'usr/share/fonts/*/Noto*CJK-%s.ttc' % w for w in ('Black', 'DemiLight', 'ExtraLight', 'Light', 'Medium', 'SemiBold', 'Thin'))
+
+
+def rescue_exclude(env):
+    """?GB-rescue.imgに入れないもの。"""
+    return RESCUE_EXCLUDE + (OTHER_EXCLUDE if env.on_other else ())
+
 
 def ramdisk_cap_kb(env, gb):
     """_ramdisk_cap_kb(): gbのRAMDISK(同じ大きさでmkfs.ext4)に入る量(KB、dfの大きさ)。/tmpに中身の無いファイルで。"""
@@ -213,7 +224,7 @@ def save_host(env, log, option, args, out):
         used = _du_total(system, 'du -skxc [e-h]* root srv usr var 2>/dev/null | tail -n1 | cut -f1')
         used -= _du_total(system, 'du -skxc usr/lib/modules %s 2>/dev/null | tail -n1 | cut -f1' % excludes)
         if new_host == '%dGB-rescue' % env.ramdisk_gb:  # rescueはRESCUE_EXCLUDEも入れない(2026-12-02)
-            used -= _du_total(system, 'du -skxc %s 2>/dev/null | tail -n1 | cut -f1' % ' '.join(RESCUE_EXCLUDE))
+            used -= _du_total(system, 'du -skxc %s 2>/dev/null | tail -n1 | cut -f1' % ' '.join(rescue_exclude(env)))
         img_kb = used * env.numerator // 10 + 100000
         out('used: %dKB -> img: %dKB' % (used, img_kb))
     else:
@@ -295,7 +306,7 @@ def save_host(env, log, option, args, out):
         excl = "--exclude='usr/lib/modules/*'"
     excl += ''.join(" --exclude='%s'" % x for x in env.img_exclude)
     if new_host == rescue:
-        excl += ''.join(" --exclude='%s'" % x for x in RESCUE_EXCLUDE)
+        excl += ''.join(" --exclude='%s'" % x for x in rescue_exclude(env))
     command = 'tar cf - %s [e-h]* root srv usr var | tar xfp - -C %s' % (excl, loop0)
     out(command)
     errors = env.tmp + '/tar.err'  # 写す側(tar xfp)のエラーだけ(U.shの2>/tmp/error.*)
@@ -314,8 +325,16 @@ def save_host(env, log, option, args, out):
             system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
             system.symlink('%s/%s' % (env.mnt_debian, x), '%s/%s' % (loop0, x))
             cfg.append('path-exclude=/%s/*' % x)
-        system.makedirs(loop0 + '/etc/dpkg/dpkg.cfg.d')
-        system.write_text(loop0 + '/etc/dpkg/dpkg.cfg.d/U-rescue-doc', '\n'.join(cfg) + '\n')
+        if env.on_other:  # リンクの先(SSD)へ書かないように(項目1593)
+            path = loop0 + ('/etc/pacman.conf' if env.on_arch else '/etc/dnf/dnf.conf')
+            line = 'NoExtract = ' + ' '.join(x + '/*' for x in links) if env.on_arch else 'tsflags=nodocs'
+            text = system.read_text(path) or ''
+            head = '[options]\n' if env.on_arch else '[main]\n'
+            if line not in text.splitlines() and head in text:
+                system.write_text(path, text.replace(head, head + line + '\n', 1))
+        else:
+            system.makedirs(loop0 + '/etc/dpkg/dpkg.cfg.d')
+            system.write_text(loop0 + '/etc/dpkg/dpkg.cfg.d/U-rescue-doc', '\n'.join(cfg) + '\n')
     out(system.output(['df', loop0]).rstrip('\n'))
     used_kb = _df_field(system, loop0, 2)  # イメージの中身の実際の使用量
     shm_kb = 0  # そのうちRAMDISKに入らない分(SHM_LISTのディレクトリは、-rでtmpfsの方に入る)
@@ -345,7 +364,14 @@ def save_host(env, log, option, args, out):
     out(system.output(['df', dst + '/']).rstrip('\n'))
     # RAMDISKに収まるか(最後のチェック)。収まらなくてもイメージは残す(中を見て削るものを決められるように)
     cap_kb = ramdisk_cap_kb(env, gb)
-    mod_kb = _du_total(system, 'du -skc /usr/lib/modules/*+%dgb 2>/dev/null | tail -n1 | cut -f1' % gb)
+    modules = '*+%dgb' % gb
+    if env.on_other:  # 配布のカーネルのまま(土台に入るのは一番新しい版だけ)。前は0KBと数えていた(項目1593)
+        if env.on_arch:
+            from .arch import kernel_version
+        else:
+            from .fedora import kernel_version
+        modules = kernel_version(system)
+    mod_kb = _du_total(system, 'du -skc /usr/lib/modules/%s 2>/dev/null | tail -n1 | cut -f1' % modules)
     need_kb = used_kb - shm_kb + mod_kb + env.ramdisk_margin_kb
     out('%s.img: used %dKB - %s %dKB + modules %dKB + margin %dKB = %dKB / RAMDISK %sKB'
         % (new_host, used_kb, ' '.join(env.shm_list), shm_kb, mod_kb, env.ramdisk_margin_kb, need_kb, cap_kb))

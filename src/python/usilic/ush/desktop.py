@@ -312,6 +312,8 @@ def put_usilic(env, log, option, out):
         system.run(['cp', desktop, home + '/.config/autostart'])
         system.run(['chown', '%s:%s' % (user, user), home + '/.config'])  # 無ければmakedirsがrootで作る
         system.run(['chown', '-R', '%s:%s' % (user, user), home + '/.config/autostart'])
+    if env.on_other:  # rescueには-uが道具もライブラリも入れてある(項目1593)
+        return
     tools = [t for t in env.conf('USILIC_TOOLS', '').split()
              if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', t])]
     libs = '=> not found' in system.output(['ldd', binary])

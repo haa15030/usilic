@@ -1,9 +1,10 @@
 #!/bin/sh
 # setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps]
 #
-# Debian 13・Ubuntu(26.10等)にusilicを入れる手順(docs/BUILD.mdのLinuxの節の2.〜6.)を、rootで一度に実行する
+# Debian 13・Ubuntu(26.10等)・Fedora・Arch Linuxにusilicを入れる手順(docs/BUILD.mdのLinuxの節の2.〜6.)を、rootで一度に実行する
 # (2026-11-13、直接のユーザー依頼"Debian13はインストール時のTaskselでSSHしか選ばない環境へログイン後、スクリプトで
-# 完了まで"。tools/setup-freebsd.shと同じ作り)。/etc/os-releaseでDebianかUbuntuかを見分ける。
+# 完了まで"。tools/setup-freebsd.shと同じ作り)。/etc/os-releaseで見分ける(Fedora・Archは2026-12-13、
+# 項目1593。U.sh -uのrescueもこれで作る)。
 #
 # 使い方(インストーラが終わって再起動し、sshでつないだ所から):
 #   Debian: su -                        Ubuntu: sudo -i
@@ -42,18 +43,20 @@ fi
 say() { printf '\n=== %s\n' "$*"; }
 die() { printf '\n*** %s\n' "$*"; exit 1; }
 
-[ "$(uname -s)" = Linux ] || die "Linux(Debian・Ubuntu)専用です"
+[ "$(uname -s)" = Linux ] || die "Linux(Debian・Ubuntu・Fedora・Arch)専用です"
 [ "$(id -u)" -eq 0 ] || die "rootで実行してください(Debianは su -、Ubuntuは sudo -i)"
 [ -r /etc/os-release ] || die "/etc/os-release がありません"
 . /etc/os-release
 case "${ID:-}" in
   debian) distro=debian ;;
   ubuntu) distro=ubuntu ;;
+  fedora) distro=fedora ;;
+  arch) distro=arch ;;
   *)
     case " ${ID_LIKE:-} " in
       *" ubuntu "*) distro=ubuntu ;;
       *" debian "*) distro=debian ;;
-      *) die "Debian・Ubuntu専用です(ID=${ID:-?})" ;;
+      *) die "Debian・Ubuntu・Fedora・Arch専用です(ID=${ID:-?})" ;;
     esac
     ;;
 esac
@@ -90,6 +93,35 @@ apt_install() {
 
 # ---------------------------------------------------------------- 1. パッケージ
 say "1. パッケージ"
+if [ "$distro" = fedora ]; then
+  # 弱い依存は入れない(U.sh -uの4GBのRAMDISKに収めるため)ので、Xfceの部品も1つずつ。sdl2-compat・SDL2_ttfは、ビルドの後で
+  # -develを外しても残るように。xfce-polkitはgpartedが要する(無いとdnfがgnome-shellを選ぶ)
+  dnf install -y --setopt=install_weak_deps=False git gcc-c++ make pkgconf-pkg-config ncurses-devel \
+    sdl2-compat-devel SDL2_ttf-devel sdl2-compat SDL2_ttf sudo bash xdg-utils python3 pciutils man-db glibc-langpack-ja \
+    xorg-x11-server-Xorg xorg-x11-xinit xorg-x11-drv-libinput mesa-dri-drivers \
+    xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings Thunar xfce4-terminal xfce4-screenshooter xfce-polkit \
+    lightdm lightdm-gtk dbus-x11 \
+    ipa-gothic-fonts google-noto-sans-cjk-fonts dejavu-sans-fonts dejavu-sans-mono-fonts \
+    fcitx5 fcitx5-mozc fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 fcitx5-autostart \
+    groff mg info w3m unzip 7zip firefox \
+    mpv pipewire pipewire-pulseaudio pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin ||
+    die "dnf install に失敗しました"
+elif [ "$distro" = arch ]; then
+  pacman -Syu --needed --noconfirm base-devel git pkgconf sdl2-compat sdl2_ttf sudo bash xdg-utils python pciutils man-db \
+    xorg-server xorg-xinit xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings thunar xfce4-terminal \
+    xfce4-screenshooter polkit-gnome lightdm lightdm-gtk-greeter \
+    otf-ipafont noto-fonts-cjk ttf-dejavu fcitx5-im fcitx5-mozc \
+    groff mg texinfo w3m unzip 7zip firefox \
+    mpv pipewire pipewire-pulse pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin ||
+    die "pacman -Syu に失敗しました"
+  # パスワードを聞く画面(gparted等)。Archのpolkit-gnomeは自動起動の設定を入れない
+  agent=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+  conf=/etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop
+  if [ -x "$agent" ] && [ ! -f "$conf" ]; then
+    mkdir -p /etc/xdg/autostart
+    printf '[Desktop Entry]\nType=Application\nName=PolicyKit Authentication Agent\nExec=%s\nNoDisplay=true\n' "$agent" > "$conf"
+  fi
+else
 # Ubuntu Server (minimized)は、manのページ等を削ってある(usilicのMANやHELPのman表示で困る)。unminimizeで戻す。
 if [ "$distro" = ubuntu ] && [ -f /etc/dpkg/dpkg.cfg.d/excludes ]; then
   if command -v unminimize >/dev/null 2>&1; then
@@ -116,6 +148,7 @@ for p in "$firefox" fcitx5-frontend-qt6 fcitx5-frontend-qt5; do
   apt_install "$p" || echo "!!! $p を入れられませんでした(続けます)"
 done
 command -v 7z >/dev/null 2>&1 || apt_install p7zip-full || apt_install 7zip || echo "!!! 7z(p7zip-full・7zip)を入れられませんでした(続けます)"
+fi  # Debian・Ubuntu
 
 # ---------------------------------------------------------------- 2. GPU
 say "2. GPUのドライバ"
@@ -149,6 +182,10 @@ debian_components() {
     apt-get update || die "apt-get update に失敗しました"
   fi
 }
+case "$distro" in fedora|arch)
+  [ "$gpu" = nvidia ] && echo "NVIDIAの純正のドライバは入れません(nouveauのまま。要るなら手で)"
+  gpu=none ;;
+esac
 case "$gpu" in
   nvidia)
     if [ "$distro" = debian ]; then
@@ -188,7 +225,12 @@ fi
 # システム全体の言語を日本語に(2026-11-19、直接のユーザー報告: BIOSで起動したDebianのインストーラは「Language:」に
 # 日本語が無く、Englishで入れるとXfceのメニューもusilicのHELPも英語になった。~/.xprofileのLANGだけでは、
 # lightdmとXfceのセッションの言語は/etc/default/localeのまま)。
-if ! grep -q '^LANG=ja_JP\.UTF-8' /etc/default/locale 2>/dev/null; then
+if [ "$distro" = fedora ] || [ "$distro" = arch ]; then
+  if ! grep -q '^LANG="\{0,1\}ja_JP\.UTF-8' /etc/locale.conf 2>/dev/null; then
+    localectl set-locale LANG=ja_JP.UTF-8 || die "localectl set-locale に失敗しました"
+    echo "システムの言語を ja_JP.UTF-8 にしました(/etc/locale.conf)"
+  fi
+elif ! grep -q '^LANG=ja_JP\.UTF-8' /etc/default/locale 2>/dev/null; then
   update-locale LANG=ja_JP.UTF-8 || die "update-locale に失敗しました"
   echo "システムの言語を ja_JP.UTF-8 にしました(/etc/default/locale)"
 fi
@@ -199,7 +241,8 @@ if [ "$(timedatectl show -p Timezone --value 2>/dev/null)" != Asia/Tokyo ]; then
   echo "時刻を日本(Asia/Tokyo)にしました"
 fi
 # 起動したらlightdmのログイン画面にする(SSHだけのインストールは文字の画面(multi-user.target)が既定)。
-systemctl enable lightdm >/dev/null 2>&1 || true
+# --force: 前のディスプレイマネージャのリンクが残っていれば置き換える
+systemctl enable --force lightdm >/dev/null 2>&1 || true
 [ "$(systemctl get-default)" = graphical.target ] || systemctl set-default graphical.target
 # sudo: Debianでrootのパスワードを設定すると、作ったユーザーはsudoグループに入っていない。videoはGPU、
 # audioは無くても(systemd-logindが権限を渡すので)鳴るが、入れておいて害は無い。
@@ -210,7 +253,16 @@ done
 # キーボード: インストーラで日本語を選んでいれば/etc/default/keyboardのXKBLAYOUTがjp。X(lightdm・Xfce)と
 # コンソールの両方がこれを読む。モデルをjp106にし、Caps LockとCtrlを入れ替える(--noswapcapsなら入れ替えない)。
 keyboard=/etc/default/keyboard
-if [ -f "$keyboard" ] && grep -q '^XKBLAYOUT="jp"' "$keyboard"; then
+if [ "$distro" = fedora ] || [ "$distro" = arch ]; then
+  if LC_ALL=C localectl status | grep -Eq '(X11 Layout|VC Keymap): *jp'; then
+    options=""
+    [ "$swapcaps" = yes ] && options=ctrl:swapcaps
+    localectl --no-convert set-x11-keymap jp jp106 "" "$options" &&
+      echo "キーボード: jp jp106 $options(/etc/X11/xorg.conf.d/00-keyboard.conf)"
+  else
+    echo "キーボードのレイアウトがjpではないので、キーボードは設定しません"
+  fi
+elif [ -f "$keyboard" ] && grep -q '^XKBLAYOUT="jp"' "$keyboard"; then
   sed -i 's/^XKBMODEL=.*/XKBMODEL="jp106"/' "$keyboard"
   grep -q '^XKBOPTIONS=' "$keyboard" || echo 'XKBOPTIONS=""' >> "$keyboard"
   if [ "$swapcaps" = yes ]; then
@@ -262,7 +314,8 @@ fi
 # Mozcを右の一覧から左へ移さないと使えなかった。日本語のロケールで初めて起動した時だけ自動で入る)。
 profile="$HOME/.config/fcitx5/profile"
 if [ ! -f "$profile" ]; then
-  if grep -q '^XKBLAYOUT="jp"' /etc/default/keyboard 2>/dev/null; then layout=jp; else layout=us; fi
+  if grep -q '^XKBLAYOUT="jp"' /etc/default/keyboard 2>/dev/null ||
+     LC_ALL=C localectl status 2>/dev/null | grep -q 'X11 Layout: *jp'; then layout=jp; else layout=us; fi
   mkdir -p "$(dirname "$profile")"
   printf '[Groups/0]\nName=Default\nDefault Layout=%s\nDefaultIM=mozc\n\n[Groups/0/Items/0]\nName=keyboard-%s\nLayout=\n\n[Groups/0/Items/1]\nName=mozc\nLayout=\n\n[GroupOrder]\n0=Default\n' \
     "$layout" "$layout" > "$profile"

@@ -517,6 +517,28 @@ def ram_entry(env, module, loader=False):
         system.write_text('/etc/grub.d/40_custom', custom + entries)
 
 
+def trim_base(env, gb, loop0, out):
+    """rescueだけの土台(loop0にマウントした?GBのイメージ)から、RESCUE_BASE_EXCLUDE(gcc・nvidia・amdgpuのfirmware・説明書)を
+    外す(RESCUE_BASE_KEEPは残す)。Arch・Fedoraの土台(arch.base_image)でも。"""
+    system = env.system
+    # rescueだけの土台(EXTRA_GBと同じ大きさの土台はデスクトップの純正nvidiaも使うので外さない、2026-11-30)
+    if gb == env.rescue_gb and str(gb) != env.conf('EXTRA_GB', ''):
+        for x in env.conf('RESCUE_BASE_EXCLUDE', '').split():
+            if env.conf('RESCUE_NVIDIA', '') and x == 'usr/lib/firmware/nvidia':  # GSP(nvidia-openが使う、2026-12-01)
+                continue
+            keep = [k for k in env.conf('RESCUE_BASE_KEEP', '').split() if k.startswith(x + '/')]  # 2026-12-02(polaris*)
+            if keep:
+                out('rm -rf %s/%s (except %s)' % (loop0, x, ' '.join(keep)))
+                tar = '%s/keep.tar' % env.tmp
+                system.shell('tar cf - %s 2>/dev/null > %s' % (' '.join(keep), tar), cwd=loop0)
+                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+                system.run(['tar', 'xpf', tar, '-C', loop0])
+                system.run(['rm', '-f', tar])
+            else:
+                out('rm -rf %s/%s' % (loop0, x))
+                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+
+
 def update_base_image(env, log, gb, out, lap, later=None):
     """_update_base(): gbのカーネルのRAMの土台(/opt/RAM-モジュール-base.gz)を、テンプレート(TEMPLATE-*-base.gz)に
     そのカーネルのモジュールとヘッダを足して作り、起動項目を足す。カーネルより新しい土台があれば作り直さない。
@@ -575,22 +597,7 @@ def update_base_image(env, log, gb, out, lap, later=None):
     system.run(['mkfs.ext4', '-q', img0])
     fs(env, log, 'mount', '-o', 'loop', img0, loop0)
     system.shell('tar cf - * | tar xfp - -C ' + loop0, cwd=loop1)
-    # rescueだけの土台(EXTRA_GBと同じ大きさの土台はデスクトップの純正nvidiaも使うので外さない、2026-11-30)
-    if gb == env.rescue_gb and str(gb) != env.conf('EXTRA_GB', ''):
-        for x in env.conf('RESCUE_BASE_EXCLUDE', '').split():
-            if env.conf('RESCUE_NVIDIA', '') and x == 'usr/lib/firmware/nvidia':  # GSP(nvidia-openが使う、2026-12-01)
-                continue
-            keep = [k for k in env.conf('RESCUE_BASE_KEEP', '').split() if k.startswith(x + '/')]  # 2026-12-02(polaris*)
-            if keep:
-                out('rm -rf %s/%s (except %s)' % (loop0, x, ' '.join(keep)))
-                tar = '%s/keep.tar' % env.tmp
-                system.shell('tar cf - %s 2>/dev/null > %s' % (' '.join(keep), tar), cwd=loop0)
-                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
-                system.run(['tar', 'xpf', tar, '-C', loop0])
-                system.run(['rm', '-f', tar])
-            else:
-                out('rm -rf %s/%s' % (loop0, x))
-                system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
+    trim_base(env, gb, loop0, out)
     system.write_text(loop0 + '/etc/hostname', '%dGB-base\n' % gb)
     hosts = system.read_text(loop0 + '/etc/hosts') or ''
     system.write_text(loop0 + '/etc/hosts', hosts.replace(env.debian, '%dGB-base' % gb, 1))
