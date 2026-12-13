@@ -67,7 +67,23 @@ def dot_files(env, out):
     code, text = env.system.run(['bash', '-c', script])
     for line in text.splitlines():
         out(line)
+    xprofile_fedora(env)
     return code == 0
+
+
+# Fedoraの/etc/X11/xinit/Xsession(lightdm)は~/.xprofileを読まないので、CtrlとCaps Lockの入れ替えの判定(NOSWAP_KBD)が
+# 効かなかった。xinitrc.dの中はXsessionが. で読む(項目1596)
+XPROFILE_FEDORA = """# U.sh: Fedora's Xsession does not read ~/.xprofile
+if [ -r "$HOME/.xprofile" ]; then
+    . "$HOME/.xprofile"
+fi
+"""
+
+
+def xprofile_fedora(env):
+    directory = '/etc/X11/xinit/xinitrc.d'
+    if env.on_fedora and env.system.exists(directory):
+        env.system.write_text(directory + '/90-U-xprofile.sh', XPROFILE_FEDORA, 0o755)
 
 
 def apt_sources_ubuntu(env, out):
