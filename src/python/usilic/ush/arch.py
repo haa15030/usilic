@@ -233,6 +233,10 @@ def update_base_arch(env, log, option, ask, out):
     if not system.exists('/opt/BASE.u'):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
         return False
+    from .desktop import text_screen
+    graphical = text_screen(env, log, option, out)
+    if graphical is None:
+        return False
     gb = env.rescue_gb
     lap = Lap(env)
     lap.begin(option)
@@ -268,6 +272,9 @@ def update_base_arch(env, log, option, ask, out):
     system.run(['rm', '-f', '/opt/current.u'])
     pacman_clean(system)
     lap('done', out)
+    if graphical:
+        out('systemctl isolate graphical.target')
+        system.run(['systemctl', 'isolate', 'graphical.target'])
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))
     if ok:
         out("To boot %s, type 'reboot'." % base)

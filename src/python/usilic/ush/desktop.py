@@ -399,6 +399,21 @@ def _install_desktop_fedora(env, log, option, packages, out):
     return True
 
 
+def text_screen(env, log, option, out):
+    """Arch・Fedoraの-uの前: ログイン画面・デスクトップが動いていれば、文字の画面にしてから(BASE.uへ戻すと、動いている
+    ものの部品が外れて画面が真っ黒のまま残る。2026-12-13、直接のユーザー報告「画面は完全ブラックアウト」、項目1592)。
+    デスクトップの中からならNone(やめる)、文字の画面にしたらTrue(終わったらgraphical.targetへ)、動いていなければFalse。"""
+    system = env.system
+    if in_gui():
+        log.add("%s: Please log in on a text console (Ctrl+Alt+F3) or via ssh and type '. U %s' there." % (option, option))
+        return None
+    if system.output(['systemctl', 'is-active', 'display-manager']).strip() != 'active':
+        return False
+    out('systemctl isolate multi-user.target')
+    system.run(['systemctl', 'isolate', 'multi-user.target'])
+    return True
+
+
 def desktop_other(env, log, option, ask, out):
     """Arch(項目1580)・Fedora(項目1590)の-d: 今のシステムの上で、BASE.uへ戻してから選んだデスクトップを日本語環境
     (ARCH_JP・FEDORA_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中

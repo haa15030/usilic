@@ -17,7 +17,8 @@ from .packages import install_from, output_u, purge_to
 
 # ?GB-rescueに足すもの(DebianのRESCUE_LIST「gparted gdisk」・RESCUE_LIST_NOREC「emacs-nox」のFedoraの名前)。弱い依存は
 # 入れない(入れるとevolution・bluez・フォント等まで469個、3.2GBになり、4GBのRAMDISKがほぼ埋まった)
-RESCUE_FEDORA = ['gparted', 'gdisk', 'emacs-nw']
+# lxpolkit: gpartedはPolicyKit-authentication-agentを要し、名指ししないとdnfがgnome-shell(とgdm)を選んだ
+RESCUE_FEDORA = ['gparted', 'lxpolkit', 'gdisk', 'emacs-nw']
 
 U_BRD = """#!/bin/sh
 # U.sh -u が作る（Fedora、RAM-*-loader.img の中の /usr/bin/u-brd.sh）。brd（/dev/ram0）を u_gb= GB で読み込む
@@ -93,6 +94,31 @@ def grub_entries(env, version, gb, base, out):
     system.run(['grub2-editenv', '-', 'unset', 'menu_auto_hide'])  # 1つのOSだけだとメニューを隠す設定(Workstation)
 
 
+def usb_command(version, disk, entry, uuid_from, uuid_to):
+    """-m(項目1592): USB(/mnt/usb)へchrootして動かすもの。版ごとの起動項目(BLS)のUUIDをUSBのものに、どの機械でも起動できる
+    initramfs(NONE-KERNEL用、ふだんのものは作った機械の分だけ)、BIOSとUEFIのGRUB、SELinuxのラベル(RAMDISKはselinux=0で、
+    写した・作ったファイルに付かない。付けないとUSBのNONE-KERNELで起動できない)。
+    device.mapはSSDのディスクを指すので消す。EFIのgrub2-installは--forceが要る(Secure Bootに対応しないため。DEBIANのUSBと同じ)。"""
+    return (
+        'set -e\n'
+        'rpm -q grub2-efi-x64-modules grub2-pc-modules || dnf install -y grub2-efi-x64-modules grub2-pc-modules\n'
+        'rm -f /boot/grub2/device.map\n'
+        'for f in /boot/loader/entries/*.conf /etc/kernel/cmdline; do\n'
+        '    if [ -f "$f" ]; then sed -i "s/{f}/{t}/g" "$f"; fi\n'
+        'done\n'
+        'dracut --force --no-hostonly --no-hostonly-cmdline /boot/initramfs-{v}.img {v}\n'
+        '{h}\n'
+        'grub2-install --target=i386-pc {d}\n'
+        'grub2-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --force\n'
+        'GRUB_DISABLE_OS_PROBER=true grub2-mkconfig -o /boot/grub2/grub.cfg\n'
+        "grub2-editenv /boot/grub2/grubenv set 'saved_entry={e}'\n"
+        'if [ -f /etc/selinux/targeted/contexts/files/file_contexts ]; then\n'
+        '    echo "setfiles (SELinux labels) ..."\n'
+        '    setfiles -F -e /proc -e /sys -e /dev -e /run -e /tmp -e /boot/efi '
+        '/etc/selinux/targeted/contexts/files/file_contexts /\n'
+        'fi\n').format(v=version, d=disk, e=entry, f=uuid_from, t=uuid_to, h=KERNEL_INSTALL_PATH)
+
+
 def update_base_fedora(env, log, option, ask, out):
     """Fedoraの-u: SSD(NONE-KERNEL)の上で、BASE.uの状態の土台・読み込み用のinitramfs・GRUBの項目を作り、SSDは元へ戻す。"""
     system = env.system
@@ -101,6 +127,10 @@ def update_base_fedora(env, log, option, ask, out):
         return False
     if not system.exists('/opt/BASE.u'):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
+        return False
+    from .desktop import text_screen
+    graphical = text_screen(env, log, option, out)
+    if graphical is None:
         return False
     gb = env.rescue_gb
     lap = Lap(env)
@@ -139,6 +169,9 @@ def update_base_fedora(env, log, option, ask, out):
     system.run(['rm', '-f', '/opt/current.u'])
     system.run(['dnf', 'clean', 'packages'])
     lap('done', out)
+    if graphical:
+        out('systemctl isolate graphical.target')
+        system.run(['systemctl', 'isolate', 'graphical.target'])
     out(system.output(['ls', '-l', '/opt']).rstrip('\n'))
     if ok:
         out("To boot %s, type 'reboot'." % base)

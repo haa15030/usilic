@@ -87,8 +87,10 @@ def copy_root_files(env, log, option, src, root_part, out):
     if not fs(env, log, 'mount', root_part, dst):
         fs(env, log, 'umount', src)
         return False
-    command = ("tar -C %s --xattrs --acls --numeric-owner --exclude='./opt/*.BAK.*' --exclude='./lost+found' -cf - . "
-               "| tar -C %s --xattrs --acls --numeric-owner -xpf -" % (src, dst))
+    # --xattrs-include: 無いとuser.*だけで、ファイルの権限(security.capability、newuidmap等)が落ちる(項目1592)
+    command = ("tar -C %s --xattrs --xattrs-include='*' --acls --numeric-owner --exclude='./opt/*.BAK.*' "
+               "--exclude='./lost+found' -cf - . "
+               "| tar -C %s --xattrs --xattrs-include='*' --acls --numeric-owner -xpf -" % (src, dst))
     out(command)
     errors = env.tmp + '/tar.err'
     code = system.shell(command + ' 2>' + errors)[0]
@@ -273,6 +275,15 @@ def make_usb(env, log, option, args, ask, out):
             "grub-editenv /boot/grub/grubenv set 'saved_entry={e}'\n").format(v=version, d=disk, e=rescue_entry))
         if not ok:
             log.add('%s: %s: arch-chroot (mkinitcpio, grub-install) failed.' % (option, disk))
+            return False
+        out('-> %s (BIOS/UEFI, %s)' % (disk, rescue_entry))
+        return True
+    if env.on_fedora:  # 項目1592
+        from .fedora import kernel_version, usb_command
+        uuids = [system.output(['blkid', '-c', '/dev/null', '-s', 'UUID', '-o', 'value', d]).strip() for d in (root, root_part)]
+        if not change_root(env, log, ['/mnt/usb'], out, option=option,
+                           command=usb_command(kernel_version(system), disk, rescue_entry, uuids[0], uuids[1])):
+            log.add('%s: %s: arch-chroot (dracut, grub2-install) failed.' % (option, disk))
             return False
         out('-> %s (BIOS/UEFI, %s)' % (disk, rescue_entry))
         return True
