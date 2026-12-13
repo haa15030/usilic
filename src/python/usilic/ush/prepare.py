@@ -3,8 +3,9 @@
 chrootの中なら断る。/opt/U.opt。時刻(timesyncd)。aptの設定(Debianはnon-free-firmware・deb-src、Ubuntuはdeb822)。
 NONE-KERNELのDebianはwgetを外しDEBIAN.uを作る。ネットにつながらなければ直す。BASEの有効なサービスの一覧。STRAGE
 (/etc/fstabの行、区画が無ければ使わない)とSMBFS。SSDの上では/mnt/debianを/へのリンクに。-rの他はDOT_FILES。
-(/usr/local/bin/Uは書かない。'. U'はU.shを動かすので、U.shが書く。)
+/usr/local/bin/U('. U 〜')とusilic-pyの起動ファイルも書く(put_commands)。
 """
+import os
 import re
 
 from .desktop import apt_sources_ubuntu, dot_files, net_restart, on_line
@@ -13,8 +14,26 @@ from .packages import output_u
 from .parts import install_if_missing
 
 
+USILIC_PY = '#!/bin/sh\nexec python3 /usr/local/lib/usilic-py/usilic.py "$@"\n'
+
+
 class InChroot(Exception):
     pass
+
+
+def put_commands(env, out):
+    """/usr/local/bin/U('. U 〜'で読む。中身はdata/U、U.shに埋め込んであるものと同じ)とusilic-pyを、無いか違えば書く。
+    前はUをU.shだけが書いていたので、-mのUSBのように一度もU.shを通らずに起動すると「. U」ができなかった(項目1599)。"""
+    system = env.system
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'U'), encoding='utf-8') as f:
+        files = [('/usr/local/bin/U', f.read(), 0o644)]
+    if system.exists('/usr/local/lib/usilic-py/usilic.py'):
+        files.append(('/usr/local/bin/usilic-py', USILIC_PY, 0o755))
+    for path, text, mode in files:
+        if system.read_text(path) != text:
+            out('-> ' + path)
+            system.makedirs('/usr/local/bin')
+            system.write_text(path, text, mode)
 
 
 def in_chroot(system):
@@ -39,6 +58,7 @@ def prepare(env, log, option, out):
         out('U.sh: in chroot (kernel %s, hostname %s). Please run it outside the chroot.'
             % (env.uname, system.output(['hostname']).strip()))
         raise InChroot()
+    put_commands(env, out)
     if not system.exists('/opt/U.opt'):
         system.write_text('/opt/U.opt', 'STRAGE=""\nSH=bash\n')
     if env.on_arch:  # Archはaptの準備(時刻・sources・wget・coreutils)が要らない(項目1580)

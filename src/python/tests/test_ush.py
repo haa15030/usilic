@@ -418,6 +418,22 @@ class UshTest(unittest.TestCase):
         run(system, '-r')
         self.assertNotIn(['timedatectl', 'set-local-rtc', '0'], system.calls)   # SSDの上では何もしない
 
+    def test_put_commands(self):  # 項目1599: U.shを一度も通らなくても(-mのUSBで起動)、. Uとusilic-pyができる
+        import os
+        from usilic.ush.env import Env
+        from usilic.ush.prepare import put_commands
+        system = fake(files={'/usr/local/lib/usilic-py/usilic.py': 'x'})
+        lines = []
+        env = Env(system, uname='6.12.57+8gb')
+        put_commands(env, lines.append)
+        self.assertEqual(lines, ['-> /usr/local/bin/U', '-> /usr/local/bin/usilic-py'])
+        put_commands(env, lines.append)
+        self.assertEqual(len(lines), 2)  # 同じなら書かない
+        ush = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'U.sh')
+        with open(ush, encoding='utf-8') as f:
+            shell = f.read().split("cat <<'EOF' > /tmp/U.$TMP_LABEL\n")[1].split('\nEOF\n')[0] + '\n'
+        self.assertEqual(system.files['/usr/local/bin/U'], shell)  # U.shに埋め込んであるものと同じ
+
     def test_prepare(self):
         system = self.save_fake()
         system.results['blkid'] = (0, '/dev/sdd1: UUID="DDD" TYPE="ext4"\n')

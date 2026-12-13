@@ -6,7 +6,7 @@ import os
 
 from .desktop import dot_files, has_desktop, netplan_ether, put_usilic
 from .fs import fs
-from .prepare import enabled_units
+from .prepare import enabled_units, put_commands
 
 
 def start_rc(env, out, log):
@@ -171,6 +171,7 @@ def rc_local_only(env, log, option, out):
             host = '%dGB-base' % gb
             image = ''
     ramdisk_update_grub(env)  # イメージを展開した後で(イメージの/usr/local/sbinに負けない)
+    put_commands(env, out)  # 同じく(イメージの中の古いUで上書きされていれば、今のものに)
     dot_files(env, out)
     hosts = '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' % host
     bak = env.conf('BAK_HOST', '')

@@ -13,6 +13,7 @@ from .kernel import Lap, compile_kernel, nvidia_configure, update_base_image
 from .options import entry_titles
 from .packages import output_u, purge_to
 from .parts import install_if_missing
+from .prepare import USILIC_PY
 from .save import save_host, tmp_debian
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -60,8 +61,7 @@ def install_usilic_py(env, log, out):
     system.run(['rm', '-rf', '/usr/local/lib/usilic-py'])
     system.makedirs('/usr/local/lib/usilic-py')
     system.shell('tar cf - --exclude=__pycache__ usilic.py ush.py usilic | tar xf - -C /usr/local/lib/usilic-py', cwd=src)
-    system.write_text('/usr/local/bin/usilic-py', '#!/bin/sh\nexec python3 /usr/local/lib/usilic-py/usilic.py "$@"\n',
-                      0o755)
+    system.write_text('/usr/local/bin/usilic-py', USILIC_PY, 0o755)
     out('usilic-py -> /usr/local/lib/usilic-py (RESCUE: ^J^R)')
 
 

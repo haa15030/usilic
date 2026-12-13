@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1599. **U.sh(Python版): /usr/local/bin/Uを、Python版も作る(2026-12-14)**。直接のユーザー報告: -mで作ったopenSUSEの15GBのディスクから起動して、「. U -v」が「そのようなファイルやディレクトリはありません」。
+   - 原因: Uを書くのはU.sh(シェル版)のmainだけで、RAMDISKのrc.localはPython版の-rを動かすので、U.shを一度も通らない。SSDの側の/usr/local/binにも、土台にも無かった。usilic-pyの起動ファイルも同じく無かった。
+   - 直したこと: prepare.pyのput_commands()が、無いか中身が違えば/usr/local/bin/Uとusilic-pyを書く。-rでは、?GB-rescue等のイメージを展開した後にもう一度(イメージの中の古いUに負けない)。Uの中身はdata/Uに置き、U.shに埋め込んであるものと同じかをtest_ushで確かめる。
+   - 確かめたこと: 15GBのディスクから再起動し、rc.localのログに「-> /usr/local/bin/U」「-> /usr/local/bin/usilic-py」、「. U -v」が動く。test_ush 53件OK。Debian・Ubuntu・Arch・Fedoraの実機では未確認(同じ処理を通る)。
+   - 項目1598の残り: 15GBのディスクだけをつないでBIOSで起動し、4GB-rescueになることと仮名漢字変換を、ユーザーが確かめた。「GRUB 」で止まったのは、SSDのGRUBからchainloaderで渡す試し方の方の問題。UEFIは未確認のまま。
+
 1598. **U.sh(Python版): openSUSEの-m(レスキューUSB)(2026-12-13)**。項目1597で書いた-mを、仮想マシンの15GBのディスク(sdb)で動かした。Fedora(項目1592)と同じくファイルごと写し(ルート18.6GB、使用約9GB)、USBへchrootしてdracut・grub2-install(BIOSとUEFI)・grub2-mkconfig・setfiles。
    - 直したこと: USBのメニューに、作った機械のSSDの項目が入った。openSUSEの/etc/default/grubはGRUB_DISABLE_OS_PROBER="false"で、環境変数で渡したtrueより後に読まれる。USBの/etc/default/grubを書き換えてから作る。
    - 確かめたこと: -mは最後まで動き、14GiBの区画に約9GB。grub.cfg・40_custom・fstabにSSDのUUIDは残っていない。既定の項目はRAMの土台。test_ush 52件OK。
