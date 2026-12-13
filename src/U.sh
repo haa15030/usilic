@@ -112,8 +112,10 @@ USILIC_TOOLS="groff mg info p7zip-full w3m unzip fonts-noto-cjk fonts-ipafont py
 # --- CtrlとCaps Lockの入れ替え（~/.xprofile、Xにログインした時）
 # rescue-USBは色々なキーボードで使うので、入れ替えるかはログインの時につながっているキーボードで決める。
 # 名前（/proc/bus/input/devices の N: Name=）がこれに合うキーボード（最初からAの左がCtrl）がつながっていれば入れ替えない。
+# VMware: 仮想マシンのマウスの名前（VMware Virtual USB Mouse 等）。日本語キーボードの Caps Lock は、Windows の上の VMware では押した瞬間に
+# 離したことになって届き、Ctrl として使えない。入れ替えると左の Ctrl まで無くなる（2026-12-13、Arch・Fedora で確認）
 # ~/.xprofile に何も書かないなら ""
-readonly NOSWAP_KBD="HHKB|Happy Hacking"
+readonly NOSWAP_KBD="HHKB|Happy Hacking|VMware"
 
 # --- xGB-rescue（オプション）
 # 例）4GB-rescue＋カーネルビルド環境

@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1595. **U.sh: VMwareの中ではCtrlとCaps Lockを入れ替えない(2026-12-13)**。直接のユーザー報告「キーボードのCtrlはCapsLockだが、CapsLockがCtrlになってないので日本語への切り換えは右上のキーボードアイコンでやるしかない」(Arch・Fedora)。/dev/input/eventNを記録すると、左Ctrlは普通に届くが、Caps Lockは押した瞬間に離したことになって届く(日本語キーボード、Windowsの上のVMware)。Ctrlとして押し続けられないのに入れ替えるので、左のCtrlまで無くなっていた。拡張キーボードドライバ(VMwareの設定)はWorkstation 17.6以降で廃止されていて、VMware側では直せない。
+   - NOSWAP_KBDに`VMware`を足しただけ(仮想マシンのマウスの名前「VMware Virtual USB Mouse」等に合う)。~/.xprofile・kxkbrc・dconfの3か所とも同じ条件を使う。実機では今までどおり入れ替わる。
+   - 確かめたこと: ArchのRAMDISKを起動し直してXfceにログインすると、setxkbmapのoptionsが空になり、左CtrlがControl、Caps LockがLock。項目1594のpolkit-agent-helper.socketも、作り直したイメージの起動だけでactive。左Ctrl+スペースの実際の操作は未確認。
+
 1594. **U.sh(Python版): ArchのRAMDISKでgpartedがパスワードを聞く画面を一瞬出して終わった(2026-12-13)**。直接のユーザー報告「Archではウィンドウがブレるような動きが一瞬出て起動しない」。Archのpolkitは、パスワードの照合(polkit-agent-helper-1)がsetuidではなくpolkit-agent-helper.socketの待ち受けになっている。-r(boot.start_rc)はイメージで足したサービスは起動するがソケットは起動しないので、待ち受けが無く、すぐ認証に失敗していた。Fedoraはsetuidのままなので起きない。
    - start_rcでNetworkManagerの前に`systemctl start --no-block sockets.target`(有効なソケットのうち動いていないものだけが起動する)。
    - 確かめたこと: ArchのRAMDISKでソケットを止めてから同じコマンドで起動し、Xfceの端末からgpartedを起動すると、パスワードを聞く画面が出たままになる。起動の時の-rを通しての確認は、次に-uでイメージを作り直した時。test_ush 49件OK。
