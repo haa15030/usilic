@@ -226,6 +226,21 @@ class FakeSystem(System):
             self.packages += [p for p in names if p not in self.packages and (repo is None or p in repo)]
         return 0, ''
 
+    def _zypper(self, args):
+        """installは、無い名前(repoにない)が1つでもあると全体が止まる(104)。"""
+        names = [a for a in args[1:] if not a.startswith('-')]
+        repo = getattr(self, 'repo', None)
+        if args[:1] == ['remove']:
+            self.packages = [p for p in self.packages if p not in names]
+        if args[:1] == ['install']:
+            if repo is not None and any(p not in repo for p in names):
+                return 104, ''
+            self.packages += [p for p in names if p not in self.packages]
+        if args[:2] == ['--quiet', 'search']:
+            return 0, 'S  | Name | Summary | Type\n---+------+---------+-----\n' + ''.join(
+                '   | %s | x | package\n' % p for p in repo or [])
+        return 0, ''
+
     def sleep(self, seconds):
         return False
 
@@ -266,6 +281,8 @@ class FakeSystem(System):
             return self._rpm(argv[1:])
         if name == 'dnf':
             return self._dnf(argv[1:])
+        if name == 'zypper':  # openSUSE(項目1597)
+            return self._zypper([x for x in argv[1:] if x != '--non-interactive'])
         if name == 'apt-get' and argv[1:2] == ['install']:
             for p in argv[2:]:
                 if not p.startswith('-') and p not in self.packages:

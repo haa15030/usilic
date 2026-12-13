@@ -2,7 +2,7 @@
 # DEBIAN区画（SSD 等のルート）を RAMDISK でマウントする /mnt/$DEBIAN と、STRAGE のイメージ等の置き場所（STRAGE/img.$DEBIAN）の名前。
 # Ubuntu は ubuntu（Debian と Ubuntu で同じ STRAGE を使っても、?GB-名前.img 等を取り違えない。Debian の土台で Ubuntu の
 # イメージを展開すると、画面が真っ暗なままだった）。LiveUSB稼働想定なら「vbox」非推奨
-readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || (grep -qx 'ID=arch' /etc/os-release 2>/dev/null && echo arch) || (grep -qx 'ID=fedora' /etc/os-release 2>/dev/null && echo fedora) || echo debian`
+readonly DEBIAN=`grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && echo ubuntu || (grep -qx 'ID=arch' /etc/os-release 2>/dev/null && echo arch) || (grep -qx 'ID=fedora' /etc/os-release 2>/dev/null && echo fedora) || (grep -q '^ID="*opensuse' /etc/os-release 2>/dev/null && echo opensuse) || echo debian`
 readonly USR=`awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ "^/home/" {print $1; exit}' /etc/passwd` # インストーラで作ったユーザー（/home の最初の一般ユーザー）
 SH=bash	# U.sh デフォルト実行シェル
 
@@ -401,7 +401,7 @@ readonly ON_RAMDISK=`grep -F -e 'remount-ro' /etc/fstab | grep -F /dev/ram`
 readonly ON_LINE=`ip a | grep 'inet ' | grep global`
 # Arch の /etc/issue（\S{PRETTY_NAME} 〜）を Ubuntu と取り違えると、/boot/config*generic が無くて止まった（2026-12-12、
 # docs/CHANGES.md 項目1579。Arch は main の入口で Python 版へ渡すので、ここは Debian と同じ扱いで値だけ通ればよい）
-readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && [ "$DEBIAN" != "fedora" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
+readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && [ "$DEBIAN" != "fedora" ] && [ "$DEBIAN" != "opensuse" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
 readonly ON_TORAM=`[ "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs ] && echo y` # ルートの区画をtmpfsへコピーして起動している（Ubuntu、-u で設定）
 # ディストリビューションのカーネルでSSD等の区画から起動している（Debian: 〜-amd64、Ubuntu: 〜-generic。TORAM は除く）
 if [ ! "$ON_TORAM" ]; then
@@ -5066,7 +5066,7 @@ EOF
 	echo "STRAGE=\"\"" > /opt/U.opt
 	echo "SH=$SH" >> /opt/U.opt
     fi
-    if [ "$DEBIAN" = "arch" ] || [ "$DEBIAN" = "fedora" ]; then # Arch・Fedora は Python 版だけ（docs/CHANGES.md 項目1578・1589。pacman・dnf はそちら）
+    if [ "$DEBIAN" = "arch" ] || [ "$DEBIAN" = "fedora" ] || [ "$DEBIAN" = "opensuse" ]; then # Arch・Fedora・openSUSE は Python 版だけ（docs/CHANGES.md 項目1578・1589・1597。pacman・dnf・zypper はそちら）
 	if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
 	    python3 /usr/local/lib/usilic-py/ush.py $1 $2 $3 $4 $5 $6 $7 $8 $9
 	else

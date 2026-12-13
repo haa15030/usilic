@@ -930,7 +930,7 @@ make usilic
 make install
 ```
 
-最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 *sudo pacman -S --needed --noconfirm …* を自動で実行する(Fedoraでは *sudo dnf install -y --skip-unavailable …*、項目1574)。
+最初の起動で、usilicが使うもの(groff・mg・texinfo・7zip・w3m・Noto CJK・IPAフォント等)が無ければ、 *sudo pacman -S --needed --noconfirm …* を自動で実行する(Fedoraでは *sudo dnf install -y --skip-unavailable …*、openSUSEでは *sudo zypper --non-interactive install …*、項目1574・1597)。
 入れ終わって`df -h /`は`4.7G`だったので、本物のSSDの区画は10Gで足りる。
 
 ※Archはカーネルを更新すると古いものを置き換えるので、古いカーネルはたまらない。

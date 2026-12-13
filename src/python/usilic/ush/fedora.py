@@ -120,8 +120,20 @@ def usb_command(version, disk, entry, uuid_from, uuid_to):
         'fi\n').format(v=version, d=disk, e=entry, f=uuid_from, t=uuid_to, h=KERNEL_INSTALL_PATH)
 
 
-def update_base_fedora(env, log, option, ask, out):
-    """Fedoraの-u: SSD(NONE-KERNEL)の上で、BASE.uの状態の土台・読み込み用のinitramfs・GRUBの項目を作り、SSDは元へ戻す。"""
+def upgrade_commands(system):
+    """-uの、土台を作る前: 最新にして、読み込み用のinitramfs等が使うものを入れる。"""
+    return [['dnf', 'upgrade', '-y', '--refresh'], ['dnf', 'install', '-y', 'xz', 'lz4', 'hostname']]
+
+
+def update_base_rpm(env, log, option, ask, out):
+    """Fedora・openSUSE(項目1597、違う所はsuse.py)の-u: SSD(NONE-KERNEL)の上で、BASE.uの状態の土台・読み込み用のinitramfs・GRUBの項目を作り、SSDは元へ戻す。"""
+    from .packages import ZYPPER_OK
+    if env.on_suse:
+        from . import suse as own
+        rescue, caches = own.RESCUE_SUSE, ['var/cache/zypp/*']
+    else:
+        from . import fedora as own
+        rescue, caches = RESCUE_FEDORA, ['var/cache/libdnf5/*']
     system = env.system
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
@@ -130,6 +142,7 @@ def update_base_fedora(env, log, option, ask, out):
         log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
         return False
     from .desktop import has_desktop, text_screen
+    from .save import rescue_exclude
     had_desktop, dm = has_desktop(env), display_manager(system)
     graphical = text_screen(env, log, option, out)
     if graphical is None:
@@ -139,12 +152,12 @@ def update_base_fedora(env, log, option, ask, out):
     lap.begin(option)
     output_u(env, log, ['current.u'], out)  # 終わったら戻す(今のデスクトップ等)
     purge_to(env, log, 'BASE.u', out)
-    out('dnf upgrade -y --refresh; dnf install -y xz lz4 hostname')
-    if system.stream(['dnf', 'upgrade', '-y', '--refresh'], out) != 0 or \
-            system.stream(['dnf', 'install', '-y', 'xz', 'lz4', 'hostname'], out) != 0:
-        log.add('%s: dnf: failed.' % option)
-        return False
-    system.run(['dnf', 'clean', 'packages'])
+    for command in own.upgrade_commands(system):
+        out(' '.join(command))
+        if system.stream(command, out) not in (ZYPPER_OK if env.on_suse else (0,)):
+            log.add('%s: %s: failed.' % (option, ' '.join(command)))
+            return False
+    system.run(['zypper', 'clean'] if env.on_suse else ['dnf', 'clean', 'packages'])
     version = kernel_version(system)
     if not version:
         log.add('%s: /usr/lib/modules/*/vmlinuz: not found.' % option)
@@ -156,15 +169,15 @@ def update_base_fedora(env, log, option, ask, out):
             system.run(['rm', '-f', '/opt/' + name])
     system.run(['cp', '/usr/lib/modules/%s/vmlinuz' % version, '/opt/RAM-%s-vmlinuz' % version])
     old = ['usr/lib/modules/' + n for n in system.listdir('/usr/lib/modules') or [] if n != version]
-    ok = base_image(env, log, gb, base, out, old + ['var/cache/libdnf5/*'])
+    ok = base_image(env, log, gb, base, out, old + caches + list(rescue_exclude(env)))
     lap(base + '.gz', out)
     if ok:
         ok = loader(env, log, version, '/opt/RAM-%s+%dgb-loader.img' % (version, gb), out)
     if ok:
-        grub_entries(env, version, gb, base, out)
+        own.grub_entries(env, version, gb, base, out)
         out("grub2-set-default '%s'" % base)
         system.run(['grub2-set-default', base])
-        ok = rescue_image(env, log, option, gb, out, RESCUE_FEDORA)
+        ok = rescue_image(env, log, option, gb, out, rescue)
         lap('%dGB-rescue.img' % gb, out)
     restore_ssd(env, log, had_desktop, dm, out)
     lap('done', out)

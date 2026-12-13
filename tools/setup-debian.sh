@@ -1,10 +1,10 @@
 #!/bin/sh
 # setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps]
 #
-# Debian 13・Ubuntu(26.10等)・Fedora・Arch Linuxにusilicを入れる手順(docs/BUILD.mdのLinuxの節の2.〜6.)を、rootで一度に実行する
+# Debian 13・Ubuntu(26.10等)・Fedora・Arch Linux・openSUSEにusilicを入れる手順(docs/BUILD.mdのLinuxの節の2.〜6.)を、rootで一度に実行する
 # (2026-11-13、直接のユーザー依頼"Debian13はインストール時のTaskselでSSHしか選ばない環境へログイン後、スクリプトで
 # 完了まで"。tools/setup-freebsd.shと同じ作り)。/etc/os-releaseで見分ける(Fedora・Archは2026-12-13、
-# 項目1593。U.sh -uのrescueもこれで作る)。
+# 項目1593、openSUSEは項目1597。U.sh -uのrescueもこれで作る)。
 #
 # 使い方(インストーラが終わって再起動し、sshでつないだ所から):
 #   Debian: su -                        Ubuntu: sudo -i
@@ -43,7 +43,7 @@ fi
 say() { printf '\n=== %s\n' "$*"; }
 die() { printf '\n*** %s\n' "$*"; exit 1; }
 
-[ "$(uname -s)" = Linux ] || die "Linux(Debian・Ubuntu・Fedora・Arch)専用です"
+[ "$(uname -s)" = Linux ] || die "Linux(Debian・Ubuntu・Fedora・Arch・openSUSE)専用です"
 [ "$(id -u)" -eq 0 ] || die "rootで実行してください(Debianは su -、Ubuntuは sudo -i)"
 [ -r /etc/os-release ] || die "/etc/os-release がありません"
 . /etc/os-release
@@ -52,11 +52,12 @@ case "${ID:-}" in
   ubuntu) distro=ubuntu ;;
   fedora) distro=fedora ;;
   arch) distro=arch ;;
+  opensuse*) distro=opensuse ;;
   *)
     case " ${ID_LIKE:-} " in
       *" ubuntu "*) distro=ubuntu ;;
       *" debian "*) distro=debian ;;
-      *) die "Debian・Ubuntu・Fedora・Arch専用です(ID=${ID:-?})" ;;
+      *) die "Debian・Ubuntu・Fedora・Arch・openSUSE専用です(ID=${ID:-?})" ;;
     esac
     ;;
 esac
@@ -106,6 +107,21 @@ if [ "$distro" = fedora ]; then
     groff mg info w3m unzip 7zip firefox \
     mpv pipewire pipewire-pulseaudio pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin ||
     die "dnf install に失敗しました"
+elif [ "$distro" = opensuse ]; then
+  # 推奨は入れない(U.sh -uの4GBのRAMDISKに収めるため)。libSDL2〜は、ビルドの後で-develを外しても残るように。
+  # xfce4-power-manager-plugin・xfce4-notifydは、openSUSEのパネルの設定に入っていて、無いと「プラグインのロード失敗」が出る。
+  # 終了コードの100〜103は知らせるだけのもの(102は「再起動が要る」等)
+  zypper --non-interactive install --no-recommends --auto-agree-with-licenses \
+    git gcc-c++ make pkgconf-pkg-config ncurses-devel \
+    sdl2-compat-devel SDL2_ttf-devel libSDL2-2_0-0 libSDL2_ttf-2_0-0 sudo bash xdg-utils python3 pciutils man glibc-locale \
+    xorg-x11-server xinit xf86-input-libinput Mesa-dri xkeyboard-config setxkbmap xmodmap \
+    xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings thunar xfce4-terminal xfce4-screenshooter polkit-gnome \
+    xfce4-power-manager xfce4-power-manager-plugin xfce4-notifyd lightdm lightdm-gtk-greeter dbus-1-x11 \
+    ipa-gothic-fonts vlgothic-fonts google-noto-sans-jp-fonts dejavu-fonts \
+    fcitx5 fcitx5-mozc fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 \
+    groff-full mg info w3m unzip 7zip MozillaFirefox MozillaFirefox-translations-common \
+    mpv pipewire pipewire-pulseaudio pipewire-alsa wireplumber pavucontrol xfce4-pulseaudio-plugin
+  case $? in 0|100|101|102|103) ;; *) die "zypper install に失敗しました" ;; esac
 elif [ "$distro" = arch ]; then
   pacman -Syu --needed --noconfirm base-devel git pkgconf sdl2-compat sdl2_ttf sudo bash xdg-utils python pciutils man-db \
     xorg-server xorg-xinit xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings thunar xfce4-terminal \
@@ -182,7 +198,7 @@ debian_components() {
     apt-get update || die "apt-get update に失敗しました"
   fi
 }
-case "$distro" in fedora|arch)
+case "$distro" in fedora|arch|opensuse)
   [ "$gpu" = nvidia ] && echo "NVIDIAの純正のドライバは入れません(nouveauのまま。要るなら手で)"
   gpu=none ;;
 esac
@@ -225,7 +241,7 @@ fi
 # システム全体の言語を日本語に(2026-11-19、直接のユーザー報告: BIOSで起動したDebianのインストーラは「Language:」に
 # 日本語が無く、Englishで入れるとXfceのメニューもusilicのHELPも英語になった。~/.xprofileのLANGだけでは、
 # lightdmとXfceのセッションの言語は/etc/default/localeのまま)。
-if [ "$distro" = fedora ] || [ "$distro" = arch ]; then
+if [ "$distro" = fedora ] || [ "$distro" = arch ] || [ "$distro" = opensuse ]; then
   if ! grep -q '^LANG="\{0,1\}ja_JP\.UTF-8' /etc/locale.conf 2>/dev/null; then
     localectl set-locale LANG=ja_JP.UTF-8 || die "localectl set-locale に失敗しました"
     echo "システムの言語を ja_JP.UTF-8 にしました(/etc/locale.conf)"
@@ -253,7 +269,7 @@ done
 # キーボード: インストーラで日本語を選んでいれば/etc/default/keyboardのXKBLAYOUTがjp。X(lightdm・Xfce)と
 # コンソールの両方がこれを読む。モデルをjp106にし、Caps LockとCtrlを入れ替える(--noswapcapsなら入れ替えない)。
 keyboard=/etc/default/keyboard
-if [ "$distro" = fedora ] || [ "$distro" = arch ]; then
+if [ "$distro" = fedora ] || [ "$distro" = arch ] || [ "$distro" = opensuse ]; then
   if LC_ALL=C localectl status | grep -Eq '(X11 Layout|VC Keymap): *jp'; then
     options=""
     [ "$swapcaps" = yes ] && options=ctrl:swapcaps

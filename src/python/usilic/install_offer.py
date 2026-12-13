@@ -1,6 +1,6 @@
 """起動時の、足りないプログラムのインストールの案内(C++のmain.cppのofferGroffInstallOnce())。
 
-groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、LinuxはDebian系がapt・Fedoraがdnf・Archがpacman)と、-gの既定のフォント(IPAゴシック、
+groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、LinuxはDebian系がapt・Fedoraがdnf・Archがpacman・openSUSEがzypper)と、-gの既定のフォント(IPAゴシック、
 LinuxはNoto CJKも)のうち、見つからないものをSHELLで入れる。
 
 案内はインストールを確認なしで実行するので、起動のたびには実行しない(C++の項目1213)。実行するのは最初の起動と、
@@ -35,19 +35,22 @@ LINUX_NAMES = {
     'dnf': {'p7zip-full': '7zip', 'fonts-noto-cjk': 'google-noto-sans-cjk-fonts', 'fonts-ipafont': 'ipa-gothic-fonts'},
     'pacman': {'info': 'texinfo', 'p7zip-full': '7zip', 'fonts-noto-cjk': 'noto-fonts-cjk',
                'fonts-ipafont': 'otf-ipafont'},
+    'zypper': {'p7zip-full': '7zip', 'fonts-noto-cjk': 'vlgothic-fonts', 'fonts-ipafont': 'ipa-gothic-fonts'},
 }
 
-# Noto CJKの置き場所(Debian・Ubuntu、Arch、Fedora)
+# Noto CJKの置き場所(Debian・Ubuntu、Arch、Fedora、openSUSE)
 NOTO_CJK_FILES = ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
                   '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
                   '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
-                  '/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc')
+                  '/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc',
+                  '/usr/share/fonts/truetype/VL-PGothic-Regular.ttf')
 
 
 def linux_packager():
     """Linuxのパッケージ管理: apt-getがあればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman
-    (Arch)。どれも無ければapt(今まで通り)。"""
-    for command, name in (('apt-get', 'apt'), ('dnf', 'dnf'), ('pacman', 'pacman')):
+    (Arch)、zypperがあればzypper(openSUSE、項目1597)。どれも無ければapt(今まで通り)。"""
+    for command, name in (('apt-get', 'apt'), ('dnf', 'dnf'), ('pacman', 'pacman'),
+                          ('zypper', 'zypper')):
         if find_executable(command, include_package_defaults=False):
             return name
     return 'apt'
@@ -152,6 +155,8 @@ def install_command_for(packages):
         return 'sudo dnf install -y --skip-unavailable ' + ' '.join(packages)
     if packager == 'pacman':  # --needed: 入っているものは入れ直さない。--noconfirm: 確認を省く
         return 'sudo pacman -S --needed --noconfirm ' + ' '.join(packages)
+    if packager == 'zypper':
+        return 'sudo zypper --non-interactive install ' + ' '.join(packages)
     return 'sudo apt install -y ' + ' '.join(packages)
 
 

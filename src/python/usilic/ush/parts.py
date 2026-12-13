@@ -113,6 +113,11 @@ FEDORA_PACKAGE = {'xz-utils': 'xz', 'exfat-fuse': 'exfatprogs', 'grub-pc-bin': '
                   'grub-efi-amd64-bin': 'grub2-efi-x64-modules'}
 
 
+# openSUSEの名前(項目1597)
+SUSE_PACKAGE = {'gdisk': 'gptfdisk', 'xz-utils': 'xz', 'exfat-fuse': 'exfatprogs', 'grub-pc-bin': 'grub2-i386-pc',
+                'grub-efi-amd64-bin': 'grub2-x86_64-efi'}
+
+
 def install_if_missing(env, package, out):
     """_is_inst 名前 +: 入っていなければapt-get install(Archはpacman -S、名前はARCH_PACKAGEで読み替える)。"""
     system = env.system
@@ -129,6 +134,14 @@ def install_if_missing(env, package, out):
             return
         out('dnf install -y ' + package)
         system.stream(['dnf', 'install', '-y', package], out)
+        return
+    if getattr(env, 'on_suse', False):
+        package = SUSE_PACKAGE.get(package, package)
+        if system.run(['rpm', '-q', package])[0] == 0:
+            return
+        from .packages import ZYPPER_INSTALL
+        out(' '.join(ZYPPER_INSTALL + [package]))
+        system.stream(ZYPPER_INSTALL + [package], out)
         return
     if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', package]):
         return

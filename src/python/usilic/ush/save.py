@@ -50,9 +50,18 @@ OTHER_EXCLUDE = ('usr/include/*', 'usr/lib/*.a', 'usr/lib64/*.a', 'usr/share/gir
     'usr/share/fonts/*/Noto*CJK-%s.ttc' % w for w in ('Black', 'DemiLight', 'ExtraLight', 'Light', 'Medium', 'SemiBold', 'Thin'))
 
 
+# openSUSEだけ(項目1597): gccは/usr/lib64、firmwareはx86のパソコンに無い部品のもの(Qualcommのスマートフォン・ARMのノート、
+# データセンター用のネットワーク)、日本語で入れると付いてくる辞書(edict・jmdict、ibusの絵文字。入力はfcitx5)
+SUSE_EXCLUDE = ('usr/lib64/gcc/*', 'usr/lib/firmware/qcom/*', 'usr/lib/firmware/mellanox/*', 'usr/lib/firmware/mrvl/prestera/*',
+                'usr/share/edict/*', 'usr/share/ibus/dicts/*',
+                # 翻訳331MB・ロケール239MBは全部の言語の分なので、ほぼ日本語と英語だけに([!jel]*の形は、duのシェルでもtarでも使える)
+                'usr/share/locale/[!jel]*', 'usr/share/locale/e[!n]*', 'usr/share/locale/l[!o]*',
+                'usr/lib/locale/[!jeC]*', 'usr/lib/locale/e[!n]*', 'usr/lib/locale/en_[!U]*')
+
+
 def rescue_exclude(env):
     """?GB-rescue.imgに入れないもの。"""
-    return RESCUE_EXCLUDE + (OTHER_EXCLUDE if env.on_other else ())
+    return RESCUE_EXCLUDE + (OTHER_EXCLUDE if env.on_other else ()) + (SUSE_EXCLUDE if env.on_suse else ())
 
 
 def ramdisk_cap_kb(env, gb):
@@ -307,7 +316,9 @@ def save_host(env, log, option, args, out):
     excl += ''.join(" --exclude='%s'" % x for x in env.img_exclude)
     if new_host == rescue:
         excl += ''.join(" --exclude='%s'" % x for x in rescue_exclude(env))
-    command = 'tar cf - %s [e-h]* root srv usr var | tar xfp - -C %s' % (excl, loop0)
+    # --warning=no-timestamp: 起動の時に時計が進んでいてNTPで戻ると、起動中に書いたファイルが未来の時刻になり、その警告を
+    # エラーとして保存をやめていた(openSUSEの仮想マシン、項目1597)
+    command = 'tar cf - %s [e-h]* root srv usr var | tar xfp - --warning=no-timestamp -C %s' % (excl, loop0)
     out(command)
     errors = env.tmp + '/tar.err'  # 写す側(tar xfp)のエラーだけ(U.shの2>/tmp/error.*)
     _, shown = system.shell(command + ' 2>' + errors, cwd='/')
@@ -325,7 +336,10 @@ def save_host(env, log, option, args, out):
             system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
             system.symlink('%s/%s' % (env.mnt_debian, x), '%s/%s' % (loop0, x))
             cfg.append('path-exclude=/%s/*' % x)
-        if env.on_other:  # リンクの先(SSD)へ書かないように(項目1593)
+        if env.on_suse:  # リンクの先(SSD)へ書かないように(項目1597)
+            system.makedirs(loop0 + '/etc/zypp/zypp.conf.d')
+            system.write_text(loop0 + '/etc/zypp/zypp.conf.d/U-rescue-doc.conf', '[main]\nrpm.install.excludedocs = yes\n')
+        elif env.on_other:  # リンクの先(SSD)へ書かないように(項目1593)
             path = loop0 + ('/etc/pacman.conf' if env.on_arch else '/etc/dnf/dnf.conf')
             line = 'NoExtract = ' + ' '.join(x + '/*' for x in links) if env.on_arch else 'tsflags=nodocs'
             text = system.read_text(path) or ''

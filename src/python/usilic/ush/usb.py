@@ -287,6 +287,15 @@ def make_usb(env, log, option, args, ask, out):
             return False
         out('-> %s (BIOS/UEFI, %s)' % (disk, rescue_entry))
         return True
+    if env.on_suse:  # 項目1597
+        from .fedora import kernel_version
+        from .suse import usb_command
+        if not change_root(env, log, ['/mnt/usb'], out, option=option,
+                           command=usb_command(kernel_version(system), disk, rescue_entry)):
+            log.add('%s: %s: arch-chroot (dracut, grub2-install) failed.' % (option, disk))
+            return False
+        out('-> %s (BIOS/UEFI, %s)' % (disk, rescue_entry))
+        return True
     change_root(env, log, ['/mnt/usb'], out, option=option, command=(
         'dpkg -s grub-pc-bin > /dev/null 2>&1 || apt-get install -y grub-pc-bin\n'
         'dpkg -s grub-efi-amd64-bin > /dev/null 2>&1 || apt-get install -y grub-efi-amd64-bin\n'

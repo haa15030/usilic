@@ -45,6 +45,8 @@ def prepare(env, log, option, out):
         _prepare_arch(env, log, out)
     elif env.on_fedora:
         _prepare_fedora(env, log, out)
+    elif env.on_suse:
+        _prepare_suse(env, log, out)
     else:
         _prepare_apt(env, log, out)
     if env.on_other:
@@ -85,6 +87,25 @@ def _prepare_fedora(env, log, out):
             out('dnf upgrade -y --refresh')
             system.stream(['dnf', 'upgrade', '-y', '--refresh'], out)
             system.stream(['dnf', 'clean', 'packages'], out)
+        output_u(env, log, ['DEBIAN.u'], out)
+
+
+def suse_upgrade(system):
+    """openSUSEを最新にするコマンド。Tumbleweed(版ごとの区切りが無い)はdup、Leapはupdate。"""
+    from .packages import ZYPPER
+    tumbleweed = 'tumbleweed' in (system.read_text('/etc/os-release') or '')
+    return ZYPPER + ['dup' if tumbleweed else 'update', '--no-recommends', '--auto-agree-with-licenses']
+
+
+def _prepare_suse(env, log, out):
+    """openSUSE: 入れたばかりの状態の記録(DEBIAN.u)の前に最新に。"""
+    system = env.system
+    if env.on_none and not system.exists('/opt/DEBIAN.u'):
+        if on_line(env):
+            command = suse_upgrade(system)
+            out(' '.join(command))
+            system.stream(command, out)
+            system.run(['zypper', 'clean'])
         output_u(env, log, ['DEBIAN.u'], out)
 
 

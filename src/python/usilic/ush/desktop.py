@@ -72,8 +72,9 @@ def dot_files(env, out):
 
 
 # Fedoraの/etc/X11/xinit/Xsession(lightdm)は~/.xprofileを読まないので、CtrlとCaps Lockの入れ替えの判定(NOSWAP_KBD)が
-# 効かなかった。xinitrc.dの中はXsessionが. で読む(項目1596)
-XPROFILE_FEDORA = """# U.sh: Fedora's Xsession does not read ~/.xprofile
+# 効かなかった。xinitrc.dの中はXsessionが. で読む(項目1596)。openSUSEも~/.xprofileを読まない(項目1597)。実行できるものは
+# 別のプロセスで動かす(変数が残らない)ので、0644で置く
+XPROFILE_FEDORA = """# U.sh: the Xsession of Fedora/openSUSE does not read ~/.xprofile
 if [ -r "$HOME/.xprofile" ]; then
     . "$HOME/.xprofile"
 fi
@@ -84,6 +85,9 @@ def xprofile_fedora(env):
     directory = '/etc/X11/xinit/xinitrc.d'
     if env.on_fedora and env.system.exists(directory):
         env.system.write_text(directory + '/90-U-xprofile.sh', XPROFILE_FEDORA, 0o755)
+    elif env.on_suse and env.system.exists('/usr/etc/X11/xinit'):  # 配布のものは/usr/etc、足すものは/etc
+        env.system.makedirs(directory)
+        env.system.write_text(directory + '/90-U-xprofile.sh', XPROFILE_FEDORA, 0o644)
 
 
 def apt_sources_ubuntu(env, out):
@@ -386,6 +390,20 @@ FEDORA_DESKTOPS = [
 FEDORA_JP = ['@base-x', 'google-noto-sans-cjk-fonts', 'fcitx5', 'fcitx5-mozc', 'fcitx5-autostart']
 
 
+# openSUSEの-dの一覧(項目1597): パターン(中身はほとんど推奨(Recommends)なので、推奨も入れる)。「xfce」「mate」等は
+# Thunderbird・LibreOffice等まで入るので、本体だけの「〜_basis」の方
+SUSE_DESKTOPS = [
+    ('patterns-xfce-xfce_basis,lightdm,lightdm-gtk-greeter', 'Xfce', 'lightdm'),
+    ('patterns-kde-kde_plasma,konsole,dolphin,sddm', 'KDE-Plasma', 'sddm'),
+    ('patterns-gnome-gnome_basic,gdm', 'GNOME', 'gdm'),
+    ('patterns-lxqt-lxqt,sddm', 'LXQt', 'sddm'),
+    ('patterns-mate-mate_basis,mate-terminal,lightdm,lightdm-gtk-greeter', 'MATE', 'lightdm'),
+    ('patterns-cinnamon-cinnamon_basis,gnome-terminal,lightdm,lightdm-gtk-greeter', 'Cinnamon', 'lightdm'),
+]
+SUSE_JP = ['patterns-base-x11', 'google-noto-sans-jp-fonts', 'fcitx5', 'fcitx5-mozc', 'fcitx5-configtool', 'fcitx5-gtk3',
+           'fcitx5-qt6']
+
+
 def _install_desktop_arch(env, log, option, packages, out):
     system = env.system
     install = ARCH_JP + packages
@@ -417,6 +435,18 @@ def _install_desktop_fedora(env, log, option, packages, out):
     return True
 
 
+def _install_desktop_suse(env, log, option, packages, out):
+    from .packages import ZYPPER, ZYPPER_OK
+    system = env.system
+    install = ZYPPER + ['install', '--recommends', '--auto-agree-with-licenses'] + SUSE_JP + packages
+    out(' '.join(install))
+    if system.stream(install, out) not in ZYPPER_OK:
+        log.add('%s: zypper: failed.' % option)
+        return False
+    system.run(['zypper', 'clean'])
+    return True
+
+
 def text_screen(env, log, option, out):
     """Arch・Fedoraの-uの前: ログイン画面・デスクトップが動いていれば、文字の画面にしてから(BASE.uへ戻すと、動いている
     ものの部品が外れて画面が真っ黒のまま残る。2026-12-13、直接のユーザー報告「画面は完全ブラックアウト」、項目1592)。
@@ -433,11 +463,11 @@ def text_screen(env, log, option, out):
 
 
 def desktop_other(env, log, option, ask, out):
-    """Arch(項目1580)・Fedora(項目1590)の-d: 今のシステムの上で、BASE.uへ戻してから選んだデスクトップを日本語環境
-    (ARCH_JP・FEDORA_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中
+    """Arch(項目1580)・Fedora(項目1590)・openSUSE(項目1597)の-d: 今のシステムの上で、BASE.uへ戻してから選んだデスクトップを日本語環境
+    (ARCH_JP・FEDORA_JP・SUSE_JP)と一緒に入れ、ディスプレイマネージャを有効にする。イメージへは保存しない。デスクトップの中
     (の端末)からは動かない(戻す時にデスクトップが止まる)。"""
     system = env.system
-    desktops = ARCH_DESKTOPS if env.on_arch else FEDORA_DESKTOPS
+    desktops = ARCH_DESKTOPS if env.on_arch else FEDORA_DESKTOPS if env.on_fedora else SUSE_DESKTOPS
     if in_gui():
         log.add("%s: Please log in on a text console (Ctrl+Alt+F3) or via ssh and type '. U -d' there." % option)
         return
@@ -463,7 +493,8 @@ def desktop_other(env, log, option, ask, out):
     purge_to(env, log, 'BASE.u', out)
     if not on_line(env):
         net_restart(env, out)
-    install = _install_desktop_arch if env.on_arch else _install_desktop_fedora
+    install = _install_desktop_arch if env.on_arch else _install_desktop_fedora if env.on_fedora else \
+        _install_desktop_suse
     if not install(env, log, option, packages.split(','), out):
         return
     out('systemctl enable --force ' + dm)

@@ -2370,12 +2370,12 @@ std::string findExecutableIn(const std::string &name, bool includeHomebrewDefaul
 std::string findExecutable(const std::string &name) { return findExecutableIn(name, true); }
 
 // Linuxのパッケージ管理(2026-12-12、直接のユーザー依頼"pacmanとdnfに対応させて"、docs/CHANGES.md項目1574): apt-getが
-// あればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman(Arch)。どれも無ければapt(今まで通り)。
+// あればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman(Arch)、zypperがあればzypper(openSUSE、項目1597)。どれも無ければapt(今まで通り)。
 // MSYS2のpacmanはLinuxの分岐に来ないので関係しない。
 [[maybe_unused]] std::string linuxPackager() {
   static const std::string cached = [] {
     for (const auto &[command, name] : {std::pair<const char *, const char *>{"apt-get", "apt"}, {"dnf", "dnf"},
-                                        {"pacman", "pacman"}})
+                                        {"pacman", "pacman"}, {"zypper", "zypper"}})
       if (!findExecutable(command).empty()) return std::string(name);
     return std::string("apt");
   }();
@@ -2393,6 +2393,8 @@ std::string findExecutable(const std::string &name) { return findExecutableIn(na
         {"p7zip-full", "7zip"},
         {"fonts-noto-cjk", "noto-fonts-cjk"},
         {"fonts-ipafont", "otf-ipafont"}}},
+      {"zypper",
+       {{"p7zip-full", "7zip"}, {"fonts-noto-cjk", "vlgothic-fonts"}, {"fonts-ipafont", "ipa-gothic-fonts"}}},
   };
   auto packager = names.find(linuxPackager());
   if (packager == names.end()) return debianName;
@@ -2520,7 +2522,8 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
       for (const char *font : {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
                                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
                                "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-                               "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc"})
+                               "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+                               "/usr/share/fonts/truetype/VL-PGothic-Regular.ttf"})
         if (std::filesystem::exists(font, fontEc)) haveCjkFont = true;
       if (!haveCjkFont) missing.push_back(linuxPackageName("fonts-noto-cjk"));
       // 2026-11-25、直接のユーザー報告("IPAフォントが無い"、UbuntuのU.sh -dのKDE): -gの既定のIPAゴシック
@@ -2596,6 +2599,7 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
     // 入っているものを入れ直さず、--noconfirmは確認を省く。
     if (linuxPackager() == "dnf") return "sudo dnf install -y --skip-unavailable" + packages;
     if (linuxPackager() == "pacman") return "sudo pacman -S --needed --noconfirm" + packages;
+    if (linuxPackager() == "zypper") return "sudo zypper --non-interactive install" + packages;
     return "sudo apt install -y" + packages;  // -y: aptの確認(Y/n)を省く(2026-09-27)
 #endif
   };

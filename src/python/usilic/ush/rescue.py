@@ -1,29 +1,35 @@
 """Arch・Fedoraの-uの?GB-rescue(項目1593): Debian・Ubuntuと同じく、tools/setup-debian.shの環境(Xfce・日本語入力・firefox・mpv・
 ビルドしたusilic)にRESCUEの道具を足して保存する(2026-12-13、直接のユーザー依頼「できればubuntuやdebianと同じ形のrescueにして欲しい」。
 それまではgparted・gdisk・emacsだけの文字の画面だった)。"""
-from .packages import install_from, pacman_clean, purge_to
+from .packages import ZYPPER, ZYPPER_INSTALL, install_from, pacman_clean, purge_to
 
 # usilicのビルドにだけ要るもの(DebianのRESCUE_DEV_PURGE)。イメージを作る間は外す(BASE.uにあるものは外さない)
 DEV = {'arch': ['base-devel'],
-       'fedora': ['gcc-c++', 'make', 'pkgconf-pkg-config', 'ncurses-devel', 'sdl2-compat-devel', 'SDL2_ttf-devel']}
+       'fedora': ['gcc-c++', 'make', 'pkgconf-pkg-config', 'ncurses-devel', 'sdl2-compat-devel', 'SDL2_ttf-devel'],
+       'opensuse': ['gcc-c++', 'make', 'ncurses-devel', 'sdl2-compat-devel', 'SDL2_ttf-devel']}
 # usilicが動くのに要るもの(SSDを元のデスクトップへ戻しても残す)
-RUN = {'arch': ['sdl2-compat', 'sdl2_ttf'], 'fedora': ['sdl2-compat', 'SDL2_ttf']}
+RUN = {'arch': ['sdl2-compat', 'sdl2_ttf'], 'fedora': ['sdl2-compat', 'SDL2_ttf'],
+       'opensuse': ['libSDL2-2_0-0', 'libSDL2_ttf-2_0-0']}
 
 
 def kind(env):
-    return 'arch' if env.on_arch else 'fedora'
+    return 'arch' if env.on_arch else 'fedora' if env.on_fedora else 'opensuse'
 
 
 def install_command(env):
     """パッケージを入れるコマンドの頭。Fedoraの弱い依存は入れない(4GBのRAMDISKに収めるため)。"""
     if env.on_arch:
         return ['pacman', '-S', '--needed', '--noconfirm']
+    if env.on_suse:
+        return list(ZYPPER_INSTALL)
     return ['dnf', 'install', '-y', '--setopt=install_weak_deps=False']
 
 
 def clean(env):
     if env.on_arch:
         pacman_clean(env.system)
+    elif env.on_suse:
+        env.system.run(['zypper', 'clean', '--all'])
     else:
         env.system.run(['dnf', 'clean', 'all'])  # リポジトリの一覧(約90MB)も
 
@@ -50,7 +56,8 @@ def setup_environment(env, log, option, out):
     if env.on_fedora:  # 名指しで一緒に入れても、SDL2_ttfは-develの依存と記録され、-develを外すと外れてusilicが起動しなかった
         system.run(['dnf', 'mark', 'user', '-y'] + RUN['fedora'])
     if dev:
-        command = ['pacman', '-Rns', '--noconfirm'] if env.on_arch else ['dnf', 'remove', '-y']
+        command = ['pacman', '-Rns', '--noconfirm'] if env.on_arch else ZYPPER + ['remove', '--clean-deps'] if env.on_suse \
+            else ['dnf', 'remove', '-y']
         out(' '.join(command + dev))
         system.stream(command + dev, out)
     missing = [l.split()[0] for l in system.output(['ldd', '/home/%s/.local/bin/usilic' % env.user]).splitlines()

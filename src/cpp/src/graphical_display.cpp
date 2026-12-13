@@ -670,6 +670,8 @@ TTF_Font *loadCjkFallbackFont(int pointSize, std::string *openedPath = nullptr) 
       "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
       "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",                     // Arch(項目1574)
       "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",  // Fedora
+      // openSUSE(項目1597): Noto CJKは可変フォント(NotoSansCJKjp-VF.otf)だけで、既定の太さがThinなので使わない
+      "/usr/share/fonts/truetype/VL-PGothic-Regular.ttf",
       "C:/Windows/Fonts/meiryo.ttc",  // Windowsのネイティブ(2026-10-15)
       "C:/Windows/Fonts/YuGothM.ttc",
       "C:/Windows/Fonts/msgothic.ttc",

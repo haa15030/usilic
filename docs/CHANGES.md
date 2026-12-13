@@ -33408,6 +33408,19 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1597. **U.sh(Python版): openSUSE Leap 16.1に対応(-o・-p・-i・-d・-u、-mは未確認)(2026-12-13)**。直接のユーザー目標「すべてのLinuxを14G（15GB）に収めること」の、Arch(項目1578〜)・Fedora(項目1589〜)に続く3つ目。rpm・dracut・grub2なのでFedoraの実装を使い、違う所だけ分けた。Python版だけで、シェルのU.shは渡すだけ(Arch・Fedoraと同じ)。
+   - env: on_suse(/etc/os-releaseのIDがopensuse〜。「"opensuse-leap"」と引用符付き)、名前はopensuse、NONE-KERNELは「〜-default」。
+   - packages: 記録はrpm -qaの名前(kernel-default・grub2・python3本体・curses等は除く)、-pはzypper remove --no-clean-deps(Fedoraの手順を_purge_to_rpmに共通化)、-iはzypper install --no-recommends。無い名前が1つでもあると全体が止まるので先に除く。入っているものとぶつかると(rescueのmpvのlibjack0と、記録のpipewire-jack)全体をやめるので、その時は--force-resolutionで記録の方を優先。終了コードの100〜103は成功とみなす。
+   - -d: patterns-〜(中身はほとんど推奨なので--recommends)。Xfce・MATE・Cinnamonは、Thunderbird等まで入る方ではなく「〜_basis」。
+   - -u: update_base_fedoraをupdate_base_rpmにして共用、違う所は新しいsuse.py。/boot/vmlinuz・/boot/initrdは配布が最新へ張り直すのでhookは要らない。SELinuxは「security=selinux」で有効になるのでNONE-KERNELに付け、RAMDISKはselinux=0。
+   - 4GB-rescueはDebianと同じ形(tools/setup-debian.shにopensuseの枝)。openSUSEのパネルの設定にあるxfce4-power-manager-plugin・xfce4-notifydが無いと「プラグインのロード失敗」が出た(直接のユーザー報告も)ので入れる。
+   - 容量: 全部の言語の翻訳331MB・ロケール239MB、x86のパソコンに無い部品のfirmware(Qualcomm 154MB・Mellanox 103MB・Prestera 72MB)、辞書(edict 167MB・ibusの絵文字71MB)をイメージに入れない(save.SUSE_EXCLUDE)。SSDからは消さない。
+   - 保存で「タイムスタンプ 〜 秒先」の警告を失敗とみなしてやめていた(VMの時計が起動の時だけ9時間進む)ので、展開のtarに--warning=no-timestamp。
+   - ~/.xprofileを読まないのはFedora(項目1596)と同じ。/etc/X11/xinit/xinitrc.d/90-U-xprofile.shを0644で(実行できるものは別のプロセスで動かされ、変数が残らない)。
+   - start_rc: polkitが、展開の途中の規則(90-default-privs.rules)を読んでエラーのままになるので、展開の後で再起動する。
+   - usilic本体(C++版・Python版): 最初の起動のインストール(項目1574)をzypperにも。SANS-SERIFは、openSUSEのNoto CJKが可変フォントだけで既定の太さがThin(見出しが細く出た)なので、VL Pゴシックを使う。
+   - 確かめたこと(VMware、BIOS、20GBのSATA): 49個を入れて-pで元どおり、-dのXfce(ほかの5つは依存の試し実行だけ)、-uは約8〜14分、rescueは3.14GB/3.76GB、RAMDISKとNONE-KERNELで起動、Xfce・mozc・PipeWire・usilicの自動起動、gpartedのパスワードの画面まで。-d の後の-uで戻らなかったものは、修正後の-iで350個とも入った。未確認: -m、UEFI、日本語入力の実際の操作、Tumbleweed。test_ush 52件・test_cpp_parity 9件OK。
+
 1596. **U.sh(Python版): Fedoraでも~/.xprofileを読む(2026-12-13)**。項目1595をFedoraに入れても、CtrlとCaps Lockが入れ替わったままだった。入れ替えの判定(NOSWAP_KBD)は~/.xprofileに書くが、Fedoraのlightdmが使う/etc/X11/xinit/Xsessionは~/.profileだけを読み、~/.xprofileを読まない(HHKBの判定もFedoraでは効いていなかったことになる)。
    - desktop.dot_files: Fedoraでは/etc/X11/xinit/xinitrc.d/90-U-xprofile.sh(Xsessionが. で読む)を置き、~/.xprofileを読ませる。起動の時の-rでも置くので、イメージの作り直しは要らない。
    - 確かめたこと: FedoraのRAMDISKを起動し直してXfceにログインすると、setxkbmapのoptionsが空になり、左CtrlがControl、Caps LockがLock。左Ctrl+スペースの実際の操作は未確認。test_ush 49件OK。

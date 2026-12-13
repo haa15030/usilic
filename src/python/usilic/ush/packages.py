@@ -10,6 +10,9 @@ Arch(docs/CHANGES.md項目1578)はpacman: 記録は「pacman -Qqe」(自分で�
 Fedora(項目1589)はdnf: 記録はDebianと同じく入っているもの全部(rpm -qaの名前)。戻す(-p)は記録に無いものを名指しで
 dnf remove --no-autoremove。依存の印(dnf mark dependency)とautoremoveでは、弱い依存(Recommends・Supplements)で
 つながったものが残り、402個のうち約220個が外れなかった。足す(-i)はdnf install --skip-unavailable(弱い依存は足さない)。
+
+openSUSE(項目1597)はzypper: 記録・戻し方はFedoraと同じ。zypper removeは名指しのものだけを外す(--no-clean-deps)。
+足す(-i)のzypper installは、無い名前が1つでもあると全体が止まるので、先に除く。
 """
 import re
 
@@ -30,23 +33,33 @@ EXCLUDE_ARCH = [r'^linux(-lts|-zen|-hardened|-rt)?$', r'^linux.*-headers$', r'^g
 # rpmの鍵でパッケージではない)。kernel-headers・kernel-develは普通のパッケージとして扱う
 EXCLUDE_FEDORA = [r'^kernel(-core|-modules(-.*)?|-uki.*)?$', r'^grub2', r'^shim', r'^efibootmgr$', r'^os-prober$',
                   r'^python3$', r'^python3-libs$', r'^python-pip-wheel$', r'^gpg-pubkey$']
-EXCLUDES = {'': EXCLUDE, 'arch': EXCLUDE_ARCH, 'fedora': EXCLUDE_FEDORA}
+# openSUSEで記録に載せないもの。python3はpython313のように版が付き、curses(RESCUEの画面)は別のパッケージ
+EXCLUDE_SUSE = [r'^kernel-default(-base|-extra|-optional)?$', r'^grub2', r'^shim$', r'^efibootmgr$', r'^os-prober$',
+                r'^python3[0-9]*(-base|-curses)?$', r'^libpython3', r'^gpg-pubkey$']
+EXCLUDES = {'': EXCLUDE, 'arch': EXCLUDE_ARCH, 'fedora': EXCLUDE_FEDORA, 'opensuse': EXCLUDE_SUSE}
+
+# zypperのコマンドの頭。推奨(Recommends)は入れない(-dだけは入れる)
+ZYPPER = ['zypper', '--non-interactive']
+ZYPPER_INSTALL = ZYPPER + ['install', '--no-recommends', '--auto-agree-with-licenses']
+ZYPPER_OK = (0, 100, 101, 102, 103)  # 100以上は知らせるだけのもの(102は「再起動が要る」)。104〜107は失敗
 
 
 def distro(system):
-    """/etc/os-releaseのIDで、aptでないもの: 'arch'・'fedora'。Debian・Ubuntu(apt)は空。"""
+    """/etc/os-releaseのIDで、aptでないもの: 'arch'・'fedora'・'opensuse'。Debian・Ubuntu(apt)は空。"""
     for line in (system.read_text('/etc/os-release') or '').splitlines():
         if line in ('ID=arch', 'ID=fedora'):
             return line[3:]
+        if re.match(r'^ID="?opensuse', line):  # opensuse-leap・opensuse-tumbleweed
+            return 'opensuse'
     return ''
 
 
 def current_lines(system):
-    """今の記録の行(U.shの`echo $_bar | sh`。Archはpacman -Qqe、Fedoraはrpm -qaの名前)。"""
+    """今の記録の行(U.shの`echo $_bar | sh`。Archはpacman -Qqe、Fedora・openSUSEはrpm -qaの名前)。"""
     kind = distro(system)
     if kind == 'arch':
         return record_lines(system.output(['pacman', '-Qqe']), kind)
-    if kind == 'fedora':  # 同じ名前(i686とx86_64等)は1行に
+    if kind in ('fedora', 'opensuse'):  # 同じ名前(i686とx86_64等)は1行に
         return sorted(set(record_lines(system.output(['rpm', '-qa', '--qf', '%{NAME}\\n']), kind)))
     return record_lines(system.output(['dpkg', '--get-selections']))
 
@@ -136,7 +149,7 @@ def purge_to(env, log, record_name, out):
         return False
     kind = distro(system)
     if kind:
-        return (_purge_to_arch if kind == 'arch' else _purge_to_fedora)(env, log, record_name, record, out)
+        return (_purge_to_arch if kind == 'arch' else _purge_to_rpm)(env, log, record_name, record, out)
     if record_name == 'BASE.u':  # BASEへ戻す時はpython3の開発用も(記録に載らないので外れない。rescueの後でも残った、2026-12-03)
         purge_python_dev(env, out)
     record = record_lines(record)
@@ -237,11 +250,12 @@ def _rpm_blockers(system, packages):
     return blockers
 
 
-def _purge_to_fedora(env, log, record_name, record, out):
-    """Fedoraの-p: 記録に無いものを全部、名指しで外す(dnf remove --no-autoremove)。dnf removeは、外すものを要する側も一緒に
+def _purge_to_rpm(env, log, record_name, record, out):
+    """Fedora・openSUSEの-p: 記録に無いものを全部、名指しで外す(dnf remove --no-autoremove・zypper remove --no-clean-deps)。どちらも、外すものを要する側も一緒に
     外すので、記録にあるもの(残す側)が要しているものは先に除く(dpkgの「dependency problems」で残るのと同じ)。"""
     system = env.system
-    packages = added(record_lines(record, 'fedora'), current_lines(system))
+    kind = distro(system)
+    packages = added(record_lines(record, kind), current_lines(system))
     if not packages:
         return False
     if record_name == 'BASE.u':
@@ -259,9 +273,10 @@ def _purge_to_fedora(env, log, record_name, record, out):
             log.add('%s is needed by %s' % (name, by))
     if not packages:
         return False
-    out('dnf remove -y --no-autoremove ' + ' '.join(packages))
-    if system.stream(['dnf', 'remove', '-y', '--no-autoremove'] + packages, out) != 0:
-        log.add('-o %s -p: dnf remove failed.' % record_name)
+    command = ZYPPER + ['remove', '--no-clean-deps'] if kind == 'opensuse' else ['dnf', 'remove', '-y', '--no-autoremove']
+    out(' '.join(command + packages))
+    if system.stream(command + packages, out) not in ZYPPER_OK:
+        log.add('-o %s -p: %s remove failed.' % (record_name, command[0]))
     return True
 
 
@@ -282,6 +297,38 @@ def _install_from_fedora(env, log, record_name, record, out):
     return len(none) < len(packages)
 
 
+def _install_from_suse(env, log, record_name, record, out):
+    """openSUSEの-i: 記録にあって今無いものをzypper installで(推奨は足さない)。リポジトリに無い名前は先に除く(1つでもあると
+    全体が止まる)。ID=installedでないものも含む全部の名前はzypper searchで。"""
+    system = env.system
+    packages = added(current_lines(system), record_lines(record, 'opensuse'))
+    if not packages:
+        return False
+    known = set()
+    for line in system.output(['env', 'LC_ALL=C'] + ZYPPER + ['--quiet', 'search', '--type', 'package']).splitlines():
+        f = [c.strip() for c in line.split('|')]
+        if len(f) >= 2:
+            known.add(f[1])
+    none = [p for p in packages if p not in known]
+    if none:
+        log.add('-o %s -i: no candidate: %s' % (record_name, ' '.join(none)))
+        out('no candidate: ' + ' '.join(none))
+        packages = [p for p in packages if p in known]
+    if not packages:
+        return False
+    out(' '.join(ZYPPER_INSTALL + packages))
+    if system.stream(ZYPPER_INSTALL + packages, out) not in ZYPPER_OK:
+        # 入っているものとぶつかると(rescueのmpvが入れたlibjack0と、記録のpipewire-jack)、どちらを残すかを聞いて全体を
+        # やめる。記録の方を優先して、ぶつかるものを外させる
+        out(' '.join(ZYPPER_INSTALL + ['--force-resolution'] + packages))
+        system.stream(ZYPPER_INSTALL + ['--force-resolution'] + packages, out)
+    none = added(current_lines(system), packages)
+    if none:
+        log.add('-o %s -i: not installed: %s' % (record_name, ' '.join(none)))
+        out('not installed: ' + ' '.join(none))
+    return len(none) < len(packages)
+
+
 def install_from(env, log, record_name, out):
     """記録へ足す(-i): 記録にあって今無いものをapt-get install(全体で止まったら1つずつ)。足したかどうか。"""
     system = env.system
@@ -291,7 +338,8 @@ def install_from(env, log, record_name, out):
         return False
     kind = distro(system)
     if kind:
-        return (_install_from_arch if kind == 'arch' else _install_from_fedora)(env, log, record_name, record, out)
+        return {'arch': _install_from_arch, 'fedora': _install_from_fedora, 'opensuse': _install_from_suse}[kind](
+            env, log, record_name, record, out)
     record = record_lines(record)
     packages = added(current_lines(system), record)
     if not packages:

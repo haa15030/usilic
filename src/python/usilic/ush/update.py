@@ -558,9 +558,9 @@ def update_base(env, log, option, ask, out):
     if env.on_arch:  # 項目1581: カーネルを組み立てず、mkinitcpioの読み込み用initramfsで
         from .arch import update_base_arch
         return update_base_arch(env, log, option, ask, out)
-    if env.on_fedora:  # 項目1591: 同じくカーネルを組み立てず、dracutで
-        from .fedora import update_base_fedora
-        return update_base_fedora(env, log, option, ask, out)
+    if env.on_fedora or env.on_suse:  # 項目1591・1597: 同じくカーネルを組み立てず、dracutで
+        from .fedora import update_base_rpm
+        return update_base_rpm(env, log, option, ask, out)
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
         return False

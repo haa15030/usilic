@@ -85,10 +85,14 @@ class Env:
         self.on_arch = 'ID=arch' in os_release
         # Fedora(2026-12-13、項目1589): Archと同じくPython版だけ。パッケージはdnf、置き場所の名前はfedora
         self.on_fedora = 'ID=fedora' in os_release
-        self.on_other = self.on_arch or self.on_fedora  # aptでなく、RAMDISKでも配布のカーネルのままのもの
+        # openSUSE(Leap・Tumbleweed。IDは「"opensuse-leap"」と引用符付き、項目1597): Python版だけ。パッケージはzypper、
+        # ほかはFedoraと同じrpm・dracut・grub2
+        self.on_suse = any(re.match(r'^ID="?opensuse', l) for l in os_release)
+        self.on_other = self.on_arch or self.on_fedora or self.on_suse  # aptでなく、RAMDISKでも配布のカーネルのままのもの
         debian = shell_value(ush, 'DEBIAN')
         if not debian or '`' in debian:
-            debian = 'ubuntu' if 'ID=ubuntu' in os_release else 'arch' if self.on_arch else 'fedora' if self.on_fedora else 'debian'
+            debian = 'ubuntu' if 'ID=ubuntu' in os_release else 'arch' if self.on_arch else 'fedora' if self.on_fedora else 'opensuse' if self.on_suse \
+                else 'debian'
         self.debian = debian
         self.mnt_debian = '/mnt/' + self.debian
         self.fstab = system.read_text('/etc/fstab') or ''
@@ -100,7 +104,8 @@ class Env:
         self.on_toram = system.output(['findmnt', '-no', 'FSTYPE', '/']).strip() == 'tmpfs'
         # 配布のカーネル(NONE-KERNEL)。Archは6.x.y-arch1-1・-lts・-zen等
         # RAMDISKはArchでも配布のカーネルのまま(項目1581)なので、名前だけでは決めない
-        self.on_none = not self.on_toram and not (self.on_other and self.on_ramdisk) and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+|\.fc[0-9]+\.x86_64)$',
+        self.on_none = not self.on_toram and not (self.on_other and self.on_ramdisk) and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+|\.fc[0-9]+\.x86_64%s)$' %
+                                                            (r'|-default' if self.on_suse else ''),
                                                             self.uname))
         self.keep_mnt_debian = not self.on_ramdisk and system.is_mountpoint(self.mnt_debian)
         if self.on_ramdisk:

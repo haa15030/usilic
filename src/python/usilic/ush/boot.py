@@ -16,7 +16,7 @@ def start_rc(env, out, log):
     base_units = (system.read_text(env.mnt_debian + '/opt/rc_systemd.txt') or '').split()
     conf = env.conf('NETWORK_MANAGER_CONF', '/etc/NetworkManager/NetworkManager.conf')
     errors = []
-    if not env.on_ubuntu and not env.on_fedora and system.exists(conf):  # Debian: ifupdownからNetworkManagerへ
+    if not env.on_ubuntu and not env.on_fedora and not env.on_suse and system.exists(conf):  # Debian: ifupdownからNetworkManagerへ
         out('systemctl stop networking.service')
         system.run(['systemctl', 'stop', 'networking.service'])
         interfaces = system.read_text('/etc/network/interfaces') or ''
@@ -55,6 +55,9 @@ def start_rc(env, out, log):
     # なっていて、起動していないとgpartedがパスワードを聞く画面を一瞬出して終わった(項目1594)
     out('systemctl start sockets.target')
     system.run(['systemctl', 'start', '--no-block', 'sockets.target'])
+    if env.on_suse:  # 展開の途中の規則(90-default-privs.rules、57KB)を読んでエラーになったままなので、読み直させる(項目1597)
+        out('systemctl try-restart polkit.service')
+        system.run(['systemctl', 'try-restart', 'polkit.service'])
     if system.exists(conf):
         out('systemctl start NetworkManager.service')
         system.run(['systemctl', 'start', '--no-block', 'NetworkManager.service'])

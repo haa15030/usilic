@@ -662,6 +662,51 @@ class FedoraTest(unittest.TestCase):
         self.assertTrue(any(c[:4] == ['dnf', 'group', 'remove', '-y'] for c in system.calls))
 
 
+class SuseTest(unittest.TestCase):
+    """openSUSE(項目1597): -o・-p・-i・-dをrpm・zypperで。"""
+
+    def suse_fake(self, packages):  # /etc/issueは無い
+        system = fake(files={'/etc/os-release': 'NAME="openSUSE Leap"\nID="opensuse-leap"\nID_LIKE="suse opensuse"\n'},
+                      packages=packages)
+        system.files.pop('/etc/issue', None)
+        return system
+
+    def test_env(self):
+        from usilic.ush.env import Env
+        system = self.suse_fake(['bash'])
+        system.files.pop('/opt/U.sh', None)
+        env = Env(system, uname='6.12.0-160100.8-default')
+        self.assertEqual((env.debian, env.on_suse, env.on_fedora, env.on_other, env.on_ubuntu),
+                         ('opensuse', True, False, True, False))
+
+    def test_record_purge_install(self):
+        system = self.suse_fake(['bash', 'grub2', 'kernel-default', 'kernel-firmware-intel', 'shim', 'python313',
+                                 'python313-base', 'python313-curses', 'python313-gobject', 'libpython3_13-1_0'])
+        run(system, '-o', 'BASE.u')
+        self.assertEqual(system.files['/opt/BASE.u'], 'bash\nkernel-firmware-intel\npython313-gobject\n')
+        system.packages += ['thunar', 'newlib']
+        system.needed = {'newlib': 'bash-5'}
+        run(system, '-p', 'BASE.u')
+        self.assertIn(['zypper', '--non-interactive', 'remove', '--no-clean-deps', 'thunar'], system.calls)
+        self.assertNotIn('thunar', system.packages)
+        self.assertIn('newlib', system.packages)
+        self.assertIn('python313', system.packages)
+        system.files['/opt/JP.u'] = 'bash\nfcitx5\nnothere\n'
+        system.repo = ['bash', 'fcitx5']
+        code, text = run(system, '-i', 'JP.u')
+        self.assertIn('fcitx5', system.packages)  # 無い名前があっても残りは入る
+        self.assertIn('no candidate: nothere', text)
+
+    def test_d(self):
+        system = self.suse_fake(['bash', 'xfwm4'])
+        system.files['/opt/BASE.u'] = 'bash\n'
+        code, text = run(system, '-d', '--ans=1', '--ans=Y')
+        self.assertIn(' 1)Xfce (patterns-xfce-xfce_basis)', text)
+        self.assertNotIn('xfwm4', system.packages)
+        self.assertIn('patterns-xfce-xfce_basis', system.packages)
+        self.assertIn(['systemctl', 'enable', '--force', 'lightdm'], system.calls)
+
+
 class ArchTest(unittest.TestCase):
     """Arch(項目1578): -o・-p・-iをpacmanで。"""
 
