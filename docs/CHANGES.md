@@ -33408,6 +33408,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1604. **U.sh: Ubuntuの-mのUSBがBIOS・UEFIの両方で起動した。UEFIのGRUBの「error: no such module」を消す(2026-12-14)**。
+   - 確かめたこと: 項目1602・1603の-mで作った15GBのディスクだけをつないで、BIOSとUEFI(セキュアブート無し)のどちらでも4GB-rescueの画面まで。失敗したサービス無し。`. U -n`・`. U -v`も動く。14Gの/は-kのカーネル込みで12G使用、空き1.9G。
+   - 直したこと(直接のユーザー報告「GRUBの冒頭で error:no soch module」): UEFIの時だけRAM-*の項目で`rmmod tpm`をする(initrdをTPMに記録しようとして「out of memory」になるため)。-mのUSBのGRUBのように、はじめからtpmが入っていないと、このエラーが出る(害は無い)。先に`insmod tpm`をしてから外す。Python版とシェル版の両方。前に作った項目も、次の-uで書き直す。ユーザーがUEFIで起動し直して、消えたのを確認。
+   - これでUbuntu 26.10は-a・-d・-k・-m・-n・-s・-u・-rを確かめ終わった。未確認: SSDをUEFIで起動した時の-u、セキュアブート、nvidia・ZFSのある機械。Debianは全部。
+
 1603. **U.sh: Ubuntu 26.10の仮想マシンで-k・-sを確かめた。-n・-m・-uの既定を-kのカーネルに(2026-12-14)**。
    - -k: `. U -k 8`がおよそ1時間50分(2スレッド、モジュール約4100個)。STRAGEにBUILD_UBUNTU.img(7GB)、7.3.5+8gbの.debを/optへ、U.optにKERNEL_K="8"。次の-u(13分)で8GBの土台がこのカーネルのものになり、RAM-7.3.5+8gb-baseの起動で失敗したサービス無し。旧C版のSHELLに要る/dev/ptyp0・/dev/ttyp0もある。
    - 直したこと: 同じ大きさの項目が2つ(-kのものと配布のカーネルのもの)あると、-nはメニューの最後(配布の方)を選んでいた。わざわざ組み立てたものなので-kの方に。-mのUSBの既定と-uの既定も同じ決め方(options.pyのram_title())。Python版だけ。

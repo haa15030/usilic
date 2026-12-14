@@ -1619,7 +1619,8 @@ _ram_entry() { # RAM-$1-base の起動項目を40_customへ（u_root= は rc.loc
     local _check='	if [ "$?" != 0 ]; then echo "The initrd could not be loaded. Press Enter to reboot."; read; reboot; fi'
 
     if [ "$ON_UBUNTU" ]; then
-        _tpm='	if [ "$grub_platform" = efi ]; then rmmod tpm; fi'
+        # 先に insmod するのは、tpm の無い GRUB（-m の USB 等）で「no such module」と出さないため（項目1604）
+        _tpm='	if [ "$grub_platform" = efi ]; then insmod tpm; rmmod tpm; fi'
     fi
     awk -v c="$_check" 'p && $0 != c {print c}
         {p = ($0 ~ /^\t(initrd\t\/opt\/RAM-.*-base\.gz$|if \[ -f \/opt\/RAM-.*-base\.lz4 \])/); print}

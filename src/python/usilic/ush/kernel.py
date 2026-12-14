@@ -535,8 +535,9 @@ def ram_entry(env, module, loader=False, label=None, gb=0):
     # いた、2026-12-04の直接のユーザー報告・依頼、U.shと同じ)。前に作った項目にも足す
     custom = add_initrd_check(before)
     # UbuntuのGRUB(2.14、UEFI)は、読み込むファイルをTPMに記録するためにinitrdを丸ごともう一度読み込むので、
-    # RAM-*-base.gz(600MB前後)で「out of memory」になった(DebianのGRUBでは読めた)。UEFIの時はtpmを外す
-    tpm = '\tif [ "$grub_platform" = efi ]; then rmmod tpm; fi\n' if env.on_ubuntu else ''
+    # RAM-*-base.gz(600MB前後)で「out of memory」になった(DebianのGRUBでは読めた)。UEFIの時はtpmを外す。
+    # 先にinsmodするのは、tpmの無いGRUB(-mのUSB、TPMの無い機械)で「no such module」と出さないため(項目1604)
+    tpm = '\tif [ "$grub_platform" = efi ]; then insmod tpm; rmmod tpm; fi\n' if env.on_ubuntu else ''
     # .lz4(RAM_BASE_MORE)があればそちらを既定に、.gz(xz)を読む「(xz)」の項目も(2026-12-01、U.shと同じ)
     gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % label + INITRD_CHECK
     lz4 = ('\tif [ -f /opt/RAM-{m}-base.lz4 ]; then initrd /opt/RAM-{m}-base.lz4; '
