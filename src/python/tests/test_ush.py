@@ -40,6 +40,14 @@ def run(system, *argv):
 
 
 class UshTest(unittest.TestCase):
+    def test_ram_title(self):
+        from usilic.ush.options import ram_title
+        titles = ['NONE-KERNEL', 'RAM-7.3.5+8gb-base', 'RAM-7.3.5+8gb-base (GRUB)', 'RAM-7.3.0-15-generic+8gb-base',
+                  'RAM-7.3.0-15-generic+4gb-base']
+        self.assertEqual(ram_title(titles, 8), 'RAM-7.3.5+8gb-base')            # -kのカーネルが先
+        self.assertEqual(ram_title(titles, 4), 'RAM-7.3.0-15-generic+4gb-base')
+        self.assertEqual(ram_title(titles, 16), '')
+
     def test_purge_old_kernels(self):  # 2026-12-11: 動いているものと一番新しいもの以外の配布のカーネルを外す
         from usilic.ush.env import Env
         from usilic.ush.update import distro_kernels, purge_old_kernels

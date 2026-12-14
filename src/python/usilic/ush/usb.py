@@ -8,7 +8,7 @@ import re
 
 from .fs import cwd_in, fs, is_mounted
 from .kernel import correct_uuid
-from .options import change_root, entry_titles
+from .options import change_root, entry_titles, ram_title
 from .parts import install_if_missing
 
 
@@ -259,8 +259,7 @@ def make_usb(env, log, option, args, ask, out):
         text = system.read_text('/mnt/usb/etc/grub.d/40_custom') or ''
         system.write_text('/mnt/usb/etc/grub.d/40_custom', text.replace(old_efi_uuid, new_efi_uuid))
     fs(env, log, 'mount', efi_part, boot)
-    entries = [t for t in entry_titles(system, '/mnt/usb') if re.match(r'^RAM-.*\+%dgb-base$' % env.rescue_gb, t)]
-    rescue_entry = entries[-1] if entries else ''
+    rescue_entry = ram_title(entry_titles(system, '/mnt/usb'), env.rescue_gb)
     # BIOS(MBR+BIOS boot区画)とUEFI(EFI/BOOT/BOOTX64.EFI)の両方。--no-nvramで今の機械の起動設定には触らない
     if env.on_arch:
         from .arch import kernel_version

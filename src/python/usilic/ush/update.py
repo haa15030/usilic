@@ -10,7 +10,7 @@ import re
 from .desktop import netplan_ether, no_snap_ubuntu
 from .fs import fs
 from .kernel import Lap, base_fresh, nvidia_configure, update_base_image
-from .options import entry_titles
+from .options import entry_titles, ram_title
 from .packages import output_u, purge_to
 from .parts import install_if_missing
 from .prepare import USILIC_PY
@@ -752,8 +752,7 @@ def update_base(env, log, option, ask, out):
     system.run(['rm', '-f', '/opt/current.u'])
     system.stream(['update-grub'], out)
     lap('done', out)
-    entries = [t for t in entry_titles(system, '/') if re.match(r'^RAM-.*\+%dgb-base$' % rescue_gb, t)]
-    rescue_entry = entries[-1] if entries else ''
+    rescue_entry = ram_title(entry_titles(system, '/'), rescue_gb)
     if rescue_entry:
         out("grub-set-default '%s'" % rescue_entry)
         system.run(['grub-set-default', rescue_entry])

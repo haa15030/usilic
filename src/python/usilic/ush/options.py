@@ -292,6 +292,15 @@ def entry_titles(system, root):
     return [m.group(1) for m in re.finditer(r"^menuentry '([^']*)'", text, re.M)]
 
 
+def ram_title(titles, gb):
+    """titlesの中の、gbのRAMDISKの項目(RAM-*+?gb-base)。-kのカーネル(版だけ「7.3.5」。配布のは「7.3.0-15-generic」等)が
+    あればそれ(わざわざ組み立てたものなので。項目1603)、無ければ最後のもの。1つも無ければ''。"""
+    import re
+    found = [t for t in titles if re.match(r'^RAM-.*\+%dgb-base$' % gb, t)]
+    own = [t for t in found if re.match(r'^RAM-[0-9.]+\+', t)]
+    return (own or found or [''])[-1]
+
+
 def next_host(env, log, ask, out):
     """-n(next_host()): 次に起動するホスト(?GB-*.imgと?GB-base)・GRUBの項目を選ぶ。ホストならU.optのNEXT?=と、
     その大きさのRAM-*+?gb-baseを、GRUBのgrubenvのsaved_entryへ(update-grubはしない)。最後に再起動するか聞く。"""
@@ -344,7 +353,7 @@ def next_host(env, log, ask, out):
         if env.on_toram:  # TORAMの/optはtmpfs。SSDの方へも(RAMDISKで起動した時のrc.localはそちらを読む)
             system.write_text(root + '/opt/U.opt', ''.join(l + '\n' for l in lines + ['NEXT%d=%s' % (gb, name)]), 0o644)
         out('NEXT%d=%s -> /opt/U.opt' % (gb, name))
-        name = [t for t in titles if re.match(r'^RAM-.*\+%dgb-base$' % gb, t)][-1]
+        name = ram_title(titles, gb)
     # GRUB_DEFAULT=saved(-uで設定)なので、update-grubせずgrubenvのsaved_entryだけ書き換える
     grubenv = root + '/boot/grub/grubenv'
     out('grub-editenv %s set saved_entry=%s' % (grubenv, name))
