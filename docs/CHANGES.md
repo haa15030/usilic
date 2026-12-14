@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1608. **U.sh: Debian 14の-mのディスクがBIOS・UEFIの両方で起動した。旧C版用の-kはUbuntuだけに(2026-12-14)**。
+   - 確かめたこと(ユーザーが画面で確認、UEFIの方は中もsshで): -mで作った15GBのディスクだけをつないで、BIOSとUEFIのどちらでも4GB-rescueのXfceの画面まで。UEFIで失敗したサービス無し、14Gの/は9.2GB使用・空き3.9GB。
+   - ユーザーの決定:「ubuntuが最新なら旧C版用-kはそれでよろしく。」。-kの実例はUbuntu(7.3.5、項目1603)だけとし、Debian 14の-kは途中で止めた(試していない)。ほかのディストリビューションでUbuntuのカーネルを使い回すこともしない(brd方式では配布のカーネルをそのまま使うので要らない)。
+   - 調べて分かったこと(ビルドはしていない): ZFSが対応するカーネルの上限は、Debian 13のzfs-dkms 2.3.9が7.2、Debian 14の2.4.5が7.3。nvidia-driverはどちらも550.163.01。
+   - 未確認: Debian 13でのbrd方式、nvidia・ZFSのある機械。手順書(src/BUILD_.txt)はまだ前の方式のまま。
+
 1607. **U.sh: イメージの展開の後、D-Busに設定を読み直させる。Debian 14で-a・-d・-m・-n・-sを確かめた(2026-12-14)**。
    - 環境は項目1606と同じ。20GBのディスクをSTRAGE、15GBのディスクを-mの先に。
    - 症状(直接のユーザー報告): -dのXfceで起動すると、ログイン画面が出ず「8GB-Xfce login:」だけで、ネットワークも無い(「NetworkManager is not running」)。polkit・NetworkManager・lightdm・avahi・wpa_supplicantが「not allowed to own the service 〜 due to security policies」で倒れていた。出る時と出ない時があった(直す前に、失敗1回・成功1回)。
