@@ -17,9 +17,8 @@ GRUB には小さな読み込み用の initramfs（RAM-カーネル名+?gb-loade
 RAMDISK で動いている間は、SSD 等に書くのは '. U -s' 等で保存する時だけなので、どれだけ使っても元の区画は変わりません。
 電源を切れば RAMDISK の中身は消えます。#
 #
-確かめたのは Debian 14（testing）と Ubuntu 26.10 です（2026-12-14、仮想マシン、BIOS・UEFI）。
-Debian 13 のカーネル（6.12）にも brd モジュールはありますが、この方式ではまだ動かしていません。
-Arch・Fedora・openSUSE Leap でも、Python 版だけで同じことができます（下の「始め方」）。#
+確かめたのは Debian 13・14（testing）と Ubuntu 26.10 です（2026-12-14、仮想マシン）。
+Arch・Fedora・openSUSE（Leap・Tumbleweed）でも、同じ "sudo bash /opt/U.sh -u"^M でできます（Python 版だけ、下の「始め方」）。#
 #
 本文中で使用している主な表記は以下の通りです。㊿#
 #
@@ -41,7 +40,8 @@ Arch・Fedora・openSUSE Leap でも、Python 版だけで同じことができ�
 U.sh には、同じ働きの Python 版（src/python/ush.py、-u が /usr/local/lib/usilic-py に入れる）があり、あればそちらで動きます（C++ 版と旧 C 版の関係と同じく、U.sh は旧シェル版）。
 最後の引数に -sh を付けると U.sh で、-py を付けると Python 版で動くよう切り換えます（/opt/U.opt の USH=、起動の時の -r にも引き継ぎます）。
 -u の最初の一歩（python3 か Python 版がまだ無い時）は U.sh で動き、Python 版を入れてから引き継ぎます。
-Arch・Fedora・openSUSE Leap は Python 版だけなので、リポジトリの src/python を /usr/local/lib/usilic-py へ写して使います（U.sh は設定を読むために /opt に要ります）。
+Arch・Fedora・openSUSE は Python 版だけです。
+-u が、git・python3・tar が無ければ入れ、リポジトリ（~/git/usilic）を取って（あれば新しくして）、src/python を /usr/local/lib/usilic-py へ写してから動きます。
 メッセージ（ログ）は最後にまとめて出し、/opt/U.log_日付 にも残します。#
 #
 rescue-USB の作り方      ㊿：⑲手順⊥㊿#

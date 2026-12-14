@@ -162,9 +162,10 @@ Xcode 15以降の新しいリンカが、一部のSDL2の組み合わせで、�
 
 ## Linux (Ubuntu/Debian系)
 
-128GBのSSD 1台に、Debian 13・Ubuntu(26.10等)・FreeBSD・STRAGE(U.shの作業とイメージの保存場所)を14G・14G・10G・残りで入れ、GUIの無い最低限のインストール(SSHだけ)から始める手順。
-UEFIの機械でもBIOS(CSM)だけの機械でも同じ手順で入れる(2026-11-29にZ390UD(UEFI)の外付けSSD、2026-12-07にZ390UDのCSMで確かめた。
-H67M(BIOSだけ)の内蔵SSDはこれから)。
+128GBのSSD 1台に、Debian 13・Fedora・openSUSE・Arch・Gentoo・FreeBSD・Ubuntu 26.04 LTSと、STRAGE(U.shの作業とイメージの保存場所)を入れ、GUIの無い最低限のインストール(SSHだけ)から始める手順。
+この順に通しで、UEFIの仮想マシン(VirtualBox、119GiBのディスク、メモリ8GB)で確かめた(2026-12-15、docs/CHANGES.md項目1615)。
+要らないOSは、区画だけ切って飛ばしてよい。
+BIOS(CSM)だけの機械で確かめてあるのは、Debian・Ubuntu・FreeBSDだけ(2026-12-07にZ390UDのCSM、2026-12-09にH67M)。
 手で進める時は「3.〜6.を手で進める」、既にデスクトップのあるUbuntu等でビルドだけするならいちばん下の「ビルドだけ」。
 
 手順(1.)の表記の区別(FreeBSDと同じ。
@@ -187,22 +188,30 @@ H67M(BIOSだけ)の内蔵SSDはこれから)。
 | 区画 | 大きさ | 名前(GPTのラベル) | 中身 |
 |---|---|---|---|
 | p1 | 1M | biosboot | BIOS用のGRUBの置き場所(UEFIの機械でも作っておく。1番でディスクの先頭、下の※) |
-| p2 | 512M | EFI | EFIシステム区画(UEFIの起動。BIOSだけの機械でも作っておく) |
-| p3 | 14G | debian | Debian(ext4) |
-| p4 | 14G | ubuntu | Ubuntu(ext4) |
-| p5 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
-| p6 | 残り(約81G) | storage | STRAGE(ZFSのプール`storage`) |
+| p2 | 1G | EFI | EFIシステム区画(UEFIの起動。全部のOSで共用。BIOSだけの機械でも作っておく) |
+| p3 | 14G | debian | Debian 13(ext4) |
+| p4 | 14G | fedora | Fedora(ext4) |
+| p5 | 14G | opensuse | openSUSE(ext4) |
+| p6 | 14G | arch | Arch Linux(ext4) |
+| p7 | 10G | gentoo | Gentoo(ext4。U.shのrescueは作らない) |
+| p8 | 14G | ubuntu | Ubuntu 26.04 LTS(ext4) |
+| p9 | 10G | fbsdroot | FreeBSD(ZFSのプール`zroot`) |
+| p10 | 残り(約28G) | storage | STRAGE(ZFSのプール`storage`) |
 
 - 大きさはGiB(sgdiskの`G`)。
   14GiBなのは、U.shの`-m`がDEBIAN区画を区画ごと16GBのUSBメモリへ写すため(`ROOT_GB=14`。
   Debianのインストーラでは「15.0 GB」と出る)。
 
-- STRAGEをこのSSDの中に取るのは、U.shのテンプレート(`-d`・`-s`で保存したホスト等)の置き場所がSTRAGEだから(UbuntuとDebianで半分ずつにすると、STRAGEを外に求めることになる)。
+- STRAGEをこのSSDの中に取るのは、U.shのテンプレート(`-d`・`-s`で保存したホスト等)の置き場所がSTRAGEだから(区画を全部OSで使い切ると、STRAGEを外に求めることになる)。
+  `-u`はSTRAGEを使わない。
+  デスクトップをたくさん作って置く時は、入れないOSの区画を省いてSTRAGEを大きくする。
 
-- 起動は**UbuntuのGRUB**で、そのメニューからDebianとFreeBSDも選ぶ。
+- 版は、それぞれで一番使われているもの(Debianは安定版、UbuntuはLTS、openSUSEはLeap、FedoraとArchは最新)。
+
+- 起動は**UbuntuのGRUB**で、そのメニューからほかのLinuxとFreeBSDも選ぶ。
   BIOSで起動する時は、GRUBがFreeBSDのZFSを読んで`/boot/loader`を起動する。
-  DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。
-  そのため**Debianを先に、Ubuntuを後に**入れる(区画もその順にp3・p4)。
+  DebianのGRUB(13は2.12)はそのZFSを読めず「No known filesystem detected」になり、UbuntuのGRUB(26.04・26.10は2.14)は読める(2026-12-07、Z390UDのCSMで確かめた)。
+  そのため**Ubuntuを最後に**入れる。
 
 - スワップは作らない。
   Ubuntuのインストーラは`/swap.img`を作るが、U.shの`-u`が片付ける(RAMでもrescue-USBでも使わないため、docs/CHANGES.md項目1388)。
@@ -257,14 +266,15 @@ lsblk -o NAME,SIZE,TRAN,MODEL
 **入れるSSDの名前をここで必ず確かめる。
 以下の`/dev/sda`を間違えると、そのディスク(Windowsの内蔵SSD・USBのメモリ等)の中身が全部消える**。
 大きさ(128GBなら`119.2G`等)・TRAN(`sata`・`usb`・`nvme`)・MODELで見分ける。
-`sda`でなければ、下の3つの行の`/dev/sda`をその名前に直してから実行する(NVMeなら`nvme0n1`で、区画は`nvme0n1p1`等)。
+`sda`でなければ、下の4つの行の`/dev/sda`をその名前に直してから実行する(NVMeなら`nvme0n1`で、区画は`nvme0n1p1`等)。
 
 ```key
 sgdisk -Z /dev/sda
 ```
 
 ```key
-sgdisk -n 1:0:+1M -t 1:ef02 -c 1:biosboot -n 2:0:+512M -t 2:ef00 -c 2:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:ubuntu -n 5:0:+10G -t 5:a504 -c 5:fbsdroot -n 6:0:0 -t 6:a504 -c 6:storage /dev/sda
+sgdisk -n 1:0:+1M -t 1:ef02 -c 1:biosboot -n 2:0:+1G -t 2:ef00 -c 2:EFI -n 3:0:+14G -t 3:8300 -c 3:debian -n 4:0:+14G -t 4:8300 -c 4:fedora -n 5:0:+14G -t 5:8300 -c 5:opensuse /dev/sda
+sgdisk -n 6:0:+14G -t 6:8300 -c 6:arch -n 7:0:+10G -t 7:8300 -c 7:gentoo -n 8:0:+14G -t 8:8300 -c 8:ubuntu -n 9:0:+10G -t 9:a504 -c 9:fbsdroot -n 10:0:0 -t 10:a504 -c 10:storage /dev/sda
 ```
 
 ```key
@@ -286,11 +296,13 @@ UbuntuのServer版のインストーラ(subiquity)は、BIOSで起動した時�
 
 #### Debian 13(netinstのISO)
 
-**BIOS(CSM)で起動して入れる**(マザーボードの設定でCSMを有効にし、USBの起動メニューで「UEFI:」の付かない方を選ぶ)。
+**全部のOSを、同じ方(UEFIかBIOS)で起動して入れる**。
+7つ全部を入れて確かめたのはUEFI(Debian・Ubuntu・FreeBSDだけなら、BIOS(CSM)でも確かめてある)。
+BIOSで入れる時は、マザーボードの設定でCSMを有効にし、USBの起動メニューで「UEFI:」の付かない方を選ぶ。
+UEFIで入れる時は、**ほかのディスクを外してから**入れる。
 UEFIのインストーラは、入れる先とは別のディスク(Windowsの内蔵SSD等)でも既にあるEFIシステム区画へGRUBを書き、`/boot/efi`もそこになる(2026-11-16、USBの外付けSSDへ入れて、GRUBが内蔵SSDのEFI区画へ入った。
 2026-12-07も同じ)。
-UEFIでの起動は、後でUbuntuから足す(下の「BIOSとUEFIの両方で起動できるようにする」)。
-CSMの無い機械では、ほかのディスクを外してからUEFIで入れる。
+もう一方での起動は、後でUbuntuから足せる(下の「BIOSとUEFIの両方で起動できるようにする」)。
 
 ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`debian-testing-amd64-netinst.iso`)を使う。
 ネットブート用の小さな`mini.iso`は中にカーネルしか無く、ファイルシステムのモジュールとファームウェアをインストール中にネットから取るため、`mini.iso`のカーネルとアーカイブのカーネルの版がずれていると、パーティショニングの「利用方法:」に**ext4が出ず**先へ進めない。
@@ -319,7 +331,7 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞ [続ける]
 
 <span style="color:#e95420">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
-「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic` ＞ パスワード `U` ＞ 確認 `U`
+「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic`(本名から「yu」と入っているので消して打つ) ＞ パスワード `U` ＞ 確認 `U`
 
 ※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。
 
@@ -341,7 +353,8 @@ p3(**15.0 GB**、名前`debian`)を選ぶ(テキストのインストーラは�
 **ここで *Enter* を押すと選び終わらないまま次へ進む**)
 
 <span style="color:#e95420">GRUB ブートローダをインストールしています</span> ＞ 「GRUB ブートローダをプライマリドライブにインストールしますか?」**はい** ＞ SSD(`/dev/sda`等)。
-ここで書いたDebianのGRUBは、次のUbuntuが置き換える。
+ここで書いたDebianのGRUBは、最後のUbuntuが置き換える。
+UEFIで入れた時は聞かれない(次の「システム時間を UTC に…」も)。
 
 <span style="color:#e95420">インストールの完了</span> ＞ 「システム時間を UTC に設定していますか?」**はい** ＞ [続ける]
 
@@ -359,10 +372,263 @@ dpkg-reconfigure grub-pc
 (Debianの`/boot/grub/grub.cfg`の更新(`update-grub`)はそのまま行われる。
 CSMの無い機械でUEFIで入れた時は`grub-pc`ではなく`grub-efi-amd64`で、UEFIならDebianのGRUBでもFreeBSDを起動できるので、何もしなくてよい)
 
-#### Ubuntu 26.10(Server版のISO)
+#### Fedora 45(EverythingのISO)
+
+ISOは**Everything**(`Fedora-Everything-netinst-x86_64-45-….iso`)を使う。
+Workstation版は最初からGNOMEが入り、区画も選びにくい。
+テキストのインストーラで進める(2026-12-15、仮想マシンのUEFIで確かめた)。
+
+<span style="color:#e95420">GRUB</span> ＞ **Install Fedora 45** の行で *e* ＞ `linux`で始まる行の終わりへ移って(*↓*・*End*)、空白に続けて *inst.text* を打つ ＞ *Ctrl-x*。
+
+「1) Use graphical mode via Remote Desktop Protocol 2) Use text mode」＞ *2* *Enter*。
+あとは<span style="color:#e95420">Installation</span>の一覧の番号を打って *Enter*、終わったら *c* で一覧へ戻る。
+日本の回線なら、言語(Japanese)と時刻(Asia/Tokyo)は初めから合っている。
+
+<span style="color:#e95420">5) Installation Destination</span> ＞ SSDに[x]が付いているのを確かめて *c* ＞ *4*(**Manually assign mount points**) ＞ *c* ＞ 区画の一覧(番号は大きさと`sda4`等の名前で見分ける)で:
+
+1. `sda4`の番号 ＞ *2*(Format) ＞ *ext4* ＞ *1*(Mount point) ＞ */* ＞ *c*
+
+2. `sda2`の番号 ＞ *1*(Mount point) ＞ */boot/efi* ＞ *c*(**「3) [ ] Reformat」は付けない**。ほかのOSのGRUBが消える)
+
+3. 一覧が「sda4 ext4\*, /」「sda2 efi, /boot/efi」で、**`*`(フォーマットする印)が`sda4`だけに付いている**のを確かめて *c*
+
+※Mount pointを先にしようとすると受け付けない(フォーマットの無い区画には決められない)。Formatを先にする。
+
+<span style="color:#e95420">4) Software selection</span> ＞ **Fedora Custom Operating System**(初めから付いている) ＞ *c* ＞ 追加は何も選ばずに *c*。
+
+<span style="color:#e95420">8) User creation</span> ＞ *1*(Create user) ＞ *2* `Yu Silic` ＞ *3* `usilic`(「ysilic」と入っているので打ち直す) ＞ *5* パスワード ＞ *c*。
+「6) [x] Administrator」は付けたまま(sudoができる)。
+パスワードは6文字より短いと「The password is too short」と断られるので、後で *sudo passwd `usilic`* で変える。
+
+[!]が「7) Root password」だけになったら(そのままでよい) *b* で始まる。
+終わったら *Enter* で再起動。
+
+#### openSUSE(Leap 16.1 か Tumbleweed)
+
+標準は**Leap**。
+ローリングリリースの**Tumbleweed**でもU.shは同じに動く(2026-12-15にUEFIで確かめた。
+`openSUSE-Tumbleweed-DVD-x86_64-….iso`)。
+下はTumbleweedのYaSTのインストーラ。
+Leap 16のインストーラ(Agama)は画面が違うが、決めることは同じ(下の太字の所)。
+
+<span style="color:#e95420">GRUB</span> ＞ **Installation** の行で *e* ＞ `linux`で始まる行の終わりに、空白に続けて *textmode=1* ＞ *F10*。
+画面の中は *Tab* で移り、*Enter*・*Space* で選び、*F10* で次へ進む。
+
+<span style="color:#e95420">Language, Keyboard and License Agreement</span> ＞ 「Language」**Japanese - Japanese**(「The selected language cannot be used in text mode.」＞ [OK]。
+インストーラは英語のままで、入れたシステムが日本語になる。
+キーボードもJapaneseになる) ＞ *F10*
+
+<span style="color:#e95420">Online Repositories</span> ＞ [Yes] ＞ 一覧はそのまま *F10*(「■」は日本語が出ないだけ)
+
+<span style="color:#e95420">System Role</span> ＞ **Server** を *Space* で選ぶ ＞ *F10*
+
+<span style="color:#e95420">Suggested Partitioning</span> ＞ **出ている案のまま進まない**。
+「Delete partition /dev/sda6」のように、ほかのOSの区画を消す案になっている。  
+[Expert Partitioner] ＞ **Start with Existing Partitions** ＞
+
+1. `sda5`の行で [Edit...] ＞ 「Role」**Operating System** ＞ *F10* ＞ **Format device**・「Filesystem」**Ext4** ＞ **Mount device**・「Mount Point」**/** ＞ *F10*
+
+2. `sda2`の行で [Edit...] ＞ 「Role」はそのまま ＞ **Do not format device** ＞ **Mount device**・「Mount Point」**/boot/efi** ＞ *F10*
+
+3. *F10*(Accept) ＞ 「Changes to partitioning:」が「Format partition /dev/sda5 (14.00 GiB) for / with ext4」と「Mount partition /dev/sda2 (1.00 GiB) at /boot/efi」の**2行だけ**なのを確かめて *F10*
+
+<span style="color:#e95420">Clock and Time Zone</span> ＞ Asia・Japan ＞ *F10*
+
+<span style="color:#e95420">Local Users</span> ＞ `Yu Silic` ＞ 「Username」は「yu」と入っているので消して `usilic` ＞ パスワード2回 ＞ *F10*(短いと聞かれるが[Yes]で進める)
+
+<span style="color:#e95420">Installation Settings</span> ＞ [Change...] ＞ **Booting...** ＞ 「Boot Loader」を「Systemd Boot」から **GRUB2 for EFI** に ＞ *F10* ＞ *F10*(Install)。
+最後の確認だけはキーが違い、**[Install]が *F9***で、*F10* は戻る。
+
+※U.shはGRUB2のメニューに起動の項目を書くので、Systemd Bootと「GRUB2 with BLS」では使えない。
+
+#### Arch Linux(pacstrap)
+
+ISOで起動すると、rootでログインした所(`root@archiso`)になる。
+sshdは動いているので、パスワードを決めれば別のマシンから入れる:
+
+```key
+passwd
+```
+
+```key
+ip -4 addr
+```
+
+別のマシンから *ssh root@<IP>* で入り、このページからコピペする。
+始めの行が`arch`と出るのを確かめてから続ける(`sda6`の中身は消える):
+
+```key
+blkid -o value -s PARTLABEL /dev/sda6
+```
+
+```key
+mkfs.ext4 /dev/sda6
+mount /dev/sda6 /mnt
+mount --mkdir /dev/sda2 /mnt/boot/efi
+pacstrap -K /mnt base linux linux-firmware grub efibootmgr os-prober networkmanager openssh sudo
+genfstab -U /mnt >> /mnt/etc/fstab
+arch-chroot /mnt
+```
+
+入れたシステムの中(chroot)で:
+
+```key
+ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
+hwclock --systohc
+sed -i 's/^#\(ja_JP.UTF-8\|en_US.UTF-8\)/\1/' /etc/locale.gen
+locale-gen
+echo LANG=ja_JP.UTF-8 > /etc/locale.conf
+echo KEYMAP=jp106 > /etc/vconsole.conf
+echo arch > /etc/hostname
+useradd -m -G wheel -c 'Yu Silic' usilic
+```
+
+```key
+passwd usilic
+```
+
+```key
+echo '%wheel ALL=(ALL) ALL' > /etc/sudoers.d/wheel
+chmod 440 /etc/sudoers.d/wheel
+systemctl enable NetworkManager sshd systemd-timesyncd
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=arch
+grub-mkconfig -o /boot/grub/grub.cfg
+exit
+```
+
+```key
+umount -R /mnt
+reboot
+```
+
+※`/mnt/boot/efi`にはp2をフォーマットせずにマウントする(ほかのOSのGRUBが入っている)。
+入れた直後の`/`は2.1G。
+
+#### Gentoo(バイナリのパッケージで)
+
+U.shのrescueは作らず、usilicをビルドして使うだけ(U.shはGentooに対応していない)。
+`getbinpkg`で配布元のビルド済みのパッケージを使うので、カーネルもデスクトップもほとんどコンパイルしない。
+minimalのISO(`install-amd64-minimal-….iso`)で起動し、キーマップを聞かれたら *Enter*。
+`livecd`のプロンプトで:
+
+```key
+passwd
+```
+
+```key
+rc-service sshd start
+ip -4 addr
+```
+
+別のマシンから *ssh root@<IP>* で入り、コピペする。
+始めの行が`gentoo`と出るのを確かめてから続ける(`sda7`の中身は消える):
+
+```key
+blkid -o value -s PARTLABEL /dev/sda7
+```
+
+```key
+mkfs.ext4 /dev/sda7
+mkdir -p /mnt/gentoo; mount /dev/sda7 /mnt/gentoo; cd /mnt/gentoo
+B=https://distfiles.gentoo.org/releases/amd64/autobuilds
+P=$(curl -fsS $B/latest-stage3-amd64-systemd.txt | sed -n 's/^\([0-9TZ]*\/stage3-amd64-systemd-[^ ]*\.tar\.xz\) .*/\1/p' | head -1); F=${P##*/}
+curl -fO $B/$P; curl -fsSO $B/$P.asc
+gpg --import /usr/share/openpgp-keys/gentoo-release.asc
+gpg --verify $F.asc $F
+```
+
+「Good signature」と出れば、展開して中へ入る:
+
+```key
+tar xpf $F --xattrs-include='*.*' --numeric-owner; rm $F $F.asc
+mkdir -p boot/efi; mount /dev/sda2 boot/efi; cp -L /etc/resolv.conf etc/
+for d in proc sys dev run; do mount --rbind /$d $d; mount --make-rslave $d; done
+chroot . /bin/bash
+```
+
+入れたシステムの中(chroot)で:
+
+```key
+. /etc/profile
+emerge-webrsync -q
+getuto
+mkdir -p /etc/portage/package.use
+cat >> /etc/portage/make.conf <<'EOS'
+FEATURES="${FEATURES} getbinpkg binpkg-request-signature"
+GRUB_PLATFORMS="efi-64"
+ACCEPT_LICENSE="*"
+EOS
+echo 'sys-kernel/installkernel grub dracut' > /etc/portage/package.use/installkernel
+ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
+printf 'en_US.UTF-8 UTF-8\nja_JP.UTF-8 UTF-8\n' > /etc/locale.gen; locale-gen
+echo LANG=ja_JP.UTF-8 > /etc/locale.conf
+echo KEYMAP=jp106 > /etc/vconsole.conf
+echo gentoo > /etc/hostname
+echo "UUID=$(blkid -o value -s UUID /dev/sda7) / ext4 defaults,noatime 0 1" > /etc/fstab
+echo "UUID=$(blkid -o value -s UUID /dev/sda2) /boot/efi vfat umask=0077 0 2" >> /etc/fstab
+emerge -q --noreplace sys-boot/grub sys-boot/efibootmgr app-admin/sudo net-misc/networkmanager dev-vcs/git sys-kernel/linux-firmware
+mkdir -p /boot/grub
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=gentoo
+emerge -q sys-kernel/gentoo-kernel-bin
+grub-mkconfig -o /boot/grub/grub.cfg
+useradd -m -G wheel,video,audio -c 'Yu Silic' usilic
+```
+
+```key
+passwd usilic
+```
+
+```key
+mkdir -p -m 750 /etc/sudoers.d
+echo '%wheel ALL=(ALL) ALL' > /etc/sudoers.d/wheel; chmod 440 /etc/sudoers.d/wheel
+systemd-machine-id-setup
+systemctl preset-all --preset-mode=enable-only
+systemctl enable NetworkManager sshd systemd-timesyncd
+exit
+```
+
+```key
+cd /; sync; umount -R -l /mnt/gentoo; reboot
+```
+
+起動したら、別のマシンから *ssh `usilic`@<IP>* で入り、デスクトップ(Xfce)とusilicを入れる(約15分、312個のうち300個がバイナリだった):
+
+```key
+sudo -i
+```
+
+```key
+eselect profile set default/linux/amd64/23.0/desktop/systemd
+emerge -q -uDN @world media-libs/libsdl2 media-libs/sdl2-ttf x11-base/xorg-server xfce-base/xfce4-meta x11-misc/lightdm x11-terms/xfce4-terminal media-fonts/noto-cjk
+echo 'XSESSION="Xfce4"' > /etc/env.d/90xsession; env-update
+sed -i 's/^#*user-session=.*/user-session=xfce/' /etc/lightdm/lightdm.conf
+systemctl enable lightdm; systemctl set-default graphical.target
+rm -rf /var/cache/distfiles/*
+exit
+```
+
+ユーザーに戻って:
+
+```key
+printf '[Desktop]\nSession=xfce\n' > ~/.dmrc
+mkdir -p ~/git; cd ~/git; git clone https://github.com/haa15030/usilic.git
+cd usilic/src/cpp && make usilic && make install
+```
+
+```key
+sudo reboot
+```
+
+※Gentooの`passwd`は、短いパスワードを断ることがある。  
+※`user-session=xfce`等が無いと、ログインしてもすぐログイン画面に戻る(既定のセッションの`xsm`が入っていないため)。  
+※usilicが使うもの(mg・7zip・mpv・IPAフォント)は、usilicの最初の起動が入れる。
+全部入れて`/`は10Gのうち8.5G。
+足りなくなったら *sudo rm -rf /var/cache/distfiles/\* /var/cache/binpkgs/\**。
+
+#### Ubuntu 26.04 LTS(Server版のISO)
 
 Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。
-Debianと同じBIOS(CSM)で起動して入れる(CSMの無い機械でDebianをUEFIで入れた時はUEFIで)。
+Debianと同じ方(UEFIかBIOS)で起動して入れる。
 
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server**
 
@@ -406,14 +672,15 @@ Use UP, DOWN and ENTER keys to select your language.
 「... Reading package lists...」＞ [Done]
 
 <span style="color:#e95420">Guided storage configuration</span> ＞ **Custom storage layout** ＞ [Done]
+(初めは「Use an entire disk」に付いていて、**そのまま進むとほかのOSが全部消える**)
 
 <span style="color:#e95420">Storage configuration</span> ＞ 「AVAILABLE DEVICES」のSSDそのものの行(区画の行ではなく、`/dev/sda`等とディスクの大きさの出ている行)で *Enter* ＞ **Use As Boot Device**(UEFIならp2をEFIシステム区画に、BIOSならp1を使ってMBRにUbuntuのGRUBを書く。
 薄字で選べなくても、下の[Done]が選べればそのまま進めてよい。
 [Done]も選べない時は、上の「区画を全部切る」の※) ＞  
-p4の行を選んで *Enter* ＞ **Edit** ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
+p8の行を選んで *Enter* ＞ **Edit** ＞ 「Format:」**ext4** ＞ 「Mount:」**/** ＞ [Save] ＞ [Done]
 
 ※区画の名前(`ubuntu`等)は出ない。
-p4は`partition 4  existing, already formatted as ext4, not mounted  14.000G`のように番号と大きさで出る(2026-12-09)。  
+p8は`partition 8  existing, unused  14.000G`のように番号と大きさで出る(2026-12-09)。  
 ※**[Done]はBoot Deviceと`/`の両方を決めるまで選べない**(何が足りないかは画面の上の方に出る)。
 `/`だけ決めて[Done]が選べない時は、Use As Boot Deviceがまだ。
 BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、`/`を決めると[Done]が選べるようになることがある。
@@ -423,10 +690,14 @@ BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、`/`を�
 上の方には区画ごとに出る(記憶装置をたくさんつないだマシンでは見落としやすい)。
 ほかの区画には触らない。
 
+「FILE SYSTEM SUMMARY」が、`/`は**new ext4**、`/boot/efi`は**existing vfat**(フォーマットしない)なのを確かめる。
+
 <span style="color:#e95420">Confirm destructive action</span> ＞ [Continue]
 
 <span style="color:#e95420">Profile configuration</span> ＞ 「Your name:」`Yu Silic` ＞ 「Your servers name:」`HOST` ＞  
 「Pick a username:」`usilic` ＞ 「Choose a password:」`U` ＞ 「Confirm your password:」`U` ＞ [Done]
+
+<span style="color:#e95420">Upgrade to Ubuntu Pro</span>(LTSの時) ＞ **Skip for now** ＞ [Continue]
 
 <span style="color:#e95420">SSH configuration</span> ＞ **Install OpenSSH server** を *Space* で選ぶ ＞  
 **Allow password authentication over SSH** ＞ [Done]
@@ -434,6 +705,8 @@ BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、`/`を�
 <span style="color:#e95420">Featured server snaps</span> ＞ 何も選ばず [Done]
 
 <span style="color:#e95420">Installing system</span> ...
+(「installing kernel」のまま10分ほど進まないことがある。
+新しいカーネルをミラーから取っているだけで、[View full log]で見える)
 
 <span style="color:#e95420">Installation complete!</span> ＞ [Reboot Now] ＞  
 「Please remove the installation medium, then press ENTER:」＞ USBメモリを抜いて *Enter*
@@ -459,7 +732,7 @@ apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/defa
 
 #### FreeBSDとSTRAGE
 
-下の「FreeBSD」の1.で、p5に`zroot`、p6に`storage`(STRAGE)をZFSで作って入れる。
+下の「FreeBSD」の1.で、p9に`zroot`、p10に`storage`(STRAGE)をZFSで作って入れる。
 
 GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。
 FreeBSDがある時だけメニューに出る):
@@ -502,11 +775,11 @@ BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、Ubuntu�
 
 #### rescue-USB(U.sh)も作る時
 
-U.sh(`src/U.sh`)は、DebianかUbuntuを土台に、RAMDISKで動くシステムとrescue-USBを作るスクリプト。
+U.sh(`src/U.sh`)は、Debian・Ubuntu・Fedora・openSUSE・Archを土台に、RAMDISKで動くシステムとrescue-USBを作るスクリプト。
 マニュアルは`src/U_.txt`(HELPと同じ書式。
 *. f U* で`doc/U.epub`・`doc/U.1`になる)の「rescue-USB の作り方」。
 
-**下の2.(setup-debian.sh)より前に**、入れたばかりのDebianかUbuntuで、まずU.shを最初に1回実行する。
+**下の2.(setup-debian.sh)より前に**、入れたばかりの環境で、まずU.shを最初に1回実行する。
 最初の実行が、その時のパッケージの一覧を土台(`/opt/DEBIAN.u`)として記録するので、2.でデスクトップ等を入れた後だと土台が大きくなりすぎて、`-u`の途中で「No space left on device」になる。
 2.のsetup-debian.shは、`-u`が4GB-rescueの中で実行するので、ここでは行わない。
 
@@ -519,7 +792,7 @@ sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/
 (リポジトリを公開した後。
 非公開の間は、別のマシンから *scp ~/git/usilic/src/U.sh `usilic`@<IP>:/tmp/* で送り、*sudo cp /tmp/U.sh /opt/U.sh*)
 
-同じSSDのDebian(p3)に既に置いてあれば、そこから写してもよい:
+同じSSDのDebian(`debian`の区画)に既に置いてあれば、そこから写してもよい:
 
 ```key
 sudo mount /dev/disk/by-partlabel/debian /mnt && sudo cp /mnt/opt/U.sh /opt/U.sh && sudo umount /mnt
@@ -533,7 +806,8 @@ sudo bash /opt/U.sh -u
 
 `RAM-*-base`(4GB・8GB)と4GB-rescue(usilicも入る)までを、問い無しで作る。
 カーネルはビルドせず、ディストリビューションのカーネルの`brd`モジュールでRAMDISKを作るので、STRAGEも要らない。
-仮想マシン(2スレッド)でDebian 14が約8分半、Ubuntu 26.10が約12分、`/`の使用は9〜10GB(2026-12-14)。
+仮想マシン(4スレッド、2026-12-15)で、Debian 13が約9分、Ubuntu 26.04が約12分(ミラーが遅い時は約40分)、Fedora 45が約9分、openSUSE Tumbleweedが約13分、Archが約7分。
+`/`の使用は8〜12GB。
 「To boot 〜, type 'reboot'.」と出て終わるので、*sudo reboot*でRAMDISKの4GB-rescueが起動する。
 USBメモリへは、そのrescueの上で *. U -m sdX*(BIOSでもUEFIでも起動する)。
 
@@ -561,8 +835,8 @@ cd ~/git/usilic && git pull && sudo cp -r src/python/ush.py src/python/usilic.py
 
 ※STRAGEは、`-a`が`/etc/fstab`に`nofail`で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に`-a`をした時は`noauto`のままなので、*. U -a*でSTRAGEを選び直す)。
 
-※この方式で確かめたのはDebian 14(testing)とUbuntu 26.10(2026-12-14、仮想マシン)。
-Debian 13のカーネルにも`brd`モジュールはあるが、まだ動かしていない。
+※この方式で確かめたのは、Debian 13・14、Ubuntu 26.04・26.10、Fedora 45、openSUSE Tumbleweed、Arch(2026-12-14・15、仮想マシン)。
+Gentoo・FreeBSDでは使えない。
 メモリは8GB以上で行う。
 
 ### 2. 3.〜6.をスクリプトで進める
@@ -961,7 +1235,7 @@ AMD・Intelは「3. GPUのドライバ」の表を参照。
 
 ### 1. インストーラー
 
-Linuxの1.で切った128GBのSSDの、p5(`fbsdroot`)に`zroot`、p6(`storage`)にSTRAGEのプール`storage`を、ZFSで作って入れる。
+Linuxの1.で切った128GBのSSDの、p9(`fbsdroot`)に`zroot`、p10(`storage`)にSTRAGEのプール`storage`を、ZFSで作って入れる。
 *zpool create*・*zfs create*のような長いコマンドを本体の画面で打ち続けるのは打ち間違いのもとなので、**インストーラにsshで入り、このページ(BUILD.html)からコピペする**。
 2.以降も同じsshからコピペで進めるとよい(画面を写真に撮らずに、出力をそのまま貼れる)。
 
@@ -1102,7 +1376,7 @@ sshの方で *ping -c 3 pkg.freebsd.org* を試し、つながらなければ[Re
 <span style="color:#0097a7">Select System Components</span>([Packages]の時) ＞ **src** も *Space* で印を付ける ＞ [OK](2.のスクリプトがportsからドライバを組み立てる時に要る。
 `/mnt/usr/src`につないだ`storage/fbsd-src`へ入る)
 
-<span style="color:#0097a7">Mirror Selection</span> ＞ **http://download.freebsd.org Main Site** ＞ [OK]
+<span style="color:#0097a7">Mirror Selection</span>([Packages]の時は出ない) ＞ **http://download.freebsd.org Main Site** ＞ [OK]
 
 <span style="color:#0097a7">Fetching Distribution</span> ...
 
@@ -1174,9 +1448,10 @@ Add another user? (yes/no) [no]:
 echo 'zfs_load="YES"' >> /mnt/boot/loader.conf
 sysrc -R /mnt zfs_enable=YES
 mkdir -p /tmp/efi
-mount -t msdosfs /dev/gpt/EFI /tmp/efi
+mount -t msdosfs /dev/msdosfs/EFI /tmp/efi
 mkdir -p /tmp/efi/EFI/freebsd
 cp /mnt/boot/loader.efi /tmp/efi/EFI/freebsd/loader.efi
+efibootmgr -a -c -l /tmp/efi/EFI/freebsd/loader.efi -L FreeBSD
 umount /tmp/efi
 ```
 
@@ -1212,8 +1487,12 @@ sysrc -R /mnt zfs_enable
   外すとインストーラの方に書いてしまい、入れたシステムには残らない。
   逆に、本体の画面で<span style="color:#0097a7">Manual Configuration</span>に[Yes]と答えて書く時は、そこは入れたシステムの中なので`/mnt`と`-R /mnt`を外す。
 
-- `loader.efi`をEFIシステム区画(p2、名前`EFI`)へ写すのは、UEFIで起動するため。
+- `loader.efi`をEFIシステム区画(p2)へ写すのは、UEFIで起動するため。
+  `/dev/msdosfs/EFI`は、1.の`mkfs.vfat -n EFI`で付けたFATの名前。
+  区画の名前の`/dev/gpt/EFI`は、Fedora等のインストーラが`EFI System Partition`に書き換えるので使わない(2026-12-15)。
   BIOSだけの機械でも、UEFIの機械につなぎ替えた時のために写しておく。
+  `efibootmgr`は、ファームウェアの起動メニューにFreeBSDを足す(次の起動はFreeBSDになる。
+  BIOSで起動している時は失敗するだけで、害は無い)。
 
 - `kern.cam.boot_delay`は、USBのディスクが見えるまで待つため。
   quirkの4行は、ケースがUSBから落ちないようにするため(下の「注意点」のRTL9210の所。
@@ -1249,8 +1528,9 @@ JP106では`_`はShift+「-」、`=`は「^」のキー、`@`はShift+「2」。
 `/ROOT/default/@/boot/loader`は、GRUBでの「データセット`zroot/ROOT/default`の中の`/boot/loader`」の書き方)。
 FreeBSDの起動メニュー(Beastie)が出て起動すればよい。
 
-※UEFIでは、ファームウェアの起動メニュー(Gigabyteなら *F12*)にFreeBSDを出すこともできる。
-`EFI/freebsd`を写しただけでは出ない(メニューに出るのはNVRAMに登録した項目と各ディスクの`\EFI\BOOT\BOOTX64.EFI`だけ)ので、UEFIで起動したFreeBSDのrootで *mkdir -p /boot/efi && mount -t msdosfs /dev/gpt/EFI /boot/efi && efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD && efibootmgr -v && umount /boot/efi*(Z390UDで確かめた)。
+※UEFIでは、ファームウェアの起動メニュー(Gigabyteなら *F12*)にもFreeBSDが出る(3.の`efibootmgr`)。
+別の機械へつなぎ替えた時等、出ない時は足し直す。
+`EFI/freebsd`を写しただけでは出ない(メニューに出るのはNVRAMに登録した項目と各ディスクの`\EFI\BOOT\BOOTX64.EFI`だけ)ので、UEFIで起動したFreeBSDのrootで *mkdir -p /boot/efi && mount -t msdosfs /dev/msdosfs/EFI /boot/efi && efibootmgr -a -c -l /boot/efi/EFI/freebsd/loader.efi -L FreeBSD && efibootmgr -v && umount /boot/efi*(Z390UDで確かめた)。
 
 起動したら、rootで *zfs list -o name,mounted -r zroot* で`/home`等がマウントされているかを確かめ、storageをつなぐ。
 Linuxがstorageを読み込んだまま終わってもFreeBSDの起動が止まらないよう、fstabは`noauto`にして、起動の最後に`-f`で読み込む:

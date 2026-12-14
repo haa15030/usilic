@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1615. **BUILDの手順を、128GBのSSDに7つのOSを入れる形に書き直した(2026-12-15)**
+   - **依頼**: 直接のユーザー依頼(実機のSSDの前に、VirtualBoxの仮想ディスクで入れてみて、動いた通りに手順を直す)。
+   - **試したもの**: UEFIの仮想マシン(4スレッド、メモリ8GB、119GiB)に、Debian 13 → Fedora 45 → openSUSE Tumbleweed → Arch → Gentoo → FreeBSD 16.0-CURRENT → Ubuntu 26.04.1 LTSの順に入れた。区画は10個(OSは14G、GentooとFreeBSDは10G、残り約28GがZFSの`storage`)。
+   - **結果**: 7つとも起動し、最後に入れたUbuntuのGRUBから残りの6つも起動した。`-u`で作ったFedoraの4GB-rescueも、UbuntuのGRUBの「Advanced options for Fedora…」から起動した。
+   - **`-u`の時間**: Debian 13が8分35秒、Fedora 9分18秒、Tumbleweed 13分6秒、Arch 7分6秒、Ubuntu 12分11秒(1回目はミラーが遅く38分57秒)。どれも4GB-rescueが`running`で起動した。
+   - **手順の変更**(`src/BUILD_.txt`): 区画の表と`sgdisk`の行、Fedora・openSUSE・Arch・Gentooの節を足した。EFIの区画は名前(`/dev/gpt/EFI`)がインストーラに変えられることがあるので`/dev/msdosfs/EFI`に。「BIOSで入れる」の勧めは「全部を同じ方で入れる」に改め、確かめたのがUEFIであることを書いた。
+   - **確かめていないこと**: openSUSE Leap 16.1(練習はTumbleweed)、10個の区画でのBIOS起動、実機のSSD。Gentooの節は順番を整えて書いてあり、書いた通りに最初からはやり直していない。
+
 1614. **setup-freebsd.sh: GPUの無いUEFIのマシン(仮想マシン等)でもXが起動するように(2026-12-15)**
    - 128GBのリハーサルの続き。FreeBSD 16.0-CURRENT(memstick、2026-10-27の版)を、手順書(docs/BUILD.mdのFreeBSDの章)のとおりに、VirtualBoxのUEFIの仮想マシンのp9(zroot)・p10(storage)へ入れた。`zpool create`からのコピペは1行も直さずに通り、setup-freebsd.shは9分59秒。
    - 再起動するとXが「Cannot run in framebuffer mode. Please specify busIDs」で止まり、ログイン画面が出なかった。GPUが`none`で、UEFIで起動している時は、`xorg.conf.d/gpu.conf`に`scfb`と装置の場所(BusID)を書く。後でGPUのあるマシンへ付け替えて実行し直した時は消す。
