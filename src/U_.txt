@@ -17,7 +17,7 @@ GRUB には小さな読み込み用の initramfs（RAM-カーネル名+?gb-loade
 RAMDISK で動いている間は、SSD 等に書くのは '. U -s' 等で保存する時だけなので、どれだけ使っても元の区画は変わりません。
 電源を切れば RAMDISK の中身は消えます。#
 #
-確かめたのは Debian 13・14（testing）と Ubuntu 26.10 です（2026-12-14、仮想マシン）。
+確かめたのは Debian 13・14（testing）と Ubuntu 26.04・26.10 です（2026-12-15、仮想マシン）。
 Arch・Fedora・openSUSE（Leap・Tumbleweed）でも、同じ "sudo bash /opt/U.sh -u"^M でできます（Python 版だけ、下の「始め方」）。#
 #
 本文中で使用している主な表記は以下の通りです。㊿#
@@ -163,17 +163,21 @@ ZFS のモジュールが無ければ、一覧に出ません。#
 #
 ⑧ふだんは要りません。
 ディストリビューションのカーネルで外されている設定を使いたい時のもので、実例は、旧 C 版の usilic（legacy）の SHELL が使う BSD 形式の擬似端末（LEGACY_PTYS、/dev/ptyp0 等）です。
-確かめたのは Ubuntu 26.10 だけです。
+確かめたのは Ubuntu 26.04 と 26.10 だけです。
 ほかのディストリビューションのカーネルを使い回すと、ZFS や NVIDIA のモジュールがビルドできないことがあるので、勧めません。#
 #
 1. ". U -a"^M で STRAGE を選びます。
 2. 8GB-base で ". U -k 8"^M とします（8 は RAMDISK の GB）。
-設定の画面（menuconfig）を抜けるとビルドが始まり、2 スレッドの仮想マシンで約 1 時間 50 分かかりました。
+設定の画面（menuconfig）の前に、新しい設定について尋ねられることがあります（Ubuntu 26.04 では 1 つ）。
+そのまま Enter で、既定の値になります。
+設定の画面を Esc Esc で抜けるとビルドが始まり、仮想マシンで、2 スレッドなら約 1 時間 50 分、4 スレッドなら約 1 時間 10 分かかりました。
 足す設定は KERNEL_ENABLE、外す設定は KERNEL_DISABLE です。
 3. NONE-KERNEL で起動し、". U -u"^M とします。
-そのカーネルの RAM-*+8gb-base ができます（/opt/U.opt の KERNEL_K= が、その大きさの印）。#
+そのカーネルの RAM-*+8gb-base ができます（/opt/U.opt の KERNEL_K= が、その大きさの印）。
+4. その RAM-*+8gb-base で起動し、旧 C 版の usilic を使う一般ユーザーで "sudo chown $USER /dev/[pt]typ?"^M とします。
+擬似端末は root しか開けないので、これをしないと SHELL が「Failed to open /dev/pty..」になります（起動のたびに要ります）。#
 #
-この時だけ、GRUB が土台を直に initrd として読む前の形も、「RAM-カーネル名-base (GRUB)」の項目に残します。
+-k でビルドしたカーネルの時だけ、GRUB が土台を直に initrd として読む前の形も、「RAM-カーネル名-base (GRUB)」の項目に残します。
 BUILD_*.img（7GB）は、ビルドが済めば消してかまいません。#
 #
 ④-d㊿：⑲デスクトップ⊥㊿#
