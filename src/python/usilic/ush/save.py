@@ -378,8 +378,10 @@ def save_host(env, log, option, args, out):
     out(system.output(['df', dst + '/']).rstrip('\n'))
     # RAMDISKに収まるか(最後のチェック)。収まらなくてもイメージは残す(中を見て削るものを決められるように)
     cap_kb = ramdisk_cap_kb(env, gb)
-    modules = '*+%dgb' % gb
-    if env.on_other:  # 配布のカーネルのまま(土台に入るのは一番新しい版だけ)。前は0KBと数えていた(項目1593)
+    if not env.on_other:  # 配布のカーネル(brd、項目1600)。RAMDISKでは動いているもの
+        from .update import distro_kernels
+        modules = env.uname if env.on_ramdisk else (distro_kernels(system) or ['*+%dgb' % gb])[-1]
+    else:  # 配布のカーネルのまま(土台に入るのは一番新しい版だけ)。前は0KBと数えていた(項目1593)
         if env.on_arch:
             from .arch import kernel_version
         else:

@@ -160,9 +160,10 @@ def compile_kernel(env, log, option, args, out, lap):
                 out('cp ../CONFIG_NONE .config')
                 system.run(['cp', '/usr/src/CONFIG_NONE', src + '/.config'])
             _edit_config(system, src + '/.config', [
-                ('CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT=y', '# CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT is not set'),
-                ('CONFIG_BLK_DEV_RAM=m', 'CONFIG_BLK_DEV_RAM=y'), ('CONFIG_EXT4_FS=m', 'CONFIG_EXT4_FS=y')])
-        if new_kb:
+                ('CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT=y', '# CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT is not set')])
+        if new_kb:  # 「.」で配布のカーネルの設定を元にした時も(項目1600からRAMDISKも配布のカーネル)
+            _edit_config(system, src + '/.config', [('CONFIG_BLK_DEV_RAM=m', 'CONFIG_BLK_DEV_RAM=y'),
+                                                    ('CONFIG_EXT4_FS=m', 'CONFIG_EXT4_FS=y')])
             text = system.read_text(src + '/.config') or ''
             system.write_text(src + '/.config', re.sub(r'^CONFIG_BLK_DEV_RAM_SIZE=.*$',
                                                        'CONFIG_BLK_DEV_RAM_SIZE=%d' % new_kb, text, flags=re.M))
@@ -243,7 +244,20 @@ def kernel_remake(env, log, option, args, out, lap=None):
         log.add("%s: Please type '. U -k ??(GB)'[Enter]" % option)
         return False
     install_if_missing(env, 'openssl', out)
-    return compile_kernel(env, log, option, args, out, lap or (lambda step, out: None))
+    if not compile_kernel(env, log, option, args, out, lap or (lambda step, out: None)):
+        return False
+    gb = args[0] if args and args[0].isdigit() else str(env.ramdisk_gb) if args[:1] == ['.'] else ''
+    if gb:  # 印。-uは、印のある大きさの/opt/linux-image-*+?gb*.debだけ土台を作る(前の-uが組み立てたものは使わない)
+        system = env.system
+        marks = sorted(set(env.opt.get('KERNEL_K', '').split() + [gb]), key=int)
+        paths = ['/opt/U.opt'] + ([env.mnt_debian + '/opt/U.opt'] if env.on_ramdisk else [])
+        if env.on_ramdisk:
+            fs(env, log, 'mount', env.mnt_debian)
+        for path in paths:
+            lines = [l for l in (system.read_text(path) or '').splitlines() if not l.startswith('KERNEL_K=')]
+            system.write_text(path, ''.join(l + '\n' for l in lines + ['KERNEL_K="%s"' % ' '.join(marks)]))
+        out("To make 'RAM-*+%sgb-base' with this kernel: '. U -u' on the NONE-KERNEL." % gb)
+    return True
 
 
 def correct_uuid(env, log, path, part_from, part_to, efi=None):
@@ -316,21 +330,32 @@ def nvidia_make_log(env, log):
         log.add('-u: %s -> /opt/dkms-make.log' % path)
 
 
+def kernel_headers(env, module, out):
+    """dkmsが要るmoduleのヘッダが無ければ入れる: -kのカーネルは/optの.deb、配布のカーネルはapt(項目1600)。"""
+    system = env.system
+    if system.exists('/lib/modules/%s/build' % module):  # existsは指す先を見る(tmpfsへ入って消えたheadersも入れ直す)
+        return
+    debs = [n for n in system.listdir('/opt') if n.startswith('linux-headers-%s_' % module) and n.endswith('.deb')]
+    if debs:
+        out('dpkg -i /opt/' + debs[0])
+        system.run(['dpkg', '-i', '/opt/' + debs[0]])
+    elif not re.search(r'\+[0-9]+gb$', module):
+        out('apt-get install -y linux-headers-' + module)
+        system.stream(['apt-get', 'install', '-y', 'linux-headers-' + module], out)
+
+
 def zfs_module(env, log, module, out):
     """_zfs_module(): 作ったカーネル向けにdkmsでZFSのモジュールを組み立てる(2026-11-28。RAM-*-base.gzへ/lib/modulesごと写る)。"""
     import re
     system = env.system
     dkms_dir = '/lib/modules/%s/updates/dkms' % module
     if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'zfs-dkms']) or \
-            any(n.startswith('zfs.ko') for n in system.listdir(dkms_dir)):
+            any(n.startswith('zfs.ko') for n in system.listdir(dkms_dir) + system.listdir('/lib/modules/%s/kernel/zfs' % module)):
         return
     if system.is_mountpoint('/usr/src'):  # nvidia_moduleと同じ(Linuxのソースのtmpfsがdkmsの元を隠す)
         out('umount /usr/src')
         fs(env, log, 'umount', '/usr/src')
-    headers = [n for n in system.listdir('/opt') if n.startswith('linux-headers-%s_' % module) and n.endswith('.deb')]
-    if not system.exists('/lib/modules/%s/build' % module) and headers:
-        out('dpkg -i /opt/' + headers[0])
-        system.run(['dpkg', '-i', '/opt/' + headers[0]])
+    kernel_headers(env, module, out)
     versions = [n[len('zfs-'):] for n in system.listdir('/usr/src') if n.startswith('zfs-')]
     versions.sort(key=lambda v: [int(x) if x.isdigit() else x for x in re.split(r'[.-]', v)])
     version = versions[-1] if versions else ''
@@ -355,19 +380,13 @@ def nvidia_module(env, log, module, out):
             out('rm -f %s/nvidia*; depmod %s (%dGB: nouveau)' % (dkms_dir, module, env.rescue_gb))
             system.shell('rm -f %s/nvidia*' % dkms_dir, cwd='/')
             system.run(['depmod', module])
-        system.shell('rm -f %s/loop1%s %s/loop1/usr/lib/firmware/nvidia/*/gsp_*' % (env.tmp, NOUVEAU_CONF, env.tmp), cwd='/')
         return
     # カーネルを作った時の/usr/srcのtmpfs(Linuxのソース)を外す。付けたままだと、SSDの/usr/srcのdkmsの元(nvidia-*)が
     # 隠れて組み立てられず(dkms statusは「added」のまま)、headersもtmpfsへ入って再起動で消えた(2026-11-26)
     if system.is_mountpoint('/usr/src'):
         out('umount /usr/src')
         fs(env, log, 'umount', '/usr/src')
-    # existsは指す先を見る(tmpfsへ入って消えたheadersのbuild -> /usr/src/linux-headers-*も入れ直す)
-    if not system.exists('/lib/modules/%s/build' % module):
-        debs = [n for n in system.listdir('/opt') if n.startswith('linux-headers-%s_' % module) and n.endswith('.deb')]
-        if debs:
-            out('dpkg -i /opt/' + debs[0])
-            system.run(['dpkg', '-i', '/opt/' + debs[0]])
+    kernel_headers(env, module, out)
     nvidia_pci_resize(env, module, out)
     out('dkms autoinstall -k ' + module)
     system.stream(['dkms', 'autoinstall', '-k', module], out)
@@ -380,7 +399,7 @@ def nvidia_module(env, log, module, out):
         return
     # Debian: nouveauを止める(2026-11-26)。止める設定(nvidia-blacklists-nouveau.conf)はnvidia-driverが入れる「nvidia」の
     # alternativesにしか無く、-dの前のRAMDISK(*-base)ではnouveauが先にGPUを取って「NVRM: GPU 0000:01:00.0 is already
-    # bound to nouveau.」になった。マウント中のRAMDISKの土台へ。SSD(NONE-KERNEL)には置かない(2026-11-28)。NONE-KERNELの
+    # bound to nouveau.」になった。RAMDISKの土台へ(nvidia_base_files())。SSD(NONE-KERNEL)には置かない(2026-11-28)。NONE-KERNELの
     # カーネル(配布のもの)にはnvidiaを組み立てないので、置くとnouveauも止まって低解像度になった。前に置いた分は消し、
     # initramfs(中にmodprobe.dが入る)も作り直す
     if not env.on_ubuntu:
@@ -389,8 +408,6 @@ def nvidia_module(env, log, module, out):
             out('rm -f %s; update-initramfs -u -k %s' % (NOUVEAU_CONF, release))
             system.run(['rm', '-f', NOUVEAU_CONF])
             system.stream(['update-initramfs', '-u', '-k', release], out)
-        if system.isdir(env.tmp + '/loop1/etc/modprobe.d'):
-            system.write_text(env.tmp + '/loop1' + NOUVEAU_CONF, NOUVEAU_OFF)
 
 
 INITRD_CHECK = ('\tif [ "$?" != 0 ]; then echo "The initrd could not be loaded. Press Enter to reboot."; '
@@ -416,9 +433,34 @@ DRACUT_U_BASE = '/usr/lib/dracut/modules.d/98u-base'
 DRACUT_U_BASE_OMIT = 'plymouth drm network nfs iscsi nbd lvm mdraid dmraid crypt multipath fcoe'
 
 
-def ram_loader(env, log, module, out):
-    """_ram_loader(): moduleのカーネルで、RAMの土台を/dev/ram0へ展開する小さなinitramfs(/opt/RAM-module-loader.img)を
-    作る。作れればTrue。
+U_BRD = """#!/bin/sh
+# U.sh -u が作る（dracut、RAM-*-loader.img の中の /usr/bin/u-brd.sh）。brd（/dev/ram0）を u_gb= GB で読み込む
+gb=`sed -n 's/.*u_gb=\\([0-9]*\\).*/\\1/p' /proc/cmdline`
+[ -n "$gb" ] || exit 0
+modprobe brd rd_nr=1 rd_size=$((gb * 1000000))
+udevadm settle --timeout=10
+exit 0
+"""
+
+
+def dracut_u_base(system):
+    """dracutのモジュール98u-base(u-base.shと、brdをu_gb=の大きさで読み込むu-brd.sh)を書く。Ubuntu・Fedora・openSUSEで共通。"""
+    from .update import data
+    system.makedirs(DRACUT_U_BASE)
+    setup = data('u-base-module-setup.sh').replace(
+        '    inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh\n',
+        '    inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh\n'
+        '    inst_multiple modprobe udevadm\n    inst_simple "$moddir/u-brd.sh" /usr/bin/u-brd.sh\n')
+    service = data('u-base.service').replace('ExecStart=', 'ExecStartPre=/usr/bin/u-brd.sh\nExecStart=')
+    system.write_text(DRACUT_U_BASE + '/module-setup.sh', setup, 0o755)
+    system.write_text(DRACUT_U_BASE + '/u-base.service', service, 0o644)
+    system.write_text(DRACUT_U_BASE + '/u-base.sh', data('u-base.sh'), 0o755)
+    system.write_text(DRACUT_U_BASE + '/u-brd.sh', U_BRD, 0o755)
+
+
+def ram_loader(env, log, module, out, label=None):
+    """_ram_loader(): moduleのカーネルで、RAMの土台を/dev/ram0へ展開する小さなinitramfs(/opt/RAM-label-loader.img)を
+    作る。作れればTrue。labelはmodule(-kのカーネル)か、配布のカーネル(brd、項目1600)なら「版+?gb」。
     2026-12-04、直接のユーザー報告・依頼: BIOSのH67M(i7-3770、Sandy Bridge)で、UbuntuのRAM-*-base(約670MiB)が
     「couldn't find suitable memory target」で読めなかった。BIOSのGRUB 2.12以降はinitrdを約896MiBより下のひと続きの
     空きに置くが、lsmmapでは512MiB(2MiB)と1GiB(4KiB)の所が予約されていて、一番大きな空きでも約480MiBだった
@@ -426,7 +468,8 @@ def ram_loader(env, log, module, out):
     展開する(u-base.sh、起動オプションu_base=)。dracutがあればdracut(Ubuntu)、無ければinitramfs-tools(Debian)で。"""
     from .update import data
     system = env.system
-    img = '/opt/RAM-%s-loader.img' % module
+    label = label or module
+    img = '/opt/RAM-%s-loader.img' % label
     script = U_BASE_DIR + '/u-base.sh'
     system.makedirs(U_BASE_DIR)
     if system.read_text(script) != data('u-base.sh'):
@@ -438,11 +481,9 @@ def ram_loader(env, log, module, out):
     install_if_missing(env, 'lz4', out)  # 展開に使う lz4・xz を必ず入れる(Z390UD で lz4 が入っておらず「lz4: not found」になった。2026-12-05、直接のユーザー報告)
     install_if_missing(env, 'xz-utils', out)
     if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', 'dracut']):
-        system.makedirs(DRACUT_U_BASE)
-        system.write_text(DRACUT_U_BASE + '/module-setup.sh', data('u-base-module-setup.sh'), 0o755)
-        system.write_text(DRACUT_U_BASE + '/u-base.service', data('u-base.service'), 0o644)
-        system.write_text(DRACUT_U_BASE + '/u-base.sh', data('u-base.sh'), 0o755)
-        argv = ['dracut', '--force', '--no-hostonly', '--add', 'u-base', '--omit', DRACUT_U_BASE_OMIT, img, module]
+        dracut_u_base(system)
+        argv = ['dracut', '--force', '--no-hostonly', '--add', 'u-base'] + (['--add-drivers', 'brd'] if label != module else []) + \
+            ['--omit', DRACUT_U_BASE_OMIT, img, module]
     else:
         conf = U_BASE_DIR + '/initramfs-tools'  # ふだんの/etc/initramfs-toolsには足さない
         system.run(['rm', '-rf', conf])
@@ -458,7 +499,8 @@ def ram_loader(env, log, module, out):
     out(' '.join(argv))
     if system.stream(argv, out) != 0 or not system.exists(img):
         system.run(['rm', '-f', img])
-        log.add("-u: %s: not made ('RAM-%s-base' loads the base with GRUB)." % (img, module))
+        log.add("-u: %s: not made (%s)." % (img, "'RAM-%s-base' can't boot" % label if label != module else
+                                             "'RAM-%s-base' loads the base with GRUB" % module))
         return False
     return True
 
@@ -477,12 +519,17 @@ def remove_entries(text, titles):
     return '\n'.join(out)
 
 
-def ram_entry(env, module, loader=False):
+def ram_entry(env, module, loader=False, label=None, gb=0):
     """_ram_entry(): RAM-module-baseの起動項目を40_customへ(u_root=はrc.localがDEBIAN区画として使う)。
     loader(/opt/RAM-module-loader.img、ram_loader())があれば、GRUBはそれだけを読み、土台はinitramfsの中で展開する
     (u_base=、.lz4が無ければ.gz)。「(xz)」は.gzを。GRUBが土台をinitrdとして読む前の形も「(GRUB)」として残す。
-    loaderが無ければ前の形(「RAM-module-base」と「(xz)」)。作るたびに、この3つを除いてから書き直す。"""
+    loaderが無ければ前の形(「RAM-module-base」と「(xz)」)。作るたびに、この3つを除いてから書き直す。
+    label(「版+?gb」)があれば配布のカーネル(brd、項目1600): u_gb=を足し、カーネルは/optに写したもの。RAMDISKはinitramfsの
+    中で作るので、GRUBが土台を読む「(GRUB)」は無い。"""
     system = env.system
+    brd = bool(label) and label != module
+    label = label or module
+    vmlinuz = '/opt/RAM-%s-vmlinuz' % module if brd else '/boot/vmlinuz-' + module
     before = system.read_text('/etc/grub.d/40_custom') or ''
     # initrdが読めなければEnterを待って再起動する(GRUBの「Press any key」は10秒で切れ、initrdの無いまま起動してpanicして
     # いた、2026-12-04の直接のユーザー報告・依頼、U.shと同じ)。前に作った項目にも足す
@@ -491,23 +538,25 @@ def ram_entry(env, module, loader=False):
     # RAM-*-base.gz(600MB前後)で「out of memory」になった(DebianのGRUBでは読めた)。UEFIの時はtpmを外す
     tpm = '\tif [ "$grub_platform" = efi ]; then rmmod tpm; fi\n' if env.on_ubuntu else ''
     # .lz4(RAM_BASE_MORE)があればそちらを既定に、.gz(xz)を読む「(xz)」の項目も(2026-12-01、U.shと同じ)
-    gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % module + INITRD_CHECK
+    gz = '\tinitrd\t/opt/RAM-%s-base.gz\n' % label + INITRD_CHECK
     lz4 = ('\tif [ -f /opt/RAM-{m}-base.lz4 ]; then initrd /opt/RAM-{m}-base.lz4; '
-           'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=module) + INITRD_CHECK
+           'else initrd /opt/RAM-{m}-base.gz; fi\n').format(m=label) + INITRD_CHECK
     uuid = env.debian_root_uuid
 
     def text(title, initrd, option=''):
         return ("menuentry '{n}' {{\n{t}\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n"
                 "\tsearch --no-floppy --fs-uuid --set=root {u}\n\techo\t'Loading base:vmlinuz-{m} from {u} ...'\n"
-                "\tlinux\t/boot/vmlinuz-{m} root=/dev/ram0 ro u_root={u}{o}\n\techo\t'Loading initial ramdisk ...'\n"
-                "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd, o=option)
-    base = 'RAM-%s-base' % module
+                "\tlinux\t{k} root=/dev/ram0 ro{g} u_root={u}{o}\n\techo\t'Loading initial ramdisk ...'\n"
+                "{i}\tsavedefault\n}}\n").format(n=title, m=module, u=uuid, t=tpm, i=initrd, o=option, k=vmlinuz,
+                                              g=' u_gb=%d' % gb if brd else '')
+    base = 'RAM-%s-base' % label
     xz, by_grub = base + ' (xz)', base + ' (GRUB)'
     have_gz = system.exists('/opt/%s.gz' % base)  # .lz4だけ(RAM_BASE_ONLY)なら「(xz)」は作らない(2026-12-05)
     if loader:
-        load = '\tinitrd\t/opt/RAM-%s-loader.img\n' % module + INITRD_CHECK
+        load = '\tinitrd\t/opt/RAM-%s-loader.img\n' % label + INITRD_CHECK
         entries = (text(base, load, ' u_base=/opt/%s' % base) +
-                   (text(xz, load, ' u_base=/opt/%s.gz' % base) if have_gz else '') + text(by_grub, lz4))
+                   (text(xz, load, ' u_base=/opt/%s.gz' % base) if have_gz else '') +
+                   ('' if brd else text(by_grub, lz4)))
     else:
         entries = text(base, lz4) + (text(xz, gz) if have_gz else '')
     custom = remove_entries(custom, (base, xz, by_grub))
@@ -539,90 +588,123 @@ def trim_base(env, gb, loop0, out):
                 system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
 
 
-def update_base_image(env, log, gb, out, lap, later=None):
-    """_update_base(): gbのカーネルのRAMの土台(/opt/RAM-モジュール-base.gz)を、テンプレート(TEMPLATE-*-base.gz)に
-    そのカーネルのモジュールとヘッダを足して作り、起動項目を足す。カーネルより新しい土台があれば作り直さない。
-    laterがあれば、RAM_BASE_MOREの形は作らずにlaterへ足す(-uは?GB-rescue.imgの後で作る)。"""
+def nvidia_base_files(env, gb, module, root, out):
+    """Debianで純正nvidiaを使う時の、土台(root)の側: rescueの大きさはnouveauで描くのでnvidiaのモジュールとGSPを外し、
+    それ以外はnouveauを止める(nvidia_module()の説明)。"""
     system = env.system
+    if env.on_ubuntu or not env.conf('NVIDIA_LIST', ''):
+        return
+    if gb == env.rescue_gb and not env.conf('RESCUE_NVIDIA', ''):
+        system.shell('rm -f %s/usr/lib/modules/%s/updates/dkms/nvidia* %s/usr/lib/firmware/nvidia/*/gsp_*'
+                     % (root, module, root), cwd='/')
+        system.run(['depmod', '-b', root, module])
+    else:
+        system.makedirs(root + '/etc/modprobe.d')
+        system.write_text(root + NOUVEAU_CONF, NOUVEAU_OFF)
 
-    def newest(names):
-        named = [(system.mtime(p) or 0, p) for p in names]
-        return max(named)[1] if named else ''
-    kernels = ['/opt/' + n for n in system.listdir('/opt') if 'linux-image' in n and '+%dgb' % gb in n]
-    modules = [n for n in system.listdir('/lib/modules') if '+%dgb' % gb in n]
-    kernel = newest(kernels)
-    module = max(modules, key=lambda n: system.mtime('/lib/modules/' + n) or 0) if modules else ''
-    base = 'RAM-%s-base' % module
-    have = '/opt/%s.gz' % base
-    for c in env.conf('RAM_BASE_MORE', '').split():  # .gzを消して.lz4だけを置いた時も(2026-12-02)
-        if not system.exists(have) and system.exists('/opt/%s.%s' % (base, c)):
-            have = '/opt/%s.%s' % (base, c)
+
+def base_path(env, label):
+    """RAMの土台(/opt/RAM-label-base.形)。"""
+    return '/opt/RAM-%s-base.%s' % (label, env.conf('RAM_BASE_ONLY', '') or 'gz')
+
+
+def base_fresh(env, module, label):
+    """RAMの土台が、カーネルとBASE.u(最小構成の記録)より新しければTrue(作り直さない)。"""
+    system = env.system
+    path = base_path(env, label)
+    if not system.exists(path):
+        return False
+    made = system.mtime(path) or 0
+    return all((system.mtime(p) or 0) <= made for p in ('/boot/vmlinuz-' + module, '/opt/BASE.u'))
+
+
+def update_base_image(env, log, gb, module, label, out, lap, later=None):
+    """_update_base(): moduleのカーネルの、gbのRAMの土台(/opt/RAM-label-base.形)を、BASE.uの状態の今のルートから直に作り、
+    起動項目を足す(項目1600。前はカーネルごとにモジュールを足し替えるため、モジュールを除いたルートをTEMPLATE-*-base.gzに
+    取っておいた)。新しい土台があれば作り直さない。laterがあれば、RAM_BASE_MOREの形は作らずにlaterへ足す(-uは
+    ?GB-rescue.imgの後で作る)。作れれば(あれば)True。"""
+    from .save import tmp_debian
+    from .update import base_files
+    system = env.system
+    brd = label != module  # 配布のカーネル(-kのカーネルはmoduleの名前が「版+?gb」)
+    base = 'RAM-%s-base' % label
     only = env.conf('RAM_BASE_ONLY', '')
-    if only:
-        have = '/opt/%s.%s' % (base, only)
-    if system.exists(have) and not newest([have] + ([kernel] if kernel else [])).startswith('/opt/linux'):
+
+    def entry():
+        if brd:  # 配布のカーネルを更新・削除しても、土台の中のモジュールと合うように
+            copy = '/opt/RAM-%s-vmlinuz' % module
+            if not system.exists(copy):
+                system.run(['cp', '/boot/vmlinuz-' + module, copy])
+        loader = ram_loader(env, log, module, out, label)
+        if brd and not loader:
+            return False
+        ram_entry(env, module, loader, label, gb)
+        return True
+    if base_fresh(env, module, label):
         if only:
             base_only_clean(env, base, out)
         elif later is None:
             base_more(env, log, base, out, lap)
         else:
             _later(env, base, out, later)
-        ram_entry(env, module, ram_loader(env, log, module, out))  # カーネルより新しいbaseがあれば作り直さない
-        return
-    strage = env.strage or env.mnt_debian
-    loop0, loop1, shm0 = env.tmp + '/loop0', env.tmp + '/loop1', env.tmp + '/shm0'
-    template_kb = int(env.conf('TEMPLATE_MB', '2000') or 2000) * 1000
-    fs(env, log, 'umount', shm0)
-    out('mount -t tmpfs -o size=%dK /dev/shm %s' % (template_kb, shm0))
-    fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=%dK' % template_kb, '/dev/shm', shm0)
-    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
-    cat = 'xzcat' if system.run(['xz', '-l', template])[0] == 0 else 'zcat'  # 2026-12-02からxz(前はgzip)
-    out('%s %s > %s/IMG1.img' % (cat, template, shm0))
-    system.shell('%s %s > %s/IMG1.img' % (cat, template, shm0))
-    fs(env, log, 'umount', loop1)
-    fs(env, log, 'mount', '-o', 'loop', shm0 + '/IMG1.img', loop1)
+        return entry()
     nvidia_module(env, log, module, out)
     zfs_module(env, log, module, out)
-    # このカーネルのモジュールとヘッダだけを写す。ヘッダ(約66MB)はnvidia(dkms)を使う時だけ。rescueだけの土台には入れない
-    # (2026-12-03、Ubuntuも。nvidiaのモジュールはここで組み立てて写すので、rescueの中でdkmsを使わない)
-    extra_gb = int(env.conf('EXTRA_GB', '8') or 8)
-    nvidia = env.conf('NVIDIA_LIST', '') and (gb != env.rescue_gb or gb == extra_gb)
-    header = '/usr/src/linux-headers-' + module if nvidia else ''
-    system.shell('tar cf - /lib/modules/%s %s 2>/dev/null | tar xf - -C %s' % (module, header, loop1))
+    system.run(['apt-get', 'clean'])
+    strage = env.strage or env.mnt_debian
+    loop0 = env.tmp + '/loop0'
     img0 = env.opt_dir(strage) + '/IMG0.img'
     system.makedirs(env.opt_dir(strage))
     system.run(['rm', '-f', img0])
     out('truncate -s %d %s' % (gb * 1000 * 1000 * 1000, img0))
     system.run(['truncate', '-s', str(gb * 1000 * 1000 * 1000), img0])
     system.run(['mkfs.ext4', '-q', img0])
+    fs(env, log, 'umount', loop0)
     fs(env, log, 'mount', '-o', 'loop', img0, loop0)
-    system.shell('tar cf - * | tar xfp - -C ' + loop0, cwd=loop1)
+    # モジュールはこのカーネルのものだけ。カーネルのヘッダ・dkmsが組み立てる元は要らない(モジュールはここまでに組み立てた)
+    # ホームのgit(-uがcloneしたusilic)・.local(前のrescueで作ったusilic)・.cacheはRAMの土台に要らない(167MBあった)
+    # TEMPLATE_EXCLUDE: var/lib/kdump・dkmsのbuild・古いログ(2026-12-02)
+    others = ['usr/lib/modules/' + n for n in sorted(system.listdir('/lib/modules')) if n != module]
+    skip = others + ['usr/src/linux-headers*', 'usr/src/nvidia-*', 'usr/src/zfs-*', 'home/*/git', 'home/*/.local', 'home/*/.cache']
+    command = ('tar cf - ' + ' '.join("--exclude='%s'" % x for x in skip) + ' '
+               + ' '.join("'%s'" % x for x in env.conf('TEMPLATE_EXCLUDE', '').split())
+               + ' [e-h]* root srv usr var | tar xfp - --warning=no-timestamp -C ' + loop0)
+    out(command)
+    errors = env.tmp + '/tar.err'
+    system.makedirs(env.tmp)
+    system.shell(command + ' 2>' + errors, cwd='/')
+    error_text = (system.read_text(errors) or '').strip()
+    if error_text:
+        out('-u: ' + error_text)
+        log.add('-u: %s: %s' % (base, error_text))
+        fs(env, log, 'umount', loop0)
+        system.run(['rm', '-f', img0])
+        return False
+    nvidia_base_files(env, gb, module, loop0, out)
     trim_base(env, gb, loop0, out)
+    skeleton = tmp_debian(env, out)
+    system.shell('tar cf - * | tar xfp - -C ' + loop0, cwd=skeleton)
+    base_files(env, loop0, out)
     system.write_text(loop0 + '/etc/hostname', '%dGB-base\n' % gb)
     hosts = system.read_text(loop0 + '/etc/hosts') or ''
     system.write_text(loop0 + '/etc/hosts', hosts.replace(env.debian, '%dGB-base' % gb, 1))
-    for point in (loop0, loop1, shm0):
-        fs(env, log, 'umount', point)
-    # gzipでなくxzで(GRUBはinitrdを丸ごとメモリに読むので、小さいほどいい。Ubuntuの1.13GBはUEFIで「Out of memory」、
-    # BIOSで「the size of initrd is bigger than addr_max」になった)。カーネルは中身の形(xz)を見て展開する(RD_XZ)ので、
-    # 名前は.gzのまま(GRUBの項目等を変えずに済む)。カーネルのxzはCRC64を確かめられないので--check=crc32
-    if only:
+    out(system.output(['df', loop0]).rstrip('\n'))
+    fs(env, log, 'umount', loop0)
+    if only:  # .lz4だけ(2026-12-05)
         base_only(env, log, base, img0, out, lap, later)
-    else:
+    else:  # xz。カーネルのxzはCRC64を確かめられないので--check=crc32。名前は.gzのまま
         from .parts import install_if_missing
         install_if_missing(env, 'xz-utils', out)
         out('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
         system.shell('xz -T0 --check=crc32 -c %s > /opt/%s.gz' % (img0, base))
         lap(base + '.gz', out)
+        if later is None:
+            base_more(env, log, base, out, lap)
+        else:
+            _later(env, base, out, later)
     system.run(['rm', '-f', img0])
-    if only:
-        pass
-    elif later is None:
-        base_more(env, log, base, out, lap)
-    else:
-        _later(env, base, out, later)
     out(system.output(['df', '/']).rstrip('\n'))
-    ram_entry(env, module, ram_loader(env, log, module, out))
+    return entry()
 
 
 def strage_apart(env):

@@ -1,5 +1,5 @@
-"""-u(update_base): NONE-KERNEL(SSDの配布のカーネル)の上で、RAMDISKのカーネル・RAMの土台(RAM-*-base.gz)・
-?GB-rescue.img(usilicを含む)までを作る。U.shと同じ手順。
+"""-u(update_base): NONE-KERNEL(SSDの配布のカーネル)の上で、RAMの土台(RAM-*-base.lz4)・?GB-rescue.img(usilicを含む)
+までを作る。カーネルは配布のもの(brdを起動オプションu_gb=の大きさで読み込む、項目1600)で、組み立てない。
 
 最初の一歩(/opt/BASE.uの状態、python3が無い)はU.sh(旧シェル版)の-uで。テンプレートの中のrc.local等はdata/に
 ある(U.shに埋め込んであったものと同じ。rc.localは、Python版があればそれで-rを動かす)。
@@ -9,12 +9,12 @@ import re
 
 from .desktop import netplan_ether, no_snap_ubuntu
 from .fs import fs
-from .kernel import Lap, compile_kernel, nvidia_configure, update_base_image
+from .kernel import Lap, base_fresh, nvidia_configure, update_base_image
 from .options import entry_titles
 from .packages import output_u, purge_to
 from .parts import install_if_missing
 from .prepare import USILIC_PY
-from .save import save_host, tmp_debian
+from .save import save_host
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 
@@ -303,7 +303,8 @@ def purge_old_kernels(env, log, option, out):
         out('apt-get purge -y %s (old kernels)' % ' '.join(pkgs))
         system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y'] + pkgs, out)
     if new != env.uname and env.on_none:
-        log.add("%s: Running %s, newest %s: reboot (into %s) before '. U -u'." % (option, env.uname, new, new))
+        log.add("%s: Running %s, newest %s: the old one is removed by '. U -u' after the next boot of NONE-KERNEL."
+                % (option, env.uname, new))
 
 
 def nvidia_none_kernel(env, out):
@@ -460,91 +461,65 @@ def bios_initrd_check(env, log, out):
             log.add("-u: %s: %dB > %dB: BIOS (GRUB 2.12-) can't load it." % (path, size, limit))
 
 
-def make_template(env, log, option, out, lap):
-    """RAMDISKの土台のテンプレート(/opt/TEMPLATE-*-base.gz、BASEの状態のルート、カーネルのモジュールは除く)。"""
+def base_files(env, root, out):
+    """RAMの土台(root)に、RAMDISKで動かすもの(rc.local・journaldの設定、Ubuntuはrc.localのユニット)を書く。"""
     system = env.system
-    purge_ubuntu_tools(env, out)  # 前に作ったBASE.uにあっても(2026-12-03)
-    purge_to(env, log, 'BASE.u', out)
-    out(system.output(['free']).rstrip('\n'))
-    loop1, shm0 = env.tmp + '/loop1', env.tmp + '/shm0'
-    template_kb = int(env.conf('TEMPLATE_MB', '2000') or 2000) * 1000
-    fs(env, log, 'umount', shm0)
-    out('mount -t tmpfs -o size=%dK /dev/shm %s' % (template_kb, shm0))
-    fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=%dK' % template_kb, '/dev/shm', shm0)
-    system.run(['truncate', '-s', str(template_kb * 1000), shm0 + '/IMG1.img'])
-    system.run(['mkfs.ext4', '-q', shm0 + '/IMG1.img'])
-    fs(env, log, 'umount', loop1)
-    fs(env, log, 'mount', '-o', 'loop', shm0 + '/IMG1.img', loop1)
-    system.run(['apt-get', 'clean'])
-    # カーネルのモジュールとヘッダはtarで外す(/tmpへmvすると、tmpfsなので途中で止まった時にSSDから消える)
-    # ホームのgit(-uがcloneしたusilic)・.local(前のrescueで作ったusilic)・.cacheはRAMの土台に要らない(167MBあった)
-    # usr/src/nvidia-*・zfs-*: dkmsが組み立てる元(約30MB)。組み立てはSSDでするので、RAMDISKには要らない
-    # TEMPLATE_EXCLUDE: var/lib/kdump・dkmsのbuild・古いログ(2026-12-02)
-    command = ("tar cf - --exclude='usr/lib/modules/*' --exclude='usr/src/linux-headers*' --exclude='usr/src/nvidia-*' --exclude='usr/src/zfs-*' --exclude='home/*/git' --exclude='home/*/.local' --exclude='home/*/.cache' "
-               + ' '.join("'%s'" % x for x in env.conf('TEMPLATE_EXCLUDE', '').split()) + " [e-h]* root srv usr var "
-               "| tar xfp - -C " + loop1)
-    out(command)
-    errors = env.tmp + '/tar.err'
-    system.shell(command + ' 2>' + errors, cwd='/')
-    error_text = (system.read_text(errors) or '').strip()
-    if error_text:
-        out('%s: %s' % (option, error_text))
-        log.add('%s: %s' % (option, error_text))
-        fs(env, log, 'umount', loop1)
-        fs(env, log, 'umount', shm0)
-        return False
-    system.run(['rm', '-rf', loop1 + '/var/log/journal'])
-    skeleton = tmp_debian(env, out)
-    system.shell('tar cf - * | tar xfp - -C ' + loop1, cwd=skeleton)
-    # rc.local(RAMDISKで動かす)。起動オプションu_root=のUUIDを$MNT_DEBIANの区画としてfstabへ書く
-    out('create %s/etc/rc.local' % loop1)
-    system.write_text(loop1 + '/etc/rc.local', data('rc.local').replace('@MNT_DEBIAN@', env.mnt_debian), 0o755)
+    system.run(['rm', '-rf', root + '/var/log/journal'])
+    # rc.local。起動オプションu_root=のUUIDを$MNT_DEBIANの区画としてfstabへ書く
+    out('create %s/etc/rc.local' % root)
+    system.write_text(root + '/etc/rc.local', data('rc.local').replace('@MNT_DEBIAN@', env.mnt_debian), 0o755)
     # RAMDISKのログはメモリ(/runの下、/runの10%まで)に。/varはSHM_LISTでtmpfsなのでどちらもメモリだが、apt等が使う
     # /varのtmpfsと取り合わない。drop-inなので、journald.confの書き方が変わっても効く
-    system.makedirs(loop1 + '/etc/systemd/journald.conf.d')
-    system.write_text(loop1 + '/etc/systemd/journald.conf.d/U-ram.conf', '[Journal]\nStorage=volatile\n')
+    system.makedirs(root + '/etc/systemd/journald.conf.d')
+    system.write_text(root + '/etc/systemd/journald.conf.d/U-ram.conf', '[Journal]\nStorage=volatile\n')
     if env.on_ubuntu:  # rc.localを動かすユニット(systemdのrc.localの互換(generator)より優先される)
-        system.write_text(loop1 + '/etc/systemd/system/rc-local.service', data('rc-local.service'))
-        system.makedirs(loop1 + '/etc/systemd/system/multi-user.target.wants')
-        system.run(['ln', '-sf', '../rc-local.service',
-                    loop1 + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
-    fs(env, log, 'umount', loop1)
-    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
-    # xzで(2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzipではUbuntuで724MB。名前は.gzのまま)
-    from .parts import install_if_missing
-    install_if_missing(env, 'xz-utils', out)
-    out('xz -T0 -c %s/IMG1.img > %s' % (shm0, template))
-    system.shell('xz -T0 -c %s/IMG1.img > %s' % (shm0, template))
-    lap(os.path.basename(template), out)
-    fs(env, log, 'umount', shm0)
-    out(system.output(['df']).rstrip('\n'))
-    return True
+        system.write_text(root + '/etc/systemd/system/rc-local.service', data('rc-local.service'))
+        system.makedirs(root + '/etc/systemd/system/multi-user.target.wants')
+        system.run(['ln', '-sf', '../rc-local.service', root + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
+
+
+def base_targets(env):
+    """-uで作るRAMの土台 [(カーネル, 名前の版+?gb, GB)]。-kで作ったカーネル(U.optのKERNEL_K=の大きさの.deb)が先、配布の
+    カーネル(brd、項目1600)が後(同じ大きさなら、GRUBの項目の後の方が既定・-nの選ぶ方になる)。"""
+    out = []
+    for gb in env.opt.get('KERNEL_K', '').split():
+        for name in _kernels(env, int(gb))[:1] if gb.isdigit() else []:
+            module = name.split('_')[0][len('linux-image-'):]
+            out.append((module, module, int(gb)))
+    vers = [v for v in distro_kernels(env.system) if env.system.exists('/boot/vmlinuz-' + v)]
+    extra = env.conf('EXTRA_GB', '')
+    sizes = ([int(extra)] if extra.isdigit() and int(extra) != env.rescue_gb else []) + [env.rescue_gb]
+    if vers:
+        out += [(vers[-1], '%s+%dgb' % (vers[-1], gb), gb) for gb in sizes]
+    return out
+
+
+def remove_old_ram(env, targets, out):
+    """前の版のカーネルの土台等(/opt・STRAGEのRAM-*)と、もう使わないTEMPLATE-*-base.gzを消す(GRUBの項目は-uが書き直す)。"""
+    system = env.system
+    keep = tuple('RAM-%s-' % x for t in targets for x in t[:2])
+    for d in sorted(set(['/opt'] + ([env.opt_dir(env.strage)] if env.strage else []))):
+        for name in sorted(system.listdir(d)):
+            if (name.startswith('RAM-') and not name.startswith(keep)) or re.match(r'^TEMPLATE-.*base\.gz$', name):
+                out('rm -f %s/%s' % (d, name))
+                system.run(['rm', '-f', '%s/%s' % (d, name)])
 
 
 def update_strage(env, log, option, ask, out):
-    """_update_strage(): -u: STRAGEを決めてマウントし、空きを確かめる(2026-12-03)。TEMPLATE(項目1484からSTRAGE)・カーネルの
-    ビルド用イメージ・IMG0.img・?GB-rescue.imgを作る場所なので、-uには要る。まだ決めていなければ、その場で-a。"""
-    from .options import add_strage
+    """_update_strage(): -u: STRAGEが決めてあればマウントし、空きを確かめる(2026-12-03)。IMG0.img・?GB-rescue.imgを作る場所。
+    無ければDEBIAN区画の/optで作る(項目1600。カーネルを組み立てないので、STRAGEは要らなくなった)。"""
     from .kernel import free_kb_of
     system = env.system
     if not env.strage or env.strage == env.mnt_debian:
-        out('%s: STRAGE is not set -> -a' % option)
-        add_strage(env, log, ask, out)
-        if not env.strage or env.strage == env.mnt_debian:
-            log.add("%s: STRAGE needed ('. U -a')." % option)
-            return False
+        out('%s: STRAGE is not set: working in /opt (%dKB free)' % (option, free_kb_of(system, '/opt')))
+        return True
     fs(env, log, 'mount', env.strage)
     if not system.is_mountpoint(env.strage):  # 前に、マウントしていない/mnt/zfsへ書いて/が埋まった
         log.add('%s: %s: not mounted.' % (option, env.strage))
         return False
     opt = env.opt_dir(env.strage)
     system.makedirs(opt)
-    # 一度に一番多く置くのは?GB-rescue.imgを作る間。ビルド用イメージ・TEMPLATE(約1GB)がまだ無ければ、その分も
-    need_kb = env.rescue_gb * 1000 * 1000
-    if not system.exists('%s/%s.img' % (opt, env.conf('BUILD', env.ubuntu_build))):
-        need_kb += int(env.conf('BUILD_IMG_GB', '7') or 7) * 1000 * 1000
-    if not system.exists('%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))):
-        need_kb += 1000 * 1000
+    need_kb = env.rescue_gb * 1000 * 1000  # 一度に一番多く置くのは?GB-rescue.imgを作る間
     free_kb = free_kb_of(system, opt)
     out('STRAGE(%s): %dKB free (need %dKB)' % (opt, free_kb, need_kb))
     if free_kb < need_kb:
@@ -570,6 +545,8 @@ def update_base(env, log, option, ask, out):
     lap = Lap(env)
     lap.begin(option)
     no_swap_file(env, out)
+    system.stream(['apt-get', 'update'], out)  # カーネルも最新に(RAMDISKも配布のカーネル、項目1600)
+    system.stream(['apt-get', 'full-upgrade', '-y'], out)
     purge_old_kernels(env, log, option, out)  # zfs-dkms等が古いカーネルの分もビルドしないよう、先に(2026-12-11)
     rescue_gb = env.rescue_gb
     strage = env.strage or env.mnt_debian
@@ -634,7 +611,8 @@ def update_base(env, log, option, ask, out):
     fs(env, log, 'umount', '/usr/src')
     fs(env, log, 'mount', strage)
     if 'NONE-KERNEL' not in (system.read_text('/etc/grub.d/40_custom') or ''):
-        uuid, name = env.debian_root_uuid, env.uname
+        vers = [v for v in distro_kernels(system) if system.exists('/boot/initrd.img-' + v)]
+        uuid, name = env.debian_root_uuid, vers[-1] if vers else env.uname  # 上で新しいカーネルが入っていればそれ
         system.append_text('/etc/grub.d/40_custom', (
             "menuentry 'NONE-KERNEL' {{\n\tinsmod part_gpt\n\tinsmod part_msdos\n\tinsmod ext2\n"
             "\tsearch --no-floppy --fs-uuid --set=root {u}\n\techo\t'Loading base:vmlinuz-{k} from {u} ...'\n"
@@ -646,63 +624,33 @@ def update_base(env, log, option, ask, out):
         version = env.conf('KERNEL_VERSION', '')
         system.run(['rm', '-rf', '/usr/src/build', '/usr/src/CONFIG_NONE', '/usr/src/linux-source-' + version,
                     '/usr/src/linux-config-' + version])
-    template = '%s/%s.gz' % (env.template_dir(), env.conf('TEMPLATE_BASE', ''))
-    old = '/opt/%s.gz' % env.conf('TEMPLATE_BASE', '')
-    if template != old and system.exists(old):  # TEMPLATEはSTRAGEへ(2026-12-02)。前に/optに作ったものは移す
-        out('mv %s %s' % (old, env.template_dir()))
-        system.makedirs(env.template_dir())
-        system.run(['mv', old, template])
-    if system.exists(template) and system.run(['xz', '-l', template])[0] != 0:  # 前にgzipで作ったもの(2026-12-02)
-        from .parts import install_if_missing
-        install_if_missing(env, 'xz-utils', out)
-        out('zcat %s | xz -T0 -c > %s.xz.tmp (gzip -> xz)' % (template, template))
-        if system.shell('zcat %s | xz -T0 -c > %s.xz.tmp' % (template, template))[0] == 0:
-            system.run(['mv', template + '.xz.tmp', template])
-        else:
-            system.run(['rm', '-f', template + '.xz.tmp'])
-    if not system.exists(template):
-        if not make_template(env, log, option, out, lap):
-            return False
-    # RAMDISK(RESCUE_GB)用のカーネル
-    if not _kernels(env, rescue_gb):
-        if strage == env.mnt_debian:  # $BUILD.imgはSTRAGEにだけ置く
-            log.add("%s: To build linux-image-*+%dgb, Strage-area needed ('. U -a')." % (option, rescue_gb))
-            return False
-        compile_kernel(env, log, option, [str(rescue_gb), '/'], out, lap)
-        if not _kernels(env, rescue_gb):
-            log.add('%s: linux-image-*+%dgb: build failed.' % (option, rescue_gb))
-            return False
-    extra = env.conf('EXTRA_GB', '')
-    if extra.isdigit() and int(extra) != rescue_gb and not _kernels(env, int(extra)):
-        if strage == env.mnt_debian:
-            log.add("%s: To build linux-image-*+%sgb, Strage-area needed ('. U -a')." % (option, extra))
-        else:
-            compile_kernel(env, log, option, [extra, '/'], out, lap)
-            if not _kernels(env, int(extra)):
-                log.add('%s: linux-image-*+%sgb: build failed.' % (option, extra))
-                return False
-    if not _installed(env, _kernels(env, rescue_gb)[0]):
-        out('dpkg -i ' + '/opt/' + _kernels(env, rescue_gb)[0])
-        system.stream(['dpkg', '-i', '/opt/' + _kernels(env, rescue_gb)[0]], out)
-    # /boot/initrd*+?gb*(.debを入れた時にできる)は消さない(2026-11-30、直接のユーザー依頼。前は「RAMの土台をinitrdとして
+    targets = base_targets(env)
+    if not any(m != label for m, label, _ in targets):
+        log.add('%s: linux-image-*: not found.' % option)
+        return False
+    old = [n for n in system.listdir('/opt') if re.match(r'^linux-image.*\+[0-9]+gb_', n)
+           and not any(n.startswith('linux-image-%s_' % m) for m, _, _ in targets)]
+    if old:  # 前の-uが組み立てたもの。SSDのGRUBの項目にも出るので、消し方を知らせる
+        log.add("%s: not used any more: %s ('apt-get purge' and rm /opt/linux-*gb_*.deb)" % (option, ' '.join(old)))
+    remove_old_ram(env, targets, out)
+    if not all(base_fresh(env, m, label) for m, label, _ in targets):  # 土台は最小構成(BASE.u)のルートから作る
+        purge_ubuntu_tools(env, out)  # 前に作ったBASE.uにあっても(2026-12-03)
+        purge_to(env, log, 'BASE.u', out)
+    # /boot/initrd*+?gb*(-kの.debを入れた時にできる)は消さない(2026-11-30、直接のユーザー依頼。前は「RAMの土台をinitrdとして
     # 使うので要らない」と消していたが、GRUBの既定の「Ubuntu」等は一番新しい+?gbをinitrd無しで起動し、外付けSSD
     # (usb-storage・uasはモジュール)が見つからず「Unable to mount root fs on unknown-block(0,0)」)
     # RAM_BASE_MOREの形(.lz4)は?GB-rescue.imgを作った後で(2026-12-02、Ubuntuの5GB-rescueで、先に作った.lz4で/optの
     # 空きが足りずimgを作れなかった)
     later = []
-    update_base_image(env, log, rescue_gb, out, lap, later)
-    for name in sorted(system.listdir('/opt')):
-        m = re.match(r'^linux-image.*\+([0-9]+)gb_', name)
-        if not m or int(m.group(1)) == rescue_gb:
-            continue
-        gb = int(m.group(1))
-        if strage == env.mnt_debian:
-            log.add("%s: To update 'RAM-*+%dgb-base.gz', please setup strage-area." % (option, gb))
-            continue
-        if not _installed(env, name):
-            out('dpkg -i ' + '/opt/' + name)
-            system.stream(['dpkg', '-i', '/opt/' + name], out)
-        update_base_image(env, log, gb, out, lap, later)
+    for module, label, gb in targets:
+        if module == label:
+            deb = _kernels(env, gb)[0]
+            if not _installed(env, deb):
+                out('dpkg -i /opt/' + deb)
+                system.stream(['dpkg', '-i', '/opt/' + deb], out)
+        if not update_base_image(env, log, gb, module, label, out, lap, later) and gb == rescue_gb and module != label:
+            log.add('%s: RAM-%s-base: failed.' % (option, label))
+            return False
     rescue = '%dGB-rescue' % rescue_gb
     # この-uでBASE.uへ戻した(nvidia_base・zfs_base・テンプレートを作る時等)なら、SSDのrootからデスクトップ等が外れている。
     # 下のsetup-debian.shはimgが無い時だけなので、作り直して戻す(2026-12-01、imgを残したまま-uしたら、NONE-KERNELが
@@ -713,7 +661,7 @@ def update_base(env, log, option, ask, out):
     # ?GB-rescue: tools/setup-debian.shとRESCUE_LISTで作った環境(ビルドにだけ要るものは外す)を保存する。DEBIAN区画は
     # この環境のまま残す。止まらずにrescueとusilicまで作る(rescue-USBを作るのが本分)
     if not system.exists('/opt/%s.img' % rescue):
-        out(system.output(['sh', '-c', 'ls -l /opt/RAM-* /opt/linux-image-*']).rstrip('\n'))
+        out(system.output(['sh', '-c', 'ls -l /opt/RAM-*']).rstrip('\n'))
         if 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', 'libelf-dev']):
             purge_to(env, log, 'BASE.u', out)  # カーネルのビルドに使ったもの(build-dep等)が残っていれば外す
             system.stream(['apt-get', 'autoremove', '--purge', '-y'], out)

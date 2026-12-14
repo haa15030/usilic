@@ -12,7 +12,7 @@
 import re
 
 from .arch import RAM_CMDLINE, base_image, custom_entries, rescue_image
-from .kernel import DRACUT_U_BASE, DRACUT_U_BASE_OMIT, U_BASE_DIR, Lap
+from .kernel import DRACUT_U_BASE_OMIT, U_BASE_DIR, Lap, dracut_u_base
 from .packages import output_u, purge_to
 from .rescue import display_manager, restore_ssd
 
@@ -20,15 +20,6 @@ from .rescue import display_manager, restore_ssd
 # 入れない(入れるとevolution・bluez・フォント等まで469個、3.2GBになり、4GBのRAMDISKがほぼ埋まった)
 # gpartedはPolicyKit-authentication-agentを要し、無いとdnfがgnome-shell(とgdm)を選んだ(setup-debian.shがxfce-polkitを入れる)
 RESCUE_FEDORA = ['gparted', 'gdisk', 'emacs-nw']
-
-U_BRD = """#!/bin/sh
-# U.sh -u が作る（Fedora、RAM-*-loader.img の中の /usr/bin/u-brd.sh）。brd（/dev/ram0）を u_gb= GB で読み込む
-gb=`sed -n 's/.*u_gb=\\([0-9]*\\).*/\\1/p' /proc/cmdline`
-[ -n "$gb" ] || exit 0
-modprobe brd rd_nr=1 rd_size=$((gb * 1000000))
-udevadm settle --timeout=10
-exit 0
-"""
 
 KERNEL_INSTALL = """#!/bin/sh
 # U.sh -u が作る（Fedora、/etc/kernel/install.d/99-U.install）。GRUB の NONE-KERNEL が使う /boot/vmlinuz・/boot/initramfs.img を、
@@ -62,16 +53,7 @@ def loader(env, log, version, img, out):
     system = env.system
     system.makedirs(U_BASE_DIR)
     system.write_text(U_BASE_DIR + '/u-base.sh', data('u-base.sh'), 0o755)
-    system.makedirs(DRACUT_U_BASE)
-    setup = data('u-base-module-setup.sh').replace(
-        '    inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh\n',
-        '    inst_simple "$moddir/u-base.sh" /usr/bin/u-base.sh\n'
-        '    inst_multiple modprobe udevadm\n    inst_simple "$moddir/u-brd.sh" /usr/bin/u-brd.sh\n')
-    service = data('u-base.service').replace('ExecStart=', 'ExecStartPre=/usr/bin/u-brd.sh\nExecStart=')
-    system.write_text(DRACUT_U_BASE + '/module-setup.sh', setup, 0o755)
-    system.write_text(DRACUT_U_BASE + '/u-base.service', service, 0o644)
-    system.write_text(DRACUT_U_BASE + '/u-base.sh', data('u-base.sh'), 0o755)
-    system.write_text(DRACUT_U_BASE + '/u-brd.sh', U_BRD, 0o755)
+    dracut_u_base(system)
     argv = ['dracut', '--force', '--no-hostonly', '--no-hostonly-cmdline', '--add', 'u-base', '--add-drivers', 'brd',
             '--omit', DRACUT_U_BASE_OMIT, img, version]
     out(' '.join(argv))

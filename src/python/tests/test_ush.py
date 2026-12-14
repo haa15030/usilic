@@ -43,7 +43,7 @@ class UshTest(unittest.TestCase):
     def test_purge_old_kernels(self):  # 2026-12-11: 動いているものと一番新しいもの以外の配布のカーネルを外す
         from usilic.ush.env import Env
         from usilic.ush.update import distro_kernels, purge_old_kernels
-        system = fake()
+        system = fake(files={'/etc/fstab': 'UUID=ROOT / ext4 errors=remount-ro 0 1\n'})
         names = ['linux-headers-7.3.0-9', 'linux-headers-7.3.0-9-generic', 'linux-image-unsigned-7.3.0-9-generic',
                  'linux-main-modules-zfs-7.3.0-9-generic', 'linux-modules-7.3.0-9-generic', 'linux-image-7.3.0-15-generic',
                  'linux-modules-7.3.0-15-generic', 'linux-headers-7.3.0-15', 'linux-image-7.3.0-17-generic',
@@ -462,15 +462,19 @@ class UshTest(unittest.TestCase):
         files = {'/etc/fstab': 'UUID=ROOT / ext4 errors=remount-ro 0 1\n', '/opt/BASE.u': 'acl\t\t\t\n',
                  '/opt/U.opt': 'STRAGE=/mnt/ext4 UUID=DDD\n', '/opt/U.sh': '', '/opt/TEMPLATE--base.gz': 'x',
                  '/opt/linux-image-6.12.57+4gb_1_amd64.deb': 'x', '/opt/RAM-6.12.57+4gb-base.gz': 'x',
-                 'mtime:/opt/RAM-6.12.57+4gb-base.gz': 2, 'mtime:/opt/linux-image-6.12.57+4gb_1_amd64.deb': 1,
+                 '/boot/vmlinuz-6.12.57-amd64': 'x', 'mtime:/boot/vmlinuz-6.12.57-amd64': 1,
+                 '/opt/RAM-6.12.57-amd64+4gb-base.gz': 'x', 'mtime:/opt/RAM-6.12.57-amd64+4gb-base.gz': 2,
+                 '/opt/RAM-6.12.57-amd64+4gb-loader.img': 'x', 'mtime:/opt/RAM-6.12.57-amd64+4gb-loader.img': 2,
+                 'mtime:/etc/u-base/u-base.sh': 1,
                  '/opt/4GB-rescue.img': 'x', '/etc/default/grub': 'GRUB_DEFAULT=0\n',
                  '/etc/grub.d/40_custom': '#!/bin/sh\nexec tail -n +3 $0\n#\n#\n#\nold\n'}
         system = FakeSystem(parts={'/dev/nvme0n1p2': {'TYPE': 'ext4', 'UUID': 'ROOT'},
                                    '/dev/sdd1': {'TYPE': 'ext4', 'UUID': 'DDD', 'free_kb': 70000000}},
-                            mounted={'/': '/dev/nvme0n1p2'}, files=files, dirs={'/lib/modules/6.12.57+4gb'},
+                            mounted={'/': '/dev/nvme0n1p2'}, files=files, dirs={'/lib/modules/6.12.57-amd64'},
                             packages=['acl'])
         system.files['/etc/fstab'] += 'UUID=DDD /mnt/ext4 ext4 rw,noauto 0 1\n'
-        system.results['dpkg -l'] = (0, 'ii  linux-image-6.12.57+4gb 1 amd64 x\n')
+        system.results['dpkg-query -W -f=${db:Status-Abbrev} ${Package}\n linux-image-*'] = (
+            0, 'ii  linux-image-6.12.57-amd64\nii  linux-image-6.12.57+4gb\nii  linux-image-amd64\n')
         lines = []
         ush_main.run(['-u', '--ans=n'], system=system, uname='6.12.57-amd64', out=lines.append, prepare=False)
         out = '\n'.join(lines)
@@ -478,21 +482,54 @@ class UshTest(unittest.TestCase):
         custom = system.files['/etc/grub.d/40_custom']
         self.assertNotIn('old', custom)
         self.assertIn("menuentry 'NONE-KERNEL'", custom)
-        self.assertIn("menuentry 'RAM-6.12.57+4gb-base'", custom)                 # 土台は新しいので作らず、項目だけ
+        self.assertIn("menuentry 'RAM-6.12.57-amd64+4gb-base'", custom)           # 土台は新しいので作らず、項目だけ
+        self.assertIn('\tlinux\t/opt/RAM-6.12.57-amd64-vmlinuz root=/dev/ram0 ro u_gb=4 u_root=ROOT '
+                      'u_base=/opt/RAM-6.12.57-amd64+4gb-base\n', custom)
+        self.assertNotIn('(GRUB)', custom)                                         # GRUBが土台を読む形は使えない
+        self.assertIn(['rm', '-f', '/opt/RAM-6.12.57+4gb-base.gz'], system.calls)  # 前の-uの土台・TEMPLATEは消す
+        self.assertIn(['rm', '-f', '/opt/TEMPLATE--base.gz'], system.calls)
+        self.assertIn('not used any more: linux-image-6.12.57+4gb_1_amd64.deb', out)
         self.assertFalse(any(c[:2] == ['make', '-j9'] for c in system.calls))      # カーネルはある
         self.assertIn(['update-grub'], system.calls)
-        self.assertIn(['grub-set-default', 'RAM-6.12.57+4gb-base'], system.calls)
+        self.assertIn(['grub-set-default', 'RAM-6.12.57-amd64+4gb-base'], system.calls)
         self.assertIn('NEXT4=4GB-rescue', system.files['/opt/U.opt'])
-        self.assertIn("To boot RAM-6.12.57+4gb-base, type 'reboot'.", out)
+        self.assertIn("To boot RAM-6.12.57-amd64+4gb-base, type 'reboot'.", out)
         self.assertNotIn(['reboot'], system.calls)
-        self.assertIn('STRAGE(/mnt/ext4/img.debian): 70000000KB free (need 12000000KB)', out)  # -uはSTRAGEをマウントして空きを見る
+        self.assertIn('STRAGE(/mnt/ext4/img.debian): 70000000KB free (need 4000000KB)', out)  # -uはSTRAGEをマウントして空きを見る
         system.parts['/dev/sdd1']['free_kb'] = 1000
         lines = []
         ush_main.run(['-u', '--ans=n'], system=system, uname='6.12.57-amd64', out=lines.append, prepare=False)
-        self.assertIn('-u: STRAGE(/mnt/ext4/img.debian): 1000KB free < 12000000KB.', lines)
+        self.assertIn('-u: STRAGE(/mnt/ext4/img.debian): 1000KB free < 4000000KB.', lines)
         lines = []
         ush_main.run(['-u'], system=fake(), uname='6.12.57+8gb', out=lines.append, prepare=False)
         self.assertIn('-u: Not on a NONE-KERNEL.', lines)
+
+    def test_brd_env(self):  # 項目1600: 配布のカーネルのRAMDISKの大きさは起動オプションu_gb=
+        from usilic.ush.env import Env
+        env = Env(fake(files={'/proc/cmdline': 'root=/dev/ram0 ro u_gb=8 u_root=X'}), uname='6.12.117+deb13-amd64')
+        self.assertEqual((env.on_ramdisk, env.on_none, env.ramdisk_gb), (True, False, 8))
+        self.assertEqual(Env(fake(), uname='6.12.57+16gb').ramdisk_gb, 16)  # -kのカーネル
+
+    def test_base_image(self):  # 項目1600: TEMPLATE無しで、今のルートから直に
+        from usilic.ush import kernel
+        from usilic.ush.env import Env
+        module, label = '6.12.117+deb13-amd64', '6.12.117+deb13-amd64+4gb'
+        system = fake(files={'/etc/fstab': 'UUID=ROOT / ext4 errors=remount-ro 0 1\n', '/boot/vmlinuz-' + module: 'x'},
+                      )
+        system.dirs.update({'/lib/modules/' + module, '/lib/modules/6.12.57+8gb'})
+        system.files['/lib/modules/%s/x' % module] = system.files['/lib/modules/6.12.57+8gb/x'] = ''
+        env = Env(system, uname=module)
+        lines, logs = [], []
+        log = type('L', (), {'add': lambda self, t: logs.append(t)})()
+        ok = kernel.update_base_image(env, log, 4, module, label, lines.append, lambda s, o: None, [])
+        self.assertFalse(ok)  # 偽物ではinitramfsが作られない: 配布のカーネルは、それ無しでは起動できない
+        self.assertIn("can't boot", logs[-1])
+        tar = [l for l in lines if l.startswith('tar cf - ')][0]
+        self.assertIn("--exclude='usr/lib/modules/6.12.57+8gb'", tar)
+        self.assertNotIn("modules/%s'" % module, tar)
+        self.assertIn(['cp', '/boot/vmlinuz-' + module, '/opt/RAM-%s-vmlinuz' % module], system.calls)
+        self.assertTrue(any(c[:2] == ['sh', '-c'] and c[2].startswith('xz ') and c[2].endswith('RAM-%s-base.gz' % label)
+                            for c in system.calls))
 
     def test_bios_initrd_max(self):
         import struct

@@ -103,8 +103,8 @@ class Env:
         self.on_ubuntu = not self.on_other and any(l.strip() and 'Debian GNU/Linux' not in l for l in issue.splitlines())
         self.on_toram = system.output(['findmnt', '-no', 'FSTYPE', '/']).strip() == 'tmpfs'
         # 配布のカーネル(NONE-KERNEL)。Archは6.x.y-arch1-1・-lts・-zen等
-        # RAMDISKはArchでも配布のカーネルのまま(項目1581)なので、名前だけでは決めない
-        self.on_none = not self.on_toram and not (self.on_other and self.on_ramdisk) and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+|\.fc[0-9]+\.x86_64%s)$' %
+        # RAMDISKも配布のカーネルのまま(brd、項目1581・1600)なので、名前だけでは決めない
+        self.on_none = not self.on_toram and not self.on_ramdisk and bool(re.search(r'(amd64|-generic|-arch[0-9]+-[0-9]+|-lts|-zen[0-9]*-[0-9]+|\.fc[0-9]+\.x86_64%s)$' %
                                                             (r'|-default' if self.on_suse else ''),
                                                             self.uname))
         self.keep_mnt_debian = not self.on_ramdisk and system.is_mountpoint(self.mnt_debian)
@@ -137,11 +137,9 @@ class Env:
         self.rescue_gb = 4  # Ubuntuも4(2026-12-03。2026-12-02に8から5、ヘッダ・UBUNTU_TOOLS_PURGEを外して4に)
         m = re.search(r'\+([0-9]+)gb', self.uname)
         from_uname = int(m.group(1)) if m else 0
-        if self.on_ramdisk and self.on_other:  # Arch・Fedoraは起動オプションu_gb=(項目1581、カーネルの名前に大きさが無い)
+        if self.on_ramdisk:  # 起動オプションu_gb=(brd、カーネルの名前に大きさが無い)。無ければ-kのカーネルの名前(+?gb)
             m = re.search(r'\bu_gb=([0-9]+)', system.read_text('/proc/cmdline') or '')
-            self.ramdisk_gb = int(m.group(1)) if m else self.rescue_gb
-        elif self.on_ramdisk:
-            self.ramdisk_gb = from_uname
+            self.ramdisk_gb = int(m.group(1)) if m else from_uname or self.rescue_gb
         elif self.on_ubuntu or self.on_none or self.on_wsl:
             self.ramdisk_gb = self.rescue_gb
         else:

@@ -12,4 +12,5 @@ for b in /usr/bin/xz /usr/bin/lz4; do
         copy_exec $b $b
     fi
 done
+manual_add_modules brd ext4 # 配布のカーネルではモジュール（読み込むのは init-premount/u-base で、u_gb= の大きさで）
 exit 0

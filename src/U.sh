@@ -396,6 +396,10 @@ readonly NETWORK_MANAGER_CONF=/etc/NetworkManager/NetworkManager.conf
 readonly NUMERATOR=11 # $NUMERATOR * ｢ルートファイルシステムサイズ｣ / 10 -> ｢同システム.img｣サイズ
 readonly DISPLAY_MANAGER_LIST="lightdm sddm gdm3 wdm xdm"
 readonly UNAME_R=`uname -r`
+_ramdisk_gb() { # RAMDISK の大きさ（GB）: 起動オプション u_gb=（配布のカーネル）か、カーネルの名前（-k のもの、〜+4gb）
+    _x=`sed -n 's/.*u_gb=\([0-9]*\).*/\1/p' /proc/cmdline`
+    echo ${_x:-`echo $UNAME_R | sed -n 's/.*+\([0-9]*\)gb$/\1/p'`}
+}
 readonly ON_WSL=`echo $UNAME_R | grep -F 'WSL'`
 readonly ON_RAMDISK=`grep -F -e 'remount-ro' /etc/fstab | grep -F /dev/ram`
 readonly ON_LINE=`ip a | grep 'inet ' | grep global`
@@ -404,7 +408,8 @@ readonly ON_LINE=`ip a | grep 'inet ' | grep global`
 readonly ON_UBUNTU=`[ "$DEBIAN" != "arch" ] && [ "$DEBIAN" != "fedora" ] && [ "$DEBIAN" != "opensuse" ] && cat /etc/issue|grep -v 'Debian GNU/Linux'`
 readonly ON_TORAM=`[ "$(findmnt -no FSTYPE / 2>/dev/null)" = tmpfs ] && echo y` # ルートの区画をtmpfsへコピーして起動している（Ubuntu、-u で設定）
 # ディストリビューションのカーネルでSSD等の区画から起動している（Debian: 〜-amd64、Ubuntu: 〜-generic。TORAM は除く）
-if [ ! "$ON_TORAM" ]; then
+# RAMDISK も配布のカーネルのまま（brd、docs/CHANGES.md 項目1600）なので、名前だけでは決めない
+if [ ! "$ON_TORAM" ] && [ ! "$ON_RAMDISK" ]; then
     readonly ON_NONE=`echo $UNAME_R | grep -E -e 'amd64$' -e '-generic$'`
 else
     readonly ON_NONE=""
@@ -433,7 +438,7 @@ if [ "$ON_UBUNTU" ]; then
     _kernel_version=`LC_ALL=C apt-cache depends linux-source 2>/dev/null | sed -n 's/.*: linux-source-\([0-9.]*\)$/\1/p' | head -n1`
     readonly KERNEL_VERSION=${_kernel_version:-`echo $UNAME_R | sed -e 's/[-+].*//'`} # 7.0.0-xx-generic / 7.0.0+8gb -> 7.0.0
     if [ "$ON_RAMDISK" ]; then
-        readonly RAMDISK_GB=`echo $UNAME_R | awk -F'+' '{print $2}' | sed -e s/gb//` # カーネル名から抽出
+        readonly RAMDISK_GB=`_ramdisk_gb` # カーネル名から抽出
     else
         readonly RAMDISK_GB=$RESCUE_GB
     fi
@@ -466,13 +471,13 @@ else
     readonly TEMPLATE_MB=2000
     if [ "$ON_RAMDISK" ]; then # RAMDISK上
         DEBIAN_ROOT_UUID=`_fstab_uuid $MNT_DEBIAN`
-        readonly RAMDISK_GB=`echo $UNAME_R | awk -F'+' '{print $2}' | sed -e s/gb//` # カーネル名から抽出
+        readonly RAMDISK_GB=`_ramdisk_gb` # カーネル名から抽出
     else # DEBIAN上（WSLを含む） #_４)　DEBIANのルートファイルシステムUUIDを記録
         DEBIAN_ROOT_UUID=`findmnt -no UUID /`
         if [ "$ON_NONE" ] || [ "$ON_WSL" ]; then
             readonly RAMDISK_GB=$RESCUE_GB #_13)　最初に作成するカーネルのRAMDISKサイズを4GBに設定
         else
-            readonly RAMDISK_GB=`echo $UNAME_R | awk -F'+' '{print $2}' | sed -e s/gb//` # それ以外はカーネル名から抽出
+            readonly RAMDISK_GB=`_ramdisk_gb` # それ以外はカーネル名から抽出
         fi
     fi
     readonly LINUX_CONFIG=linux-config-$KERNEL_VERSION
@@ -1523,6 +1528,7 @@ for b in /usr/bin/xz /usr/bin/lz4; do
         copy_exec $b $b
     fi
 done
+manual_add_modules brd ext4 # 配布のカーネルではモジュール（読み込むのは init-premount/u-base で、u_gb= の大きさで）
 exit 0
 EOF
 }
@@ -1536,6 +1542,11 @@ prereqs() { echo "$PREREQ"; }
 case $1 in
 prereqs) prereqs; exit 0 ;;
 esac
+gb=`sed -n 's/.*u_gb=\([0-9]*\).*/\1/p' /proc/cmdline`
+if [ -n "$gb" ]; then # 配布のカーネル: brd（/dev/ram0）を u_gb= GB で（-k のカーネルは組み込みで、大きさも決めてある）
+    modprobe brd rd_nr=1 rd_size=$((gb * 1000000))
+    udevadm settle --timeout=10
+fi
 /usr/bin/u-base.sh
 exit 0
 EOF
@@ -4528,6 +4539,16 @@ update_base() { # -u)
 
     if [ ! "$ON_NONE" ]; then
         echo "$1: Not on a NONE-KERNEL. : $LINENO" >> /tmp/log.$TMP_LABEL
+        return
+    fi
+    # -u は Python 版で（docs/CHANGES.md 項目1600: カーネルを組み立てず、配布のカーネルの brd を起動オプション u_gb= の大きさで
+    # 読み込む）。まだ無ければ入れる。入れられなかった時だけ、下の前の方法（カーネルを組み立てる、STRAGE が要る）
+    if [ ! -f /usr/local/lib/usilic-py/ush.py ] || [ ! "`_is_inst python3`" ]; then
+        _get_usilic_repo
+        _install_usilic_py
+    fi
+    if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
+        python3 /usr/local/lib/usilic-py/ush.py "$@"
         return
     fi
     if ! _update_strage $1; then

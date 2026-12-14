@@ -5,5 +5,10 @@ prereqs() { echo "$PREREQ"; }
 case $1 in
 prereqs) prereqs; exit 0 ;;
 esac
+gb=`sed -n 's/.*u_gb=\([0-9]*\).*/\1/p' /proc/cmdline`
+if [ -n "$gb" ]; then # 配布のカーネル: brd（/dev/ram0）を u_gb= GB で（-k のカーネルは組み込みで、大きさも決めてある）
+    modprobe brd rd_nr=1 rd_size=$((gb * 1000000))
+    udevadm settle --timeout=10
+fi
 /usr/bin/u-base.sh
 exit 0
