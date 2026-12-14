@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1607. **U.sh: イメージの展開の後、D-Busに設定を読み直させる。Debian 14で-a・-d・-m・-n・-sを確かめた(2026-12-14)**。
+   - 環境は項目1606と同じ。20GBのディスクをSTRAGE、15GBのディスクを-mの先に。
+   - 症状(直接のユーザー報告): -dのXfceで起動すると、ログイン画面が出ず「8GB-Xfce login:」だけで、ネットワークも無い(「NetworkManager is not running」)。polkit・NetworkManager・lightdm・avahi・wpa_supplicantが「not allowed to own the service 〜 due to security policies」で倒れていた。出る時と出ない時があった(直す前に、失敗1回・成功1回)。
+   - 原因: dbus-daemonは/usr/share/dbus-1/system.d等が変わると自分で読み直すが、記録を見ると展開の途中(終わりの6秒前)に読み直し、終わった後には読み直していない。途中の揃っていない設定のままになることがある。
+   - 直したこと: -rで、展開の後のdaemon-reloadのすぐ後に`systemctl reload dbus.service`。倒れたままのVMで手でreloadすると、すぐに起動した。直した版で8GB-Xfceを6回起動して、失敗したサービスは0。Python版とシェル版の両方、どのディストリビューションでも(Debian 14以外では、この版はまだ動かしていない)。
+   - 確かめたこと: -a、-m(14Gの/は9.2GB使用、USBのメニューにSSDの項目無し)、-s(保存・同名の拒否・起動・「-s .」)、-d(4分、8GB-Xfce.imgは6126656000バイト、/は5.1GB使用)、-n。
+   - 分かっていること: Debian 14のtask-japanese-desktopは、fcitx5でなくibus-mozcを入れる(-dのデスクトップはibus、rescueはfcitx5のまま)。
+   - 未確認: Debianの-k、-mのディスクからの起動、UEFI、Debian 13。
+
 1606. **U.sh: Debian 14(testing)の仮想マシンで-uと4GB-rescueの起動(brd方式)。止まった2か所を直す(2026-12-14)**。
    - 環境: VMware、BIOS、20GB・20GB・15GBのディスク、メモリ16GB、2スレッド、7.3.8+deb14-amd64、systemd 262、起動用イメージはinitramfs-tools(Ubuntuのdracutと違う経路)。
    - 確かめたこと: 最初の-u(シェル版→Python版)が8分31秒。直した後に土台から作り直して6分57秒。/の使用8.9GB。4GB-rescueの/は3.2GB使用・427MB空き、失敗したサービス無し、Xfce・usilic・mozc。

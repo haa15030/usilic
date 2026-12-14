@@ -28,6 +28,10 @@ def start_rc(env, out, log):
         system.run(['systemctl', 'enable', 'NetworkManager.service'])
     out('systemctl daemon-reload')
     system.run(['systemctl', 'daemon-reload'])  # 展開したイメージのユニットを読み込み直す
+    # D-Busにも、展開した許可の設定(/usr/share/dbus-1/system.d)を。自分でも読み直すが、間に合わないと、足したサービスが
+    # 「not allowed to own the service」で倒れ、Debian 14のXfceでpolkit・NetworkManager・lightdmが動かなかった(項目1607)
+    out('systemctl reload dbus.service')
+    system.run(['systemctl', 'reload', 'dbus.service'])
     if env.on_ubuntu and system.output(['sh', '-c', 'command -v netplan']).strip():
         # Ubuntu: イメージのnetplan(デスクトップでは90-U-network-manager.yamlでレンダラがNetworkManager)を反映する。
         # しないと、NetworkManagerを入れたイメージ(GNOME-Live等)で、networkdが持っていたenp5s0のIPアドレスが無くなった

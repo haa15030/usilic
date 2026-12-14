@@ -3194,6 +3194,10 @@ _start_rc() { # next_host でホストイメージを展開した後、systemd �
     fi
     echo "systemctl daemon-reload"
     systemctl daemon-reload # 展開したイメージのユニット（init.d スクリプト分も含む）を読み込み直す
+    # D-Bus にも、展開した許可の設定（/usr/share/dbus-1/system.d）を。自分でも読み直すが、間に合わないと、足したサービスが
+    # 「not allowed to own the service」で倒れ、Debian 14 の Xfce で polkit・NetworkManager・lightdm が動かなかった（項目1607）
+    echo "systemctl reload dbus.service"
+    systemctl reload dbus.service 2>> /tmp/error.$TMP_LABEL
     if [ "$ON_UBUNTU" ] && command -v netplan > /dev/null 2>&1; then
         # Ubuntu: イメージの netplan（デスクトップでは 90-U-network-manager.yaml でレンダラが NetworkManager）を反映する。
         # しないと、NetworkManager を入れたイメージ（GNOME-Live 等）で、networkd が持っていた enp5s0 の IP アドレスが無くなった
