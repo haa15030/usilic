@@ -355,6 +355,7 @@ def main():
             app.key_colon_list_launch = True
             app.start_key()
         signal.signal(signal.SIGTERM, lambda signum, frame: setattr(app, 'wants_exit', True))
+        signal.signal(signal.SIGHUP, lambda signum, frame: setattr(app, 'wants_exit', True))  # 端末が閉じた(C++と同じ)
         signal.signal(signal.SIGWINCH, on_winch)
         try:
             app.run(resized)

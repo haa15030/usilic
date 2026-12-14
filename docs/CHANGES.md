@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1617. **src/python: `. U -v`の表示を`q`で終える、端末が切れたら終わる(2026-12-15)**
+   - **症状1**: `. U -v`の表示が`q`で終わらなかった(`src/U_.txt`には「q で終える」とある)。項目1360で表示をページャーから「/mntの(ls)の上のFILE」に変えた時からで、`q`はページャーの時だけ効いていた。
+   - **直し1**: `USILIC_OPEN`で開いたfileを見ている時は、`q`で終える。^Gで/mntの(ls)へ出た後は、普段のusilicと同じ(^X^C)。
+   - **症状2**: sshを切る等で端末が無くなっても、usilic.pyが残ってCPUを使い続けていた(仮想マシンで37%)。
+   - **直し2**: 端末が閉じた(読むと0バイトかEIO)時と、SIGHUPの時に、historyを書いて終わる(C++版もSIGHUPで終わる)。
+   - **確かめたこと**: 一時的なHOMEと擬似端末で、`q`で終わること、^Gの後の`q`では終わらないこと、擬似端末を閉じると終わること。test_ush 57件とtest_key_bindings・test_rescue・test_history・test_mouse・test_copy。
+
 1616. **U.sh: Ubuntu 26.04の4GB-rescueで、coreutilsがuutilsに戻らないように(2026-12-15)**
    - **症状**: `-u`の始めにGNU版(`coreutils-from-gnu`)へ替えたのに、できた4GB-rescueと、終わった後のSSDのrootがuutils(Rust版)になっていた。rescueで`. U -a`とすると、また入れ替えが走った。
    - **原因**: Ubuntu 26.04の`build-essential`は`coreutils-from-uutils`に依存し、`tools/setup-debian.sh`が入れた時にGNU版が外れた。

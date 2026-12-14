@@ -23,13 +23,18 @@ class KeyInput:
     def __init__(self, fd):
         self.fd = fd
         self.pending = bytearray()
+        self.closed = False  # 端末が無くなった(ウィンドウを閉じた・sshが切れた)。実行ループが終わる
 
     def _fill(self, timeout):
         r, _, _ = select.select([self.fd], [], [], timeout)
         if not r:
             return False
-        data = os.read(self.fd, 1024)
+        try:
+            data = os.read(self.fd, 1024)
+        except OSError:  # EIO(Linuxの擬似端末)
+            data = b''
         if not data:
+            self.closed = True
             return False
         self.pending.extend(data)
         return True

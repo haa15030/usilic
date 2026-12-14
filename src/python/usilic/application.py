@@ -3047,7 +3047,9 @@ class Application:
         if number in (15, 16, 17, 18):
             return self.pager_switch(number)
         if number == 19:
-            if self.pager_launch:
+            # U.shの-vの表示(USILIC_OPENで開いたfile)もqで終える(ページャーではないが、読むだけの画面なので)
+            if self.pager_launch or (mode == FILE and self.keep_directory_for
+                                     and self.file_mode.current_file == self.keep_directory_for):
                 self.wants_exit = True
             return True
         if number == 20:
@@ -6184,6 +6186,8 @@ class Application:
                     self.refresh_shell_view()
                 self.redraw()
             key = self.key_input.read_key(timeout=0) if self.key_input.fd in readable or self.key_input.pending else None
+            if self.key_input.closed:
+                break
             if key is None:
                 self.poll_prefix_echo()
                 if self.poll_children():
