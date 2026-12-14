@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1602. **U.sh: Ubuntu 26.10の仮想マシンで-a・-d・-mを確かめ、見つけた3つを直す(2026-12-14)**。
+   - 環境は項目1601と同じ。20GBのディスクをSTRAGE(ext4)に、15GBのディスクを-mの先に足した。
+   - 直したこと1(-d): 英語で入れた機械(Ubuntu Server等)では、-dのデスクトップが英語・協定世界時のままで、mozcも既定にならなかった。RAMの土台を、日本語にするtools/setup-debian.shより前の状態から作るため。土台を作る前に、言語と時刻を日本にする(update.pyのjapanese())。時刻はtimedatectlでなく/etc/localtimeのリンクを直に張る(パッケージを外した直後は、D-Busで頼むtimedatectlが何もせずに終わった)。
+   - 直したこと2(-r): -dのデスクトップの起動で、systemd-networkd-wait-onlineが2分待って失敗していた。イメージの展開は上書きだけなので、イメージで切ったnetworkdが土台のリンクで有効のまま残る。netplanがNetworkManagerの時は、展開の後で止めて無効に。Python版とシェル版の両方。
+   - 直したこと3(-m): 作った機械のSSDのUbuntuの項目が、USBのメニューに入っていた(Ubuntuは-uがos-proberを有効にするため。項目1598のopenSUSEと同じ)。USBではGRUB_DISABLE_OS_PROBER=true。両方の版。
+   - 確かめたこと: SSDを英語・協定世界時に戻してから-u(12分41秒)→ 8GB-baseが日本語・日本時間。-dのXfceのイメージは4110779000バイト、8GB-Xfceで失敗したサービス無し、日本語の画面、mozcが既定。-mは最後まで通り、USBのメニューにSSDの項目が無い。
+   - 分かっていること: デスクトップのあるホスト(NetworkManager)と、土台・4GB-rescue(networkd)では、DHCPで違うアドレスをもらうことがある(.74と.73)。
+   - 未確認: -mのディスクからの起動、-k・-s。UEFI。Debianは全部。
+
 1601. **U.sh: brd方式(項目1600)をUbuntu 26.10の仮想マシンで確かめた。rescueの起動のたびにp7zip-fullを入れ直そうとするのを直す(2026-12-14)**。
    - 環境: VMware、BIOS、20GBのディスク、メモリ16GB、2スレッド、7.3.0-15-generic。入れたばかりのUbuntu Serverで、STRAGEは無し。
    - 確かめたこと: `sudo bash /opt/U.sh -u`(シェル版→Python版)が12分3秒で最後まで動いた(8GBの土台2分19秒、4GBの土台50秒、usilic 8分3秒、4GB-rescue.img 36秒)。/の使用は9.5GB。4GB-rescueは3328596KB / RAMDISK 3764096KB。

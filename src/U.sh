@@ -2660,6 +2660,7 @@ make_usb() { # -m)
     _change_root $1 /mnt/usb "
 dpkg -s grub-pc-bin > /dev/null 2>&1 || apt-get install -y grub-pc-bin
 dpkg -s grub-efi-amd64-bin > /dev/null 2>&1 || apt-get install -y grub-efi-amd64-bin
+sed -i '/^#*GRUB_DISABLE_OS_PROBER=/d' /etc/default/grub; echo GRUB_DISABLE_OS_PROBER=true >> /etc/default/grub
 update-grub 2> /dev/null
 grub-install --target=i386-pc $_DST_DISK
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --no-uefi-secure-boot
@@ -3196,6 +3197,12 @@ _start_rc() { # next_host でホストイメージを展開した後、systemd �
         _netplan_ether # 作った機械と有線の名前が違っても（2026-12-05）
         echo "netplan apply"
         netplan apply 2>> /tmp/error.$TMP_LABEL
+        # 展開は上書きだけなので、イメージで切った networkd が、土台の側のリンクで有効のまま残る。有線は NetworkManager のものに
+        # なり、wait-online が時間切れ（2分）まで待って失敗した（項目1602）
+        if [ -f "$NETPLAN_NM" ] && [ -f "$NETWORK_MANAGER_CONF" ]; then
+            echo "systemctl disable --now systemd-networkd"
+            systemctl disable --now systemd-networkd-wait-online.service systemd-networkd.service systemd-networkd.socket 2> /dev/null
+        fi
     fi
     for _unit in `_enabled_units`
     do

@@ -299,6 +299,8 @@ def make_usb(env, log, option, args, ask, out):
     change_root(env, log, ['/mnt/usb'], out, option=option, command=(
         'dpkg -s grub-pc-bin > /dev/null 2>&1 || apt-get install -y grub-pc-bin\n'
         'dpkg -s grub-efi-amd64-bin > /dev/null 2>&1 || apt-get install -y grub-efi-amd64-bin\n'
+        # 作った機械のSSDの項目をUSBのメニューに入れない(Ubuntuの/etc/default/grubは-uがfalseにする、項目1602)
+        'sed -i "/^#*GRUB_DISABLE_OS_PROBER=/d" /etc/default/grub; echo GRUB_DISABLE_OS_PROBER=true >> /etc/default/grub\n'
         'update-grub 2> /dev/null\n'
         'grub-install --target=i386-pc %s\n'
         'grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --no-uefi-secure-boot\n'

@@ -34,6 +34,12 @@ def start_rc(env, out, log):
         netplan_ether(env, out)  # 作った機械と有線の名前が違っても(2026-12-05)
         out('netplan apply')
         system.run(['netplan', 'apply'])
+        # 展開は上書きだけなので、イメージで切ったnetworkdが、土台の側のリンクで有効のまま残る。有線はNetworkManagerのものに
+        # なり、wait-onlineが時間切れ(2分)まで待って失敗した(項目1602)
+        if system.exists(env.conf('NETPLAN_NM', '/etc/netplan/90-U-network-manager.yaml')) and system.exists(conf):
+            out('systemctl disable --now systemd-networkd')
+            system.run(['systemctl', 'disable', '--now', 'systemd-networkd-wait-online.service',
+                        'systemd-networkd.service', 'systemd-networkd.socket'])
     # 自分自身(rc.local)とディスプレイマネージャは除く。システムのバス(D-Bus)・logind・journaldも再起動しない(再起動すると
     # logindがバスから切れて応えなくなり、lightdmが「Failed to get list of logind seats: Timeout was reached」で25秒
     # 待った。バスは設定の変化を自分で読み直す)

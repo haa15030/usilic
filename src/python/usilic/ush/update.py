@@ -528,6 +528,27 @@ def update_strage(env, log, option, ask, out):
     return True
 
 
+def japanese(env, out):
+    """言語と時刻を日本に(tools/setup-debian.shの3と同じ)。RAMの土台はsetup-debian.shより前の状態から作るので、英語で入れた
+    機械(UbuntuのServer版等)では、-dのデスクトップが英語・協定世界時のままで、mozcも既定にならなかった(項目1602)。"""
+    system = env.system
+    if not re.search(r'(?mi)^ja_JP\.utf-?8$', system.output(['locale', '-a'])):
+        out('locale-gen (ja_JP.UTF-8)')
+        gen = system.read_text('/etc/locale.gen')
+        if gen is not None and not re.search(r'(?m)^ja_JP\.UTF-8 UTF-8', gen):
+            system.write_text('/etc/locale.gen', gen.rstrip('\n') + '\nja_JP.UTF-8 UTF-8\n')
+        system.run(['locale-gen'] + ([] if gen is not None else ['ja_JP.UTF-8']))
+    if not re.search(r'(?m)^LANG="?ja_JP\.UTF-8', system.read_text('/etc/default/locale') or ''):
+        out('update-locale LANG=ja_JP.UTF-8')
+        system.run(['update-locale', 'LANG=ja_JP.UTF-8'])
+    # timedatectlはD-Busで頼むので、パッケージを外した直後は何もせずに終わった。同じこと(リンク)を直に
+    if not system.output(['readlink', '/etc/localtime']).strip().endswith('/Asia/Tokyo'):
+        out('/etc/localtime -> Asia/Tokyo')
+        system.run(['ln', '-sfn', '../usr/share/zoneinfo/Asia/Tokyo', '/etc/localtime'])
+        if system.exists('/etc/timezone'):
+            system.write_text('/etc/timezone', 'Asia/Tokyo\n')
+
+
 def update_base(env, log, option, ask, out):
     system = env.system
     if env.on_arch:  # 項目1581: カーネルを組み立てず、mkinitcpioの読み込み用initramfsで
@@ -636,6 +657,7 @@ def update_base(env, log, option, ask, out):
     if not all(base_fresh(env, m, label) for m, label, _ in targets):  # 土台は最小構成(BASE.u)のルートから作る
         purge_ubuntu_tools(env, out)  # 前に作ったBASE.uにあっても(2026-12-03)
         purge_to(env, log, 'BASE.u', out)
+        japanese(env, out)
     # /boot/initrd*+?gb*(-kの.debを入れた時にできる)は消さない(2026-11-30、直接のユーザー依頼。前は「RAMの土台をinitrdとして
     # 使うので要らない」と消していたが、GRUBの既定の「Ubuntu」等は一番新しい+?gbをinitrd無しで起動し、外付けSSD
     # (usb-storage・uasはモジュール)が見つからず「Unable to mount root fs on unknown-block(0,0)」)
