@@ -462,7 +462,7 @@ def bios_initrd_check(env, log, out):
 
 
 def base_files(env, root, out):
-    """RAMの土台(root)に、RAMDISKで動かすもの(rc.local・journaldの設定、Ubuntuはrc.localのユニット)を書く。"""
+    """RAMの土台(root)に、RAMDISKで動かすもの(rc.localとそのユニット・journaldの設定)を書く。"""
     system = env.system
     system.run(['rm', '-rf', root + '/var/log/journal'])
     # rc.local。起動オプションu_root=のUUIDを$MNT_DEBIANの区画としてfstabへ書く
@@ -472,10 +472,11 @@ def base_files(env, root, out):
     # /varのtmpfsと取り合わない。drop-inなので、journald.confの書き方が変わっても効く
     system.makedirs(root + '/etc/systemd/journald.conf.d')
     system.write_text(root + '/etc/systemd/journald.conf.d/U-ram.conf', '[Journal]\nStorage=volatile\n')
-    if env.on_ubuntu:  # rc.localを動かすユニット(systemdのrc.localの互換(generator)より優先される)
-        system.write_text(root + '/etc/systemd/system/rc-local.service', data('rc-local.service'))
-        system.makedirs(root + '/etc/systemd/system/multi-user.target.wants')
-        system.run(['ln', '-sf', '../rc-local.service', root + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
+    # rc.localを動かすユニット(systemdのrc.localの互換(generator)より優先される)。Debianも14(systemd 262)で互換が無くなり、
+    # 4GB-baseのままで止まった(項目1606)
+    system.write_text(root + '/etc/systemd/system/rc-local.service', data('rc-local.service'))
+    system.makedirs(root + '/etc/systemd/system/multi-user.target.wants')
+    system.run(['ln', '-sf', '../rc-local.service', root + '/etc/systemd/system/multi-user.target.wants/rc-local.service'])
 
 
 def base_targets(env):

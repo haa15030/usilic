@@ -1432,7 +1432,9 @@ while [ ! -b "$dev" ]; do # USB 等は見えるまで時間がかかる（60秒�
     sleep 0.1
 done
 mkdir -p $part
-mount -o ro "$dev" $part || stop "mount $dev: failed"
+# 配布のカーネルでは ext4 もモジュール。initramfs-tools（Debian）の mount は自分では読み込まず「Invalid argument」になった（項目1606）
+modprobe ext4 2>/dev/null
+mount -t ext4 -o ro "$dev" $part || mount -o ro "$dev" $part || stop "mount $dev: failed"
 f=""
 stem=${base%.gz}
 stem=${stem%.lz4}
@@ -4751,10 +4753,10 @@ EOF
         # apt 等が使う /var の tmpfs と取り合わない。drop-in なので、journald.conf の書き方が変わっても効く
         mkdir -p /tmp/loop1.$TMP_LABEL/etc/systemd/journald.conf.d
         printf '[Journal]\nStorage=volatile\n' > /tmp/loop1.$TMP_LABEL/etc/systemd/journald.conf.d/U-ram.conf
-        if [ "$ON_UBUNTU" ]; then # rc.local を動かすユニット（systemd の rc.local の互換（generator）より優先される。無くなっても動く）
-            # Before=: イメージを展開し終わるまでログインさせない（systemd 258 で rc.local の互換が無くなり、getty が
-            # rc-local.service を待たなくなった。展開の途中でログインすると、/home の付け替えの最中で / に出た）
-            cat <<'EOF' > /tmp/loop1.$TMP_LABEL/etc/systemd/system/rc-local.service
+        # rc.local を動かすユニット（systemd の rc.local の互換（generator）より優先される）。Debian も 14（systemd 262）で互換が無くなった
+        # Before=: イメージを展開し終わるまでログインさせない（systemd 258 で rc.local の互換が無くなり、getty が
+        # rc-local.service を待たなくなった。展開の途中でログインすると、/home の付け替えの最中で / に出た）
+        cat <<'EOF' > /tmp/loop1.$TMP_LABEL/etc/systemd/system/rc-local.service
 [Unit]
 Description=/etc/rc.local (U.sh -r)
 ConditionFileIsExecutable=/etc/rc.local
@@ -4771,9 +4773,8 @@ GuessMainPID=no
 [Install]
 WantedBy=multi-user.target
 EOF
-            mkdir -p /tmp/loop1.$TMP_LABEL/etc/systemd/system/multi-user.target.wants
-            ln -sf ../rc-local.service /tmp/loop1.$TMP_LABEL/etc/systemd/system/multi-user.target.wants/rc-local.service
-        fi
+        mkdir -p /tmp/loop1.$TMP_LABEL/etc/systemd/system/multi-user.target.wants
+        ln -sf ../rc-local.service /tmp/loop1.$TMP_LABEL/etc/systemd/system/multi-user.target.wants/rc-local.service
         _fs $LINENO umount /tmp/loop1.$TMP_LABEL
         # xz で（2026-12-02、直接のユーザー指摘「TEMPLATEがでかすぎる」。gzip では Ubuntu で 724MB。名前は .gz のまま）
         _is_inst xz-utils +

@@ -27,7 +27,9 @@ while [ ! -b "$dev" ]; do # USB 等は見えるまで時間がかかる（60秒�
     sleep 0.1
 done
 mkdir -p $part
-mount -o ro "$dev" $part || stop "mount $dev: failed"
+# 配布のカーネルでは ext4 もモジュール。initramfs-tools（Debian）の mount は自分では読み込まず「Invalid argument」になった（項目1606）
+modprobe ext4 2>/dev/null
+mount -t ext4 -o ro "$dev" $part || mount -o ro "$dev" $part || stop "mount $dev: failed"
 f=""
 stem=${base%.gz}
 stem=${stem%.lz4}
