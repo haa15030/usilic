@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1609. **手順書(`src/BUILD_.txt`・`src/U_.txt`)をbrd方式に(2026-12-14)**
+   - ユーザーの依頼: 「順書をbrd方式に直してほしい」。項目1600からDebian・Ubuntuの`-u`はカーネルをビルドしないのに、手順書は前の方式(STRAGEを選ぶ→カーネルを2つビルド→1時間12分)のままだった。
+   - `BUILD_.txt`「rescue-USB(U.sh)も作る時」: `sudo bash /opt/U.sh -u`の1つで済む。STRAGEは`-d`・`-s`・`-k`の時だけ。「Ubuntuは8GBだけ」は無くした(4GB-rescueも動く)。BUILD.md・BUILD.htmlを作り直した。
+   - `U_.txt`: 仕組み(brd・`u_gb=`・loader)、作り方、所要時間(Debian 14が8分31秒、Ubuntu 26.10が12分3秒)と容量、`-k`の節(実例は旧C版の`LEGACY_PTYS`、確かめたのはUbuntuだけ)、8GBより大きいRAMDISKは`EXTRA_GB`で。
+   - 前からの誤りも直した: `-u`の最後の「Reboot now?」は2026-11-30に無くなっている。`-m`はDEBIAN区画が14GiBより大きければファイルごと(項目1588)。無い変数`DIFF_SH`を消した。
+   - **確かめていないと書いたもの**: Debian 13(6.12のカーネルにbrdはある)。
+
 1608. **U.sh: Debian 14の-mのディスクがBIOS・UEFIの両方で起動した。旧C版用の-kはUbuntuだけに(2026-12-14)**。
    - 確かめたこと(ユーザーが画面で確認、UEFIの方は中もsshで): -mで作った15GBのディスクだけをつないで、BIOSとUEFIのどちらでも4GB-rescueのXfceの画面まで。UEFIで失敗したサービス無し、14Gの/は9.2GB使用・空き3.9GB。
    - ユーザーの決定:「ubuntuが最新なら旧C版用-kはそれでよろしく。」。-kの実例はUbuntu(7.3.5、項目1603)だけとし、Debian 14の-kは途中で止めた(試していない)。ほかのディストリビューションでUbuntuのカーネルを使い回すこともしない(brd方式では配布のカーネルをそのまま使うので要らない)。

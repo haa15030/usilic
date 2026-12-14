@@ -472,21 +472,22 @@ BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、Ubuntu�
 #
 ⑧続けて:㊿#
 #
-⑫  sudo bash /opt/U.sh㊿#
+⑫  sudo bash /opt/U.sh -u㊿#
 #
-⑧※最初の実行は、パッケージの一覧を記録する前に、<i>apt-get full-upgrade</i>で最新にし、古い配布のカーネルを外す(インストーラは最新にしないので、後の更新で新しいカーネルが入って2つになり、zfs-dkmsが2つ分ビルドし、場所も取っていた)。
-新しいカーネルが入った時は、最後に「Running 〜, newest 〜: reboot (into 〜) before '. U -u'.」と出るので、<i>sudo reboot</i>で新しいカーネルで起動し直してから次へ進む(古い方は≪-u≫の始めに外れる)。
+⑧≪RAM-*-base≫(4GB・8GB)と4GB-rescue(usilicも入る)までを、問い無しで作る。
+カーネルはビルドせず、ディストリビューションのカーネルの≪brd≫モジュールでRAMDISKを作るので、STRAGEも要らない。
+仮想マシン(2スレッド)でDebian 14が約8分半、Ubuntu 26.10が約12分、≪/≫の使用は9〜10GB(2026-12-14)。
+「To boot 〜, type 'reboot'.」と出て終わるので、<i>sudo reboot</i>でRAMDISKの4GB-rescueが起動する。
+USBメモリへは、そのrescueの上で <i>. U -m sdX</i>(BIOSでもUEFIでも起動する)。㊿#
+#
+⑧※最初の実行(≪-u≫を付けて始めた時も)は、パッケージの一覧を記録する前に、<i>apt-get full-upgrade</i>で最新にし、古い配布のカーネルを外す(インストーラは最新にしないので、後の更新で新しいカーネルが入って2つになり、zfs-dkmsが2つ分ビルドし、場所も取っていた)。
+新しいカーネルが入った時は、最後に「Running 〜, newest 〜: reboot (into 〜) before '. U -u'.」と出る。
+≪-u≫を付けて始めた時は、土台は一番新しいカーネルで作られているので、やり直さなくてよい(≪-u≫を付けずに始めた時は、<i>sudo reboot</i>で起動し直してから <i>. U -u</i>)。
 動いているカーネルは外さないので、≪-u≫の始めと終わりでも、動いているものと一番新しいもの以外の配布のカーネルを外す(≪apt-get autoremove≫は1つ前のカーネルを残す決まりなので外れない)。
-終わりでは≪apt-get clean≫もして、STRAGEで作った土台を≪/opt≫へ移す空きを作る。㊿#
+終わりでは≪apt-get clean≫もして、≪/opt≫の空きを作る。㊿#
 #
-⑫  . U -a㊿#
-#
-⑫  . U -u㊿#
-#
-⑧(≪-a≫でSTRAGE(≪storage≫)を選ぶ。
-≪-u≫は、カーネル・≪RAM-*-base≫・4GB-rescue(usilicも入る)までを問い無しで作り、最後の「Reboot now?」に <i>y</i> でRAMDISKで起動する。
-USBメモリへは、そのrescueの上で <i>. U -m sdX</i>。
-時間・容量の目安とほかのオプションは≪src/U_.txt≫)㊿#
+⑧デスクトップを選んで入れて保存する(≪-d≫)・名前を付けて保存する(≪-s≫)・カーネルを自分でビルドする(≪-k≫)時は、先に <i>. U -a</i> でSTRAGE(≪storage≫)を選ぶ。
+時間・容量の目安とほかのオプションは≪src/U_.txt≫。㊿#
 #
 ⑧※<i>sudo bash /opt/U.sh</i>は、≪/usr/local/bin/U≫(<i>. U 〜</i>の入口)を作る。
 <i>. U 〜</i>が動かすのは、≪/usr/local/lib/usilic-py≫のPython版(≪-u≫が≪~/git/usilic/src/python≫から入れる。
@@ -501,8 +502,9 @@ USBメモリへは、そのrescueの上で <i>. U -m sdX</i>。
 #
 ⑧※STRAGEは、≪-a≫が≪/etc/fstab≫に≪nofail≫で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に≪-a≫をした時は≪noauto≫のままなので、<i>. U -a</i>でSTRAGEを選び直す)。㊿#
 #
-⑧※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。
-メモリが8GBより十分多い機械で行う。㊿#
+⑧※この方式で確かめたのはDebian 14(testing)とUbuntu 26.10(2026-12-14、仮想マシン)。
+Debian 13のカーネルにも≪brd≫モジュールはあるが、まだ動かしていない。
+メモリは8GB以上で行う。㊿#
 #
 ④2. 3.〜6.をスクリプトで進める⊥㊿#
 #

@@ -1,27 +1,32 @@
 名称#
-④U.sh - rescue-USB・RAMDISK を作るスクリプト（Debian 13・Ubuntu）㊿#
+④U.sh - rescue-USB・RAMDISK を作るスクリプト（Debian・Ubuntu）㊿#
 #
 概要#
 ④sudo bash /opt/U.sh（初回）㊿#
 ④. U [-a|-c [dir]|-d|-e|-f [-]|-k arg|-m device|-n|-o arg|-i name|-p name|-s name|-u|-v] [-d|-b|-sh|-py]㊿#
 #
 説明#
-④U.sh は、SSD 等に入れた Debian 13（または Ubuntu）を土台に、メモリの上（RAMDISK）で動くシステムと、それを入れた rescue-USB を作るスクリプトです。
-RAMDISK の大きさ（4GB・8GB 等）ごとにカーネルを作り、BASE（最小限のシステム）の状態を RAM-カーネル名-base.lz4 として保存します（RAM_BASE_ONLY。"" なら xz の .gz）。
-GRUB には小さな読み込み用の initramfs（RAM-カーネル名-loader.img）だけを読ませ、土台はその中で /dev/ram0 へ展開します（BIOS の GRUB 2.12 以降は initrd を約 896MiB より下のひと続きの空きにしか置けず、Sandy Bridge の機械等では土台が入りません）。
-GRUB が土台を直に initrd として読む前の形は、「RAM-カーネル名-base (GRUB)」の項目に残します。
+④U.sh は、SSD 等に入れた Debian（または Ubuntu）を土台に、メモリの上（RAMDISK）で動くシステムと、それを入れた rescue-USB を作るスクリプトです。
+カーネルはビルドせず、ディストリビューションのカーネルをそのまま使います。
+RAMDISK（/dev/ram0）は、そのカーネルに付いている brd モジュールを、起動オプション u_gb= の大きさ（GB）で読み込んで作ります。
+BASE（最小限のシステム）の状態は、RAMDISK の大きさ（4GB・8GB）ごとに RAM-カーネル名+?gb-base.lz4 として保存します（RAM_BASE_ONLY。"" なら xz の .gz）。
+GRUB には小さな読み込み用の initramfs（RAM-カーネル名+?gb-loader.img）だけを読ませ、brd の読み込みと、土台の /dev/ram0 への展開はその中で行います（BIOS の GRUB 2.12 以降は initrd を約 896MiB より下のひと続きの空きにしか置けず、Sandy Bridge の機械等では土台が入りません）。
 その上に展開するシステム（ホスト）は ?GB-名前.img として保存しておき、起動の時に /etc/rc.local（U.sh -r）が展開します。
 4GB-rescue.img には、tools/setup-debian.sh（X・Xfce・日本語入力・usilic のビルド等）で作った環境と、RESCUE_LIST のパッケージが入ります。#
 #
 RAMDISK で動いている間は、SSD 等に書くのは '. U -s' 等で保存する時だけなので、どれだけ使っても元の区画は変わりません。
 電源を切れば RAMDISK の中身は消えます。#
 #
+確かめたのは Debian 14（testing）と Ubuntu 26.10 です（2026-12-14、仮想マシン、BIOS・UEFI）。
+Debian 13 のカーネル（6.12）にも brd モジュールはありますが、この方式ではまだ動かしていません。
+Arch・Fedora・openSUSE Leap でも、Python 版だけで同じことができます（下の「始め方」）。#
+#
 本文中で使用している主な表記は以下の通りです。㊿#
 #
 ⑦  DEBIAN区画㊿ : ⑲U.sh を置いた Debian（Ubuntu）のルートの区画（RAMDISK からは /mnt/debian、Ubuntu は /mnt/ubuntu）㊿#
 ⑦ NONE-KERNEL㊿ : ⑲DEBIAN区画をディストリビューションのカーネル（〜-amd64・〜-generic）で起動した状態㊿#
-⑦     RAMDISK㊿ : ⑲RAM-*-base.gz で起動した状態（/ は /dev/ram0）㊿#
-⑦      STRAGE㊿ : ⑲作業とホストの保存に使う別の区画（ext4・ntfs・exfat・zfs、'. U -a' で選ぶ）。置き場所は img.debian・img.ubuntu㊿#
+⑦     RAMDISK㊿ : ⑲RAM-*-base で起動した状態（/ は /dev/ram0）㊿#
+⑦      STRAGE㊿ : ⑲デスクトップ等のホストの保存（-d・-s）と、カーネルのビルド（-k）に使う別の区画（ext4・ntfs・exfat・zfs、'. U -a' で選ぶ）。-u・-m と 4GB-rescue だけなら要りません。置き場所は img.debian・img.ubuntu㊿#
 ⑦      ?GB-base㊿ : ⑲ホストを展開しない RAMDISK（BASE の状態）㊿#
 ⑦      ホスト㊿ : ⑲?GB-名前.img（?GB-rescue.img を含む）㊿#
 ⑦      /opt/U.opt㊿ : ⑲STRAGE・次に展開するホスト（NEXT?=）・実行シェル（SH=）の記録㊿#
@@ -35,44 +40,58 @@ RAMDISK で動いている間は、SSD 等に書くのは '. U -s' 等で保存�
 最後の引数に -d（-dash）・-b（-bash）を付けると、U.sh を動かすシェルを dash・bash に切り換えます（/opt/U.opt の SH=、次の起動の rc.local にも引き継ぎます）。
 U.sh には、同じ働きの Python 版（src/python/ush.py、-u が /usr/local/lib/usilic-py に入れる）があり、あればそちらで動きます（C++ 版と旧 C 版の関係と同じく、U.sh は旧シェル版）。
 最後の引数に -sh を付けると U.sh で、-py を付けると Python 版で動くよう切り換えます（/opt/U.opt の USH=、起動の時の -r にも引き継ぎます）。
-/opt/BASE.u の状態（-u の最初の一歩）には python3 が無いので、その時は U.sh で動きます。
+-u の最初の一歩（python3 か Python 版がまだ無い時）は U.sh で動き、Python 版を入れてから引き継ぎます。
+Arch・Fedora・openSUSE Leap は Python 版だけなので、リポジトリの src/python を /usr/local/lib/usilic-py へ写して使います（U.sh は設定を読むために /opt に要ります）。
 メッセージ（ログ）は最後にまとめて出し、/opt/U.log_日付 にも残します。#
 #
 rescue-USB の作り方      ㊿：⑲手順⊥㊿#
 #
-⑧1. Debian 13 を SSD 等に最小限（「標準システムユーティリティ」のみ）で入れ、U.sh を /opt に置いて "sudo bash /opt/U.sh"^M とします。
-2. ". U -a"^M で STRAGE を選びます（カーネルのビルドに要ります）。
-3. ". U -u"^M で、4GB・8GB のカーネル、RAM-*-base.gz、4GB-rescue.img（usilic を含む）までを作ります。
+⑧1. Debian（または Ubuntu Server）を SSD 等に最小限（Debian は「SSH サーバー」と「標準システムユーティリティ」のみ）で入れ、U.sh を /opt に置きます。
+2. "sudo bash /opt/U.sh -u"^M で、RAM-*-base.lz4（4GB・8GB）と 4GB-rescue.img（usilic を含む）までを作ります。
+STRAGE もカーネルのビルドも要りません。
 途中で問いはありません（tools/setup-debian.sh は github から取るので、ネットにつながっている必要があります）。
-最後に「Reboot now?」に y で答えると、RAM-*+4gb-base で起動し、4GB-rescue を展開します。
+3. 「To boot RAM-*+4gb-base, type 'reboot'.」と出て終わるので、"sudo reboot"^M とすると、RAM-*+4gb-base で起動し、4GB-rescue を展開します。
 4. 4GB-rescue の上で USB メモリを挿し、". U -m sdX"^M（lsblk(8) で確かめたデバイス名）で USB メモリへ写します。
-USB メモリの中身はすべて消えます。#
+USB メモリの中身はすべて消えます。
+できた USB メモリは、BIOS でも UEFI（セキュアブートは無効）でも起動します。#
 #
-Ubuntu では、4GB に BASE が収まらないので、RAMDISK は 8GB だけ（8GB-base・8GB-rescue）です。
-dracut を使っていれば、ルートの区画を tmpfs へ写して起動する「TORAM」の項目も作ります。
+-u は、始めにパッケージとカーネルを最新にします。
+英語で入れた機械（Ubuntu Server 等）でも、言語は日本語、時刻は日本にします。
+2 回目からの -u は、カーネルと BASE.u が新しくなっていなければ、作ったものをそのまま使います（1 分以内）。
+カーネルが新しくなっていれば、土台と 4GB-rescue を作り直します。#
+#
+メモリは、4GB-rescue でも 8GB 以上を目安にしてください（RAMDISK の他に、/home・/tmp・/var も tmpfs です）。#
+#
+Ubuntu で dracut を使っていれば、ルートの区画を tmpfs へ写して起動する「TORAM」の項目も作ります。
 mv・cp・ls 等の基本コマンドは、最初に GNU 版（coreutils-from-gnu）へ入れ替えます（GNU_COREUTILS、下の⑧）。
-RAM-*-base の起動項目には、UEFI の時に GRUB の tpm を外す行を入れます（Ubuntu の GRUB は initrd を TPM に記録するためにもう一度丸ごと読み込むので、600MB 前後の RAM-*-base.gz で「out of memory」になります）。#
+Ubuntu の RAM-*-base の起動項目には、UEFI の時に GRUB の tpm を外す行を入れます（Ubuntu の GRUB は、読み込むファイルを TPM に記録するためにもう一度丸ごと読み込み、大きなものでは「out of memory」になります）。#
 #
 所要時間・容量の目安   ㊿：⑲'. U -u'⊥㊿#
 #
-⑧i7-9700KF・メモリ 32GB（BUILD_IMG_GB=7）での例です（/opt/U_update.log に、区切りごとの経過時間が残ります）。㊿#
+⑧仮想マシン（i7-9700KF の 2 スレッド、メモリ 16GB）での例です（2026-12-14。/opt/U_update.log に、区切りごとの経過時間が残ります）。㊿#
 #
-⑦     7 分㊿ : ⑲開始からカーネルのソースの展開（/usr/src）まで㊿#
-⑦    32 分㊿ : ⑲4GB のカーネル（.deb）㊿#
-⑦     8 分㊿ : ⑲8GB のカーネル（.deb、4GB の分を使い回すので短い）㊿#
-⑦1 時間 12 分㊿ : ⑲RAM-*-base.gz・4GB-rescue.img・usilic までの合計㊿#
-⑦    15 分㊿ : ⑲'. U -m' の USB メモリへの dd（16GB の USB メモリ、要確認）㊿#
+⑦            ㊿   ⑲Debian 14／Ubuntu 26.10㊿#
+⑦RAM-*+8gb-base㊿ : ⑲1 分 35 秒／2 分 19 秒㊿#
+⑦RAM-*+4gb-base㊿ : ⑲43 秒／50 秒㊿#
+⑦        usilic㊿ : ⑲5 分 29 秒／8 分 3 秒（tools/setup-debian.sh）㊿#
+⑦4GB-rescue.img㊿ : ⑲34 秒／36 秒㊿#
+⑦          合計㊿ : ⑲8 分 31 秒／12 分 3 秒㊿#
+⑦      / の使用㊿ : ⑲8.8GB／9.5GB㊿#
+⑦4GB-rescueの空き㊿ : ⑲427MB／321MB㊿#
 #
-⑧STRAGE には、ビルド用のイメージ（BUILD_IMG_GB、7GB）と、作業用のイメージ（RAMDISK の大きさ）と、-d・-s で保存したホストを置きます。
-DEBIAN区画の /opt には、カーネルの .deb・RAM-*-base.gz・4GB-rescue.img が入ります（Debian 13 で約 6GB）。
-'. U -m' の USB メモリは、ルート（ROOT_GB、14GiB）が DEBIAN区画より小さくならない大きさが要り、足りなければ消す前にやめます。#
+⑧DEBIAN区画は 14GiB で足ります。
+/opt には、RAM-*-base.lz4・RAM-*-loader.img・RAM-*-vmlinuz・4GB-rescue.img が入ります（約 5〜6GB）。
+'. U -m' の USB メモリは、DEBIAN区画（14GiB なら 16GB の USB メモリ）が収まる大きさが要り、足りなければ消す前にやめます。
+DEBIAN区画が ROOT_GB（14GiB）より大きければファイルごとに写すので、使用量が収まれば足ります。
+STRAGE には、-d・-s で保存したホスト（1 つ 4〜9GB）と、-k のビルド用のイメージ（BUILD_IMG_GB、7GB）を置きます。#
 #
 デスクトップの大きさ㊿：⑲'. U -d'⊥㊿#
 #
 ⑧Z390UD・RTX3050（NVIDIA の純正ドライバ）で、-d を全部のデスクトップで行った時の大きさです（2026-11-26）。
 Debian 13 の 4GB-rescue だけは、純正ドライバを使わず nouveau で描きます（rescue には描画の側の nvidia-driver が入らず、4GB の空きも少ないので）。
 8GB-base の上で行った値で、左は展開に要る量（-d・-s の「= 〜KB」）、右は STRAGE の ?GB-名前.img の大きさです。
-8GB-LXQt の上で行うと、BASE.u へ戻しきれない分が乗り、どれも 0.7〜1GB 大きくなりました（KDE-Plasma は img 8.90GB・展開に要る量 7.58GB で、8GB の RAMDISK にほぼ一杯）。㊿#
+8GB-LXQt の上で行うと、BASE.u へ戻しきれない分が乗り、どれも 0.7〜1GB 大きくなりました（KDE-Plasma は img 8.90GB・展開に要る量 7.58GB で、8GB の RAMDISK にほぼ一杯）。
+NVIDIA の無い仮想マシンの Xfce では、?GB-名前.img が Debian 14 で 6.13GB、Ubuntu 26.10 で 4.11GB でした（2026-12-14）。㊿#
 #
 ⑦      デスクトップ㊿ : ⑲Debian 13（8GB の RAMDISK で）／Ubuntu 26.10（16GB の RAMDISK で）㊿#
 ⑦        GNOME㊿ : ⑲5.64GB・6.47GB／7.71GB・9.19GB㊿#
@@ -84,11 +103,11 @@ Debian 13 の 4GB-rescue だけは、純正ドライバを使わず nouveau で�
 ⑦GNOME-Flashback㊿ : ⑲5.21GB・6.02GB／（無し）㊿#
 ⑦         LXDE㊿ : ⑲4.67GB・5.43GB／（無し）㊿#
 ⑦   GNOME_live㊿ : ⑲（無し）／8.14GB・8.40GB（-i で入れた「お試し」の GNOME）㊿#
-⑦ BUILD_*.img㊿ : ⑲7.00GB／7.00GB㊿#
+⑦ BUILD_*.img㊿ : ⑲7.00GB／7.00GB（-k を使った時だけ）㊿#
 ⑦         合計㊿ : ⑲img.debian 57.1GB／img.ubuntu 65.9GB㊿#
 #
 ⑧Debian 13 は、どのデスクトップも 8GB の RAMDISK（使えるのは約 7.59GB）に収まります（一番大きい KDE-Plasma で約 92%）。
-Ubuntu 26.10 は、KDE-Plasma・GNOME・GNOME_live が 8GB に収まらないので、10GB の RAMDISK（使えるのは約 9.55GB）にします（-k 10 でカーネルを作り、-u）。
+Ubuntu 26.10 は、KDE-Plasma・GNOME・GNOME_live が 8GB に収まらないので、10GB の RAMDISK（使えるのは約 9.55GB）にします（U.sh の EXTRA_GB を 10 にして -u）。
 RAMDISK のメモリは書いた分だけ使われる（brd）ので、10GB の RAMDISK でも、展開した量（上の左の値）と、その後に書いた分だけを使います。
 STRAGE は、全部のデスクトップを保存して Debian 13 で約 57GB、Ubuntu 26.10 で約 66GB です。
 rescue の控え等も置くなら、Debian 13 で 70GB、Ubuntu 26.10 で 80GB ほどあれば足ります。#
@@ -100,14 +119,14 @@ rescue の控え等も置くなら、Debian 13 で 70GB、Ubuntu 26.10 で 80GB 
 ④   -d㊿：⑲8GB-base か 8GB のデスクトップのホストの上でデスクトップを選んで入れ、?GB-名前.img に保存（STRAGE が要る）㊿#
 ④   -e㊿：⑲NONE-KERNEL で、-u で作ったものを消して DEBIAN.u の状態へ戻す㊿#
 ④   -f [-]㊿：⑲区画を選んで /mnt/番号 へマウント（DEBIAN区画も、/ でなければ。- で全部外す（手でマウントした /dev/sd*・/dev/nvme* も。fstab で起動の時にマウントするものは除く）。/mnt/番号 の他に、DEBIAN区画の /mnt/debian（/mnt/ubuntu）・STRAGE・ビルド用イメージも）㊿#
-④   -k arg㊿：⑲カーネルを作り直す（. 今の設定・- ディストリビューションの設定・数字 RAMDISK の GB）㊿#
+④   -k arg㊿：⑲カーネルを自分でビルドする（. 今の設定・- ディストリビューションの設定・数字 RAMDISK の GB。STRAGE が要る。ふだんは要らない）㊿#
 ④   -m device㊿：⑲RAMDISK の上で、DEBIAN区画を USB メモリ（sdX）へ写して rescue-USB にする㊿#
 ④   -n㊿：⑲次に起動するホスト・GRUB の項目を選んで再起動㊿#
 ④   -o arg㊿：⑲パッケージの一覧を書く（. ホスト名.u・名前.u。DEBIAN区画の /opt に同じ名前があれば 名前.u.bak に残す）㊿#
 ④   -i name㊿：⑲記録（/opt/名前.u）にあって今無いものを入れる（もとの -o 名前 -i）㊿#
 ④   -p name㊿：⑲記録（/opt/名前.u）に無いものを外して、その記録の状態へ戻す（もとの -o 名前 -p）㊿#
 ④   -s name㊿：⑲今のホストを ?GB-name.img に保存（. で今のホスト名で上書き）㊿#
-④   -u㊿：⑲NONE-KERNEL で、カーネル・RAM-*-base.gz・?GB-rescue.img を作る（作ってあるものは飛ばす）㊿#
+④   -u㊿：⑲NONE-KERNEL で、RAM-*-base・?GB-rescue.img を作る（作ってあるものは飛ばす。カーネルはビルドしない）㊿#
 ④   -v㊿：⑲DEBIAN区画の /opt・STRAGE の img.debian（img.ubuntu）、/mnt/番号、df を usilic（usilic-py、無ければ less）で表示、q で終える。". U" は終える時にアンマウントしません（/mnt/ubuntu/・STRAGE 等はマウントしたまま）。全部外すには ". U -f -"（その中にいるシェルは外へ cd してから。-m は写す前に外すので同じ）㊿#
 ④   --list㊿：⑲一覧を出して最初の問いで止まる（選ばない・N）。オプションが無ければ使えるオプションの一覧（usilic の RESCUE が使う）㊿#
 ④   --ans=答え㊿：⑲問いへの答えを問いの順に（例 -f --ans=3、-n --ans=2 --ans=n）。一覧は標準エラー出力へ㊿#
@@ -124,7 +143,7 @@ DEBIAN区画は一覧に出ません。
 選んだ区画は /etc/fstab と /opt/U.opt に書き、/mnt/ext4（ntfs・exfat・zfs）にマウントします。
 ZFS は、プールの UUID の後にプール名を出し、読み込んでいないプールは空きを ? にします（選んだ時に zpool import -N -f で読み込みます）。
 マウントするのはプール名/data（無ければプール名）で、mountpoint=legacy にしておきます。
-ZFS のモジュールが無ければ（自作のカーネルは zfs-dkms が要る）、一覧に出ません。#
+ZFS のモジュールが無ければ、一覧に出ません。#
 #
 ④-f㊿：⑲/mnt/番号⊥㊿#
 #
@@ -137,7 +156,25 @@ ZFS のモジュールが無ければ（自作のカーネルは zfs-dkms が要
 ④-n㊿：⑲次の起動⊥㊿#
 #
 ⑧?GB-名前.img（STRAGE の img.debian（img.ubuntu）と DEBIAN区画の /opt）と GRUB の項目を一覧にし、選んだものを次に起動するようにします（GRUB の saved_entry と /opt/U.opt の NEXT?=）。
-メモリが足りない、またはその大きさのカーネルが無いホストは出ません。#
+メモリが足りない、またはその大きさの RAM-*+?gb-base が無いホストは出ません。
+同じ大きさの RAM-*+?gb-base が 2 つある時は、-k でビルドしたカーネルの方で起動します。#
+#
+④-k㊿：⑲カーネルのビルド⊥㊿#
+#
+⑧ふだんは要りません。
+ディストリビューションのカーネルで外されている設定を使いたい時のもので、実例は、旧 C 版の usilic（legacy）の SHELL が使う BSD 形式の擬似端末（LEGACY_PTYS、/dev/ptyp0 等）です。
+確かめたのは Ubuntu 26.10 だけです。
+ほかのディストリビューションのカーネルを使い回すと、ZFS や NVIDIA のモジュールがビルドできないことがあるので、勧めません。#
+#
+1. ". U -a"^M で STRAGE を選びます。
+2. 8GB-base で ". U -k 8"^M とします（8 は RAMDISK の GB）。
+設定の画面（menuconfig）を抜けるとビルドが始まり、2 スレッドの仮想マシンで約 1 時間 50 分かかりました。
+足す設定は KERNEL_ENABLE、外す設定は KERNEL_DISABLE です。
+3. NONE-KERNEL で起動し、". U -u"^M とします。
+そのカーネルの RAM-*+8gb-base ができます（/opt/U.opt の KERNEL_K= が、その大きさの印）。#
+#
+この時だけ、GRUB が土台を直に initrd として読む前の形も、「RAM-カーネル名-base (GRUB)」の項目に残します。
+BUILD_*.img（7GB）は、ビルドが済めば消してかまいません。#
 #
 ④-d㊿：⑲デスクトップ⊥㊿#
 #
@@ -162,7 +199,7 @@ usilic は、DEBIAN区画の /opt（無ければ ~/git/usilic/src/cpp/build）�
 設定            ㊿：⑲U.sh の始めの変数⊥㊿#
 #
 ⑦      ROOT_GB㊿ : ⑲-m で作る USB のルートの区画（GiB、既定 14）㊿#
-⑦     EXTRA_GB㊿ : ⑲-u で RESCUE_GB に続けて作るカーネル（既定 8、作らないなら ""）㊿#
+⑦     EXTRA_GB㊿ : ⑲-u で作る、4GB 以外の RAMDISK の大きさ（GB、既定 8、作らないなら ""）㊿#
 ⑦    SETUP_OPT㊿ : ⑲tools/setup-debian.sh に渡すオプション（既定 --gpu=none）㊿#
 ⑦RESCUE_DEV_PURGE㊿ : ⑲usilic のビルドの後、4GB-rescue から外すもの㊿#
 ⑦  IMG_EXCLUDE㊿ : ⑲イメージに入れないもの（/ からの相対）㊿#
@@ -171,9 +208,9 @@ usilic は、DEBIAN区画の /opt（無ければ ~/git/usilic/src/cpp/build）�
 ⑦      JP_LIST㊿ : ⑲-d でデスクトップと一緒に入れる日本語環境㊿#
 ⑦   NOSWAP_KBD㊿ : ⑲Ctrl と Caps Lock を入れ替えないキーボードの名前㊿#
 ⑦  GRUB_CUSTOM㊿ : ⑲GRUB に足す起動項目（macOS・Windows 等）㊿#
-⑦      DIFF_SH㊿ : ⑲RAMDISK で /opt/U.sh を書き換えた時の差分の取り方㊿#
+⑦KERNEL_ENABLE㊿ : ⑲-k のカーネルに足す設定（既定 LEGACY_PTYS。外すものは KERNEL_DISABLE）㊿#
 #
-⑧BUILD_IMG_GB（ビルド用のイメージの大きさ）は Debian 13 で 7GB です（6.12 では 5GB では足りません）。#
+⑧BUILD_IMG_GB（-k のビルド用のイメージの大きさ）は 7GB です（7.3 では 6GB では足りません）。#
 #
 注意点            ㊿：⑲⊥㊿#
 #
@@ -181,8 +218,9 @@ usilic は、DEBIAN区画の /opt（無ければ ~/git/usilic/src/cpp/build）�
 例: "sudo cp /opt/U.sh /mnt/debian/opt"^M（/mnt/debian は ". U -v" 等でマウントされている時）。
 ログ（/opt/U.log_日付）は、U.sh が終わる時に DEBIAN区画の /opt へも足します。#
 #
-② -m は区画ごと dd で写します。
-途中で止まっても USB 側に DEBIAN区画と同じ UUID の区画が残らないよう、先頭を最後に書いてすぐ UUID を変えます。#
+② -m は、DEBIAN区画が ROOT_GB（14GiB）以下なら区画ごと dd で、大きければファイルごと（tar）に写します。
+dd では、途中で止まっても USB 側に DEBIAN区画と同じ UUID の区画が残らないよう、先頭を最後に書いてすぐ UUID を変えます。
+USB メモリの GRUB のメニューには、作った機械の SSD の項目は入れません。#
 #
 ③ GRUB_CUSTOM の macOS・Windows の項目は、UEFI で起動した GRUB で、fatlabel(8) で付けたラベルの区画がある時だけ出ます。
 それらの OS が UEFI の起動順の先頭を自分に書き換える時は、Windows では管理者のコマンドプロンプトで "bcdedit /set {fwbootmgr} displayorder {bootmgr} /addlast"^M、OpenCore では config.plist の UEFI → Quirks → RequestBootVarRouting を true にします。#
@@ -195,7 +233,8 @@ usilic は、DEBIAN区画の /opt（無ければ ~/git/usilic/src/cpp/build）�
 #
 ⑥ -u が github から取る usilic のリポジトリ（~/git/usilic、tools/setup-debian.sh もここにある）は、非公開の間は取れません（git clone に認証が要ります）。㊿#
 #
-⑦ -u は、Python 版の usilic（src/python）を /usr/local/lib/usilic-py に入れます（RAM-*-base.gz を作る前なので、どのホストにもあります）。
+⑦ -u は、Python 版の usilic（src/python）を /usr/local/lib/usilic-py に入れます（土台を作る前なので、どのホストにもあります）。
+入れる元は ~/git/usilic/src/python なので、自分で直した時はそちらを直します（/usr/local/lib/usilic-py だけを直しても、次の -u で戻ります）。
 U.sh（シェル）と usilic（ファイル管理）の行き来は、U.sh からは -v、usilic からは ^J^R（RESCUE）です。
 ". U -v"^M で usilic へ移り、usilic で ^J^R を押すと usilic を終えて、端末で ". U"^M と打った時と同じ画面（オプションの一覧と「Option: -」）へ戻ります。
 "usilic-py"^M・usilic で単独で起動した時も、^J^R で usilic を終えて ". U" の画面へ移ります（Python 版・C++ 版とも）。
@@ -211,7 +250,8 @@ uutils のままにするなら、U.sh の GNU_COREUTILS を "" にします。
 ⑧ STRAGE のイメージ等（?GB-名前.img・BUILD_*.img）は、ディストリビューションごとに STRAGE/img.debian・STRAGE/img.ubuntu に置きます（DEBIAN区画は /mnt/debian・/mnt/ubuntu）。
 Debian と Ubuntu で同じ STRAGE を使っても、同じ名前（8GB-GNOME 等）を上書きしたり、-n の一覧に違うディストリビューションのものが出たりしません（Debian の土台で Ubuntu の 8GB-GNOME を展開したら、画面が真っ暗なままでした）。
 前の版の U.sh が置いた STRAGE/opt のものは、どちらのものか分からないので動かしません（-a・-v で知らせます）。手で img.debian・img.ubuntu へ移します（例: "sudo mkdir /mnt/ext4/img.ubuntu; sudo mv /mnt/ext4/opt/BUILD_UBUNTU.img /mnt/ext4/img.ubuntu"^M）。
-Ubuntu で前の版の U.sh が作った RAM-*-base.gz・TEMPLATE-*-base.gz は /mnt/debian のままなので、消して -u で作り直します。#
+前の版の U.sh が作ったもの（RAM-*-base.gz・TEMPLATE-*-base.gz と、ビルドしたカーネル）は使いません。
+RAM-* と TEMPLATE-* は -u が消し、linux-image-*+?gb はパッケージの消し方を知らせます。#
 #
 ⑧ よそで作った記録（例: Ubuntu のインストール USB の live 環境で "dpkg --get-selections" したもの）も -i 名前.u で足せますが、live 環境とそっくり同じにはなりません。
 U.sh は snapd を入れない（NO_SNAP）ので、snapd と、snap へ移るための入れ物の deb（firefox・thunderbird 等）は「no candidate」「unsatisfiable」として外し、ログに残します。
@@ -219,7 +259,7 @@ U.sh は snapd を入れない（NO_SNAP）ので、snapd と、snap へ移る�
 入れたいものがあれば、DESKTOP_LIST に「,」で足すか、そのパッケージだけ apt-get install します（RAMDISK で溢れた時は、再起動すれば ?GB-名前.img の状態に戻ります）。#
 #
 ⑧ インストーラの「お試し」（体験版）の GNOME と同じものが欲しい時は、-d ではなく、live 環境の記録を -i で入れます。
-Ubuntu 26.10 では展開に約 8.1GB 要り（-s の「= 〜KB」）、8GB の RAMDISK には入らないので、10GB 以上の RAMDISK のホストで作ります（-k 10 等でカーネルを作り、-u）。
+Ubuntu 26.10 では展開に約 8.1GB 要り（-s の「= 〜KB」）、8GB の RAMDISK には入らないので、10GB 以上の RAMDISK のホストで作ります（U.sh の EXTRA_GB を 10 等にして -u）。
   1. インストール USB で「お試し」を起動し、端末で "dpkg --get-selections > /media/ubuntu/USB/live.u"^M（USB メモリ等へ）
   2. live.u を ?GB-base（10GB 以上）の /opt へ写し、". U -i live.u"^M（カーネル（linux-image 等）・GRUB・shim・casper・インストーラ等は -i が除くので、記録はそのままでかまいません）
   3. NVIDIA の GPU なら "sudo apt-get install -y --no-install-recommends nvidia-driver-615-open"^M（-i は -d と違い、描画の側を入れない）
@@ -234,6 +274,9 @@ Ubuntu 26.10 では展開に約 8.1GB 要り（-s の「= 〜KB」）、8GB の 
 ⑦ /opt/*.u㊿ : ⑲パッケージの一覧（DEBIAN.u・BASE.u・?GB-rescue.u 等）㊿#
 ⑦/opt/U.log_日付㊿ : ⑲メッセージ㊿#
 ⑦/opt/U_update.log㊿ : ⑲-u の区切りごとの経過時間㊿#
+⑦/opt/RAM-*-base.lz4㊿ : ⑲RAMDISK へ展開する土台㊿#
+⑦/opt/RAM-*-loader.img㊿ : ⑲GRUB が読む小さな initramfs（brd の読み込みと土台の展開）㊿#
+⑦/opt/RAM-*-vmlinuz㊿ : ⑲RAMDISK で使うカーネルの写し（土台の中のモジュールと版を合わせるため）㊿#
 ⑦/usr/local/bin/U㊿ : ⑲'. U' で読むもの（U.sh が作る）㊿#
 #
 関連項目⊥㊿#

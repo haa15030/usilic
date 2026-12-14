@@ -528,26 +528,23 @@ sudo mount /dev/disk/by-partlabel/debian /mnt && sudo cp /mnt/opt/U.sh /opt/U.sh
 続けて:
 
 ```key
-sudo bash /opt/U.sh
+sudo bash /opt/U.sh -u
 ```
 
-※最初の実行は、パッケージの一覧を記録する前に、*apt-get full-upgrade*で最新にし、古い配布のカーネルを外す(インストーラは最新にしないので、後の更新で新しいカーネルが入って2つになり、zfs-dkmsが2つ分ビルドし、場所も取っていた)。
-新しいカーネルが入った時は、最後に「Running 〜, newest 〜: reboot (into 〜) before '. U -u'.」と出るので、*sudo reboot*で新しいカーネルで起動し直してから次へ進む(古い方は`-u`の始めに外れる)。
+`RAM-*-base`(4GB・8GB)と4GB-rescue(usilicも入る)までを、問い無しで作る。
+カーネルはビルドせず、ディストリビューションのカーネルの`brd`モジュールでRAMDISKを作るので、STRAGEも要らない。
+仮想マシン(2スレッド)でDebian 14が約8分半、Ubuntu 26.10が約12分、`/`の使用は9〜10GB(2026-12-14)。
+「To boot 〜, type 'reboot'.」と出て終わるので、*sudo reboot*でRAMDISKの4GB-rescueが起動する。
+USBメモリへは、そのrescueの上で *. U -m sdX*(BIOSでもUEFIでも起動する)。
+
+※最初の実行(`-u`を付けて始めた時も)は、パッケージの一覧を記録する前に、*apt-get full-upgrade*で最新にし、古い配布のカーネルを外す(インストーラは最新にしないので、後の更新で新しいカーネルが入って2つになり、zfs-dkmsが2つ分ビルドし、場所も取っていた)。
+新しいカーネルが入った時は、最後に「Running 〜, newest 〜: reboot (into 〜) before '. U -u'.」と出る。
+`-u`を付けて始めた時は、土台は一番新しいカーネルで作られているので、やり直さなくてよい(`-u`を付けずに始めた時は、*sudo reboot*で起動し直してから *. U -u*)。
 動いているカーネルは外さないので、`-u`の始めと終わりでも、動いているものと一番新しいもの以外の配布のカーネルを外す(`apt-get autoremove`は1つ前のカーネルを残す決まりなので外れない)。
-終わりでは`apt-get clean`もして、STRAGEで作った土台を`/opt`へ移す空きを作る。
+終わりでは`apt-get clean`もして、`/opt`の空きを作る。
 
-```key
-. U -a
-```
-
-```key
-. U -u
-```
-
-(`-a`でSTRAGE(`storage`)を選ぶ。
-`-u`は、カーネル・`RAM-*-base`・4GB-rescue(usilicも入る)までを問い無しで作り、最後の「Reboot now?」に *y* でRAMDISKで起動する。
-USBメモリへは、そのrescueの上で *. U -m sdX*。
-時間・容量の目安とほかのオプションは`src/U_.txt`)
+デスクトップを選んで入れて保存する(`-d`)・名前を付けて保存する(`-s`)・カーネルを自分でビルドする(`-k`)時は、先に *. U -a* でSTRAGE(`storage`)を選ぶ。
+時間・容量の目安とほかのオプションは`src/U_.txt`。
 
 ※*sudo bash /opt/U.sh*は、`/usr/local/bin/U`(*. U 〜*の入口)を作る。
 *. U 〜*が動かすのは、`/usr/local/lib/usilic-py`のPython版(`-u`が`~/git/usilic/src/python`から入れる。
@@ -564,8 +561,9 @@ cd ~/git/usilic && git pull && sudo cp -r src/python/ush.py src/python/usilic.py
 
 ※STRAGEは、`-a`が`/etc/fstab`に`nofail`で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に`-a`をした時は`noauto`のままなので、*. U -a*でSTRAGEを選び直す)。
 
-※Ubuntuでは、4GBのRAMDISKに土台が収まらないので8GBだけになる。
-メモリが8GBより十分多い機械で行う。
+※この方式で確かめたのはDebian 14(testing)とUbuntu 26.10(2026-12-14、仮想マシン)。
+Debian 13のカーネルにも`brd`モジュールはあるが、まだ動かしていない。
+メモリは8GB以上で行う。
 
 ### 2. 3.〜6.をスクリプトで進める
 
