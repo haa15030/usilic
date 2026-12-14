@@ -2923,7 +2923,8 @@ _put_usilic() { # DEBIAN区画でビルドした usilic（~/.local）を RAMDISK
     fi
     for _i in $USILIC_TOOLS
     do
-        if [ ! "`_is_inst $_i`" ]; then
+        # 新しい版（Ubuntu 26.10 等）では p7zip-full は無く 7zip。起動のたびに入れ直そうとし、ネットが無いと 60秒待った
+        if [ ! "`_is_inst $_i`" ] && { [ "$_i" != "p7zip-full" ] || [ ! "`_is_inst 7zip`" ]; }; then
             _tools="$_tools $_i"
         fi
     done

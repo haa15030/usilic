@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1601. **U.sh: brd方式(項目1600)をUbuntu 26.10の仮想マシンで確かめた。rescueの起動のたびにp7zip-fullを入れ直そうとするのを直す(2026-12-14)**。
+   - 環境: VMware、BIOS、20GBのディスク、メモリ16GB、2スレッド、7.3.0-15-generic。入れたばかりのUbuntu Serverで、STRAGEは無し。
+   - 確かめたこと: `sudo bash /opt/U.sh -u`(シェル版→Python版)が12分3秒で最後まで動いた(8GBの土台2分19秒、4GBの土台50秒、usilic 8分3秒、4GB-rescue.img 36秒)。/の使用は9.5GB。4GB-rescueは3328596KB / RAMDISK 3764096KB。
+   - 起動: RAM-7.3.0-15-generic+4gb-base → 4GB-rescue(76秒、失敗したサービス無し、Xfce・usilic・fcitx5)。`. U -n`で8GB-base(/は7.3GB)とNONE-KERNELも。2回目の-uは22秒(作り直さない)。
+   - 直したこと: Ubuntu 26.10にはp7zip-fullが無く(7zip)、-rが起動のたびに「p7zip-full -> install」をしていた。ネットが無いと、つながるのを60秒まで待つ。7zipがあればよいことに。直した後の起動では出ない。
+   - 未確認: -d・-s・-k(STRAGEの区画が要る)、-m(15GBのディスクが要る)、UEFI、TORAM、nvidia・ZFSのある機械。Debianは全部。
+
 1600. **U.sh: Debian・Ubuntuの-uも、カーネルを組み立てずに(brd、2026-12-14)**。直接のユーザー判断(「なんとbrdが初耳なのでそれで行こう」「ubuntuもbrdで大丈夫ならRAMDISKはすべてそれにして」「TEMPLATEって必要？」)。Arch・Fedora・openSUSE(項目1581・1591・1597)と同じく、配布のカーネルのbrd(モジュール)を、読み込み用のinitramfsの中で起動オプションu_gb=の大きさで読み込む。**実機ではまだ動かしていない。**
    - 先に調べたこと(配布のパッケージを開いて): Debian 13の6.12.117、Ubuntu 26.04の7.0.0-48、26.10の7.3.0-15は、どれもCONFIG_BLK_DEV_RAM=mでbrd.koがある。LEGACY_PTYSは無効(旧C版のSHELLは動かない)。モジュールは圧縮済みで99MB・158MB・160MB。
    - -u(Python版のupdate.py・kernel.py): apt-get full-upgrade → BASE.uへ戻す → 今のルートから直に、8GB(EXTRA_GB)と4GBの土台(RAM-版+?gb-base.lz4)を作る → 4GB-rescue。TEMPLATE-*-base.gzは作らない(カーネルごとにモジュールを足し替えるためのもので、カーネルが1つなら要らない)。STRAGEが無くても/optで作る。カーネルは/opt/RAM-版-vmlinuzへ写す。GRUBが土台を直に読む「(GRUB)」の項目は無い。

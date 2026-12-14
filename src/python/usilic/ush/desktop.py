@@ -334,8 +334,10 @@ def put_usilic(env, log, option, out):
         system.run(['chown', '-R', '%s:%s' % (user, user), home + '/.config/autostart'])
     if env.on_other:  # rescueには-uが道具もライブラリも入れてある(項目1593)
         return
-    tools = [t for t in env.conf('USILIC_TOOLS', '').split()
-             if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', t])]
+    def have(package):
+        return 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', package])
+    # 新しい版(Ubuntu 26.10等)ではp7zip-fullは無く7zip。起動のたびに入れ直そうとし、ネットが無いと60秒待った(項目1601)
+    tools = [t for t in env.conf('USILIC_TOOLS', '').split() if not have(t) and not (t == 'p7zip-full' and have('7zip'))]
     libs = '=> not found' in system.output(['ldd', binary])
     if tools or libs:
         wait_online(env)
