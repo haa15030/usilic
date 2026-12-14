@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1616. **U.sh: Ubuntu 26.04の4GB-rescueで、coreutilsがuutilsに戻らないように(2026-12-15)**
+   - **症状**: `-u`の始めにGNU版(`coreutils-from-gnu`)へ替えたのに、できた4GB-rescueと、終わった後のSSDのrootがuutils(Rust版)になっていた。rescueで`. U -a`とすると、また入れ替えが走った。
+   - **原因**: Ubuntu 26.04の`build-essential`は`coreutils-from-uutils`に依存し、`tools/setup-debian.sh`が入れた時にGNU版が外れた。
+   - **直し**: GNU版の時は`build-essential`の代わりに`g++`と`make`を入れる(`tools/setup-debian.sh`)。Ubuntuの`RESCUE_DEV_PURGE`も`g++`に(`src/U.sh`)。uutilsのままのUbuntuとDebianは今までどおり。
+   - **ついで**: 無くて当たり前の時にも出ていた「nvidia.ko: not built」「zfs.ko: not built」を出さないようにした(`kernel.py`)。NVIDIAはドライバのパッケージが入っている時だけ見る。ZFSはUbuntuのカーネルに付いてくる`ubuntu/dkms/zfs`も見る。
+   - **確かめたこと**: 仮想マシンのUbuntu 26.04.1で`-u`をやり直し、rescueが`running`、`ls`がGNU版、`modprobe zfs`・Xfceへのログイン・usilicの起動。test_ush 57件。「not built」の方は、`-u`が動かすPython版が1回前のものなので、実機の`-u`ではまだ見ていない。
+
 1615. **BUILDの手順を、128GBのSSDに7つのOSを入れる形に書き直した(2026-12-15)**
    - **依頼**: 直接のユーザー依頼(実機のSSDの前に、VirtualBoxの仮想ディスクで入れてみて、動いた通りに手順を直す)。
    - **試したもの**: UEFIの仮想マシン(4スレッド、メモリ8GB、119GiB)に、Debian 13 → Fedora 45 → openSUSE Tumbleweed → Arch → Gentoo → FreeBSD 16.0-CURRENT → Ubuntu 26.04.1 LTSの順に入れた。区画は10個(OSは14G、GentooとFreeBSDは10G、残り約28GがZFSの`storage`)。

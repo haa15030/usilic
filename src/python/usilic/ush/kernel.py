@@ -350,7 +350,8 @@ def zfs_module(env, log, module, out):
     system = env.system
     dkms_dir = '/lib/modules/%s/updates/dkms' % module
     if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'zfs-dkms']) or \
-            any(n.startswith('zfs.ko') for n in system.listdir(dkms_dir) + system.listdir('/lib/modules/%s/kernel/zfs' % module)):
+            any(n.startswith('zfs.ko') for n in system.listdir(dkms_dir) + system.listdir('/lib/modules/%s/kernel/zfs' % module)
+                + system.listdir('/lib/modules/%s/ubuntu/dkms/zfs' % module)):  # Ubuntu 26.04の配布のカーネルに付いてくる分
         return
     if system.is_mountpoint('/usr/src'):  # nvidia_moduleと同じ(Linuxのソースのtmpfsがdkmsの元を隠す)
         out('umount /usr/src')
@@ -368,7 +369,9 @@ def zfs_module(env, log, module, out):
 def nvidia_module(env, log, module, out):
     """_nvidia_module(): 作ったカーネル向けにdkmsで純正ドライバのモジュールを組み立てる(RAM-*-base.gzへ/lib/modulesごと写る)。"""
     system = env.system
-    if not env.conf('NVIDIA_LIST', '') or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'dkms']):
+    # dkmsではなくNVIDIA_LISTの先頭(nvidia-*dkms*)で見る: GPUが無い機械でも、ZFS(zfs-dkms)だけでdkmsは入る
+    if not env.conf('NVIDIA_LIST', '') or 'ok installed' not in system.output(
+            ['dpkg-query', '-W', '-f=${Status}', env.conf('NVIDIA_LIST', '').split()[0]]):
         return
     # Debianの?GB(rescue)のカーネルはnouveauのまま(2026-11-27、直接のユーザー判断。他は空きに余裕がある)。rescueには
     # 描画の側(nvidia-driver、約360MB)が入らず、nvidiaではXがmodesetting(glamorをMesaで加速できない)になって、ログインも

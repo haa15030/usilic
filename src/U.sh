@@ -19,7 +19,7 @@ readonly SETUP_OPT="--gpu=none"
 
 # --- -u で usilic をビルドした後に外す、ビルドにだけ要るパッケージ（4GBのRAMDISKに収めるため）
 # usilicが使うライブラリ（libSDL2等）は残す。rescue上でもビルドするなら ""
-readonly RESCUE_DEV_PURGE="build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev"
+RESCUE_DEV_PURGE="build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev"
 
 # --- -s・-u のイメージ（?GB-*.img）に入れないもの（/ からの相対、* 可）
 # usilic は ~/.local に入っていて、rescue ではビルドしないのでリポジトリ（.git とビルドの中間ファイルで1GB近く）は要らない
@@ -527,6 +527,9 @@ if [ "$ON_UBUNTU" ]; then
     # mv・cp・ls 等を GNU 版（coreutils-from-gnu）に。Ubuntu 25.10 からの既定は Rust で書き直した uutils（coreutils-from-uutils）で、
     # 端のケースが GNU と違う（「mv /home/.」を断らず /home/home ができた）。U.sh は GNU の動きを前提に書いてある。uutils のままなら ""
     readonly GNU_COREUTILS=y
+    # 26.04 の build-essential は uutils に依存し、入れると GNU 版が外れるので、代わりに g++ と make を使う
+    # （tools/setup-debian.sh も同じ。make は dkms も使うので外さない）
+    RESCUE_DEV_PURGE="${RESCUE_DEV_PURGE/build-essential/g++}"
     readonly NETPLAN_NM=/etc/netplan/90-U-network-manager.yaml
     readonly NETPLAN_ETHER=/etc/netplan/91-U-ethernet.yaml # どの有線（e*）でも DHCP で（_netplan_ether）
     # Z390UD・RTX3050（GA107）で、nouveau では DP の音が鳴らなかった（Ubuntu 26.10 の live、Debian 13 の 6.12 でも。純正なら鳴った）。
@@ -623,7 +626,7 @@ if [ "$ON_UBUNTU" ]; then
 else
     ZFS_LIST="zfs-dkms zfsutils-linux linux-headers-amd64 gcc make libc6-dev"
 fi
-readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST RESCUE_IMG_PURGE RESCUE_NVIDIA RESCUE_IMG_ONLY
+readonly RESCUE_LIST RESCUE_LIST_NOREC RESCUE_LIST_X RESCUE_DEV_PURGE BASE_LIST JP_LIST NVIDIA_LIST NVIDIA_NOUVEAU_FW NVIDIA_DESKTOP RESCUE_KERNEL_DEV ZFS_LIST RESCUE_IMG_PURGE RESCUE_NVIDIA RESCUE_IMG_ONLY
 
 _on_line() { # 現在のネット接続状態（readonly の $ON_LINE は起動時の値のまま）
     ip a | grep 'inet ' | grep global

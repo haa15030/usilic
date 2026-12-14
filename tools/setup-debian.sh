@@ -152,7 +152,14 @@ fi
 apt-get update || die "apt-get update に失敗しました"
 # firefox: DebianはESR(firefox-esr)。Ubuntuのfirefoxはsnapを入れる中継ぎのパッケージ。
 if [ "$distro" = debian ]; then firefox=firefox-esr; else firefox=firefox; fi
-apt_install git build-essential pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash \
+# build-essential: Ubuntu 26.04のものはuutils(coreutils-from-uutils)に依存し、U.shが入れたGNU版のcoreutilsを外してしまう。
+# GNU版の時は、usilicのビルドに要るg++とmakeだけを入れる。
+if dpkg-query -W -f='${Status}' coreutils-from-gnu 2>/dev/null | grep -q '^install ok installed$'; then
+  compiler="g++ make"
+else
+  compiler=build-essential
+fi
+apt_install git $compiler pkg-config libncurses-dev libsdl2-dev libsdl2-ttf-dev sudo bash \
   xdg-utils python3 python3-venv pciutils locales man-db \
   xorg xfce4 xfce4-terminal xfce4-screenshooter lightdm lightdm-gtk-greeter dbus-x11 dbus-user-session \
   fonts-ipafont fonts-noto-cjk fonts-dejavu \
