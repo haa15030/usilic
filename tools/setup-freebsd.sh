@@ -251,6 +251,19 @@ if [ -n "$module" ]; then
     die "/dev/dri/card0 がありません(ドライバが働いていません。dmesg | tail を見てください)"
   fi
 fi
+# GPUのドライバの無い時(仮想マシン等)、UEFIで起動しているとXは自分ではscfb(UEFIの画面をそのまま使う)を選べず
+# 「Cannot run in framebuffer mode」で止まるので、装置の場所を書いて指定する(2026-12-15、VirtualBoxで実際に)。
+gpuconf=/usr/local/etc/X11/xorg.conf.d/gpu.conf
+if [ "$gpu" = none ] && [ "$(sysctl -n machdep.bootmethod 2>/dev/null)" = UEFI ] && [ ! -f "$gpuconf" ]; then
+  bus=$(pciconf -l | sed -n 's/^vgapci[0-9]*@pci[0-9]*:\([0-9]*:[0-9]*:[0-9]*\):.*/\1/p' | head -1)
+  if [ -n "$bus" ]; then
+    mkdir -p "${gpuconf%/*}"
+    printf 'Section "Device"\n    Identifier "gpu"\n    Driver "scfb"\n    BusID "PCI:%s"\nEndSection\n' "$bus" > "$gpuconf"
+    echo "Xがscfbを使うように $gpuconf を作りました(PCI:$bus)"
+  fi
+elif [ "$gpu" != none ] && grep -q '"scfb"' "$gpuconf" 2>/dev/null; then
+  rm -f "$gpuconf"  # GPUのあるマシンへ付け替えた時
+fi
 
 # ---------------------------------------------------------------- 3. 起動するもの・sudo・キーボード
 say "3. dbus・lightdm・音声、sudo、キーボード"

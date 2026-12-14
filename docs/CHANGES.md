@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1614. **setup-freebsd.sh: GPUの無いUEFIのマシン(仮想マシン等)でもXが起動するように(2026-12-15)**
+   - 128GBのリハーサルの続き。FreeBSD 16.0-CURRENT(memstick、2026-10-27の版)を、手順書(docs/BUILD.mdのFreeBSDの章)のとおりに、VirtualBoxのUEFIの仮想マシンのp9(zroot)・p10(storage)へ入れた。`zpool create`からのコピペは1行も直さずに通り、setup-freebsd.shは9分59秒。
+   - 再起動するとXが「Cannot run in framebuffer mode. Please specify busIDs」で止まり、ログイン画面が出なかった。GPUが`none`で、UEFIで起動している時は、`xorg.conf.d/gpu.conf`に`scfb`と装置の場所(BusID)を書く。後でGPUのあるマシンへ付け替えて実行し直した時は消す。
+   - 手順書の`/dev/gpt/EFI`は、途中で入れたインストーラが区画の名前を「EFI System Partition」に変えるので無くなっていた。FATの名前の`/dev/msdosfs/EFI`にする(項目1615の手順書の直しで)。
+   - 確かめたこと: Xfceへのログイン、usilicの起動、storageの自動のマウント。`poweroff`は、書き出し(All buffers synced)の後の電源を切る所で止まった(仮想マシンの電源を切った。実機では未確認)。
+
 1613. **usilic: Gentooでビルドと最初の起動が通るように(2026-12-15)**
    - 128GBのリハーサルの続き。Gentoo(systemd、gentoo-kernel-bin 6.18.67、UEFI、区画10G)を、できるだけバイナリのパッケージ(getbinpkg)で入れた。Xfce一式はdesktop/systemdのプロファイルで312個のうち300個がバイナリ、14分、usilicまで入れて`/`は8.5G。U.shのrescueは無し(対応はDebian・Ubuntu・Arch・Fedora・openSUSE)。
    - Makefile: ncursesのterminfo(tinfo)が別のライブラリの所では`cur_term`が見つからずリンクできなかった。pkg-configが`-ltinfo`を挙げる時は足す。
