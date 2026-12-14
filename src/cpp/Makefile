@@ -36,6 +36,9 @@ CXXFLAGS ?= -std=c++17 $(OPTFLAGS) -Wall -Wextra -Wno-missing-field-initializers
 # Linux's linker understands, so this is gated on uname rather than
 # added unconditionally.
 LDLIBS   ?= -lncurses $(SDL_LIBS)
+# terminfoのライブラリ(tinfo)がncursesと分かれている所(Gentoo等)では、cur_termのために-ltinfoも要る
+# (2026-12-15、docs/CHANGES.md項目1613)。Debian等はlibncurses.soがリンカのスクリプトで、足しても同じ。
+LDLIBS += $(filter -ltinfo,$(shell pkg-config --libs ncurses 2>/dev/null))
 ifeq ($(shell uname), Darwin)
 LDLIBS += -framework CoreText -framework CoreFoundation -framework Cocoa -framework Carbon
 # 2026-08-24 fix (docs/CHANGES.md item 419): a real user report on an

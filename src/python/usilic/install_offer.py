@@ -1,6 +1,6 @@
 """起動時の、足りないプログラムのインストールの案内(C++のmain.cppのofferGroffInstallOnce())。
 
-groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、LinuxはDebian系がapt・Fedoraがdnf・Archがpacman・openSUSEがzypper)と、-gの既定のフォント(IPAゴシック、
+groff・mg・info・7-Zip・w3m等(macOSはMacPortsのport、FreeBSDはpkg、LinuxはDebian系がapt・Fedoraがdnf・Archがpacman・openSUSEがzypper・Gentooがemerge)と、-gの既定のフォント(IPAゴシック、
 LinuxはNoto CJKも)のうち、見つからないものをSHELLで入れる。
 
 案内はインストールを確認なしで実行するので、起動のたびには実行しない(C++の項目1213)。実行するのは最初の起動と、
@@ -36,6 +36,9 @@ LINUX_NAMES = {
     'pacman': {'info': 'texinfo', 'p7zip-full': '7zip', 'fonts-noto-cjk': 'noto-fonts-cjk',
                'fonts-ipafont': 'otf-ipafont'},
     'zypper': {'p7zip-full': '7zip', 'fonts-noto-cjk': 'vlgothic-fonts', 'fonts-ipafont': 'ipa-gothic-fonts'},
+    # texinfo・w3mは別の分類にも同じ名前があるので、分類から書く(項目1613)
+    'emerge': {'info': 'sys-apps/texinfo', 'w3m': 'www-client/w3m', 'p7zip-full': '7zip', 'fonts-noto-cjk': 'noto-cjk',
+               'fonts-ipafont': 'ja-ipafonts'},
 }
 
 # Noto CJKの置き場所(Debian・Ubuntu、Arch、Fedora、openSUSE)
@@ -48,9 +51,9 @@ NOTO_CJK_FILES = ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
 
 def linux_packager():
     """Linuxのパッケージ管理: apt-getがあればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman
-    (Arch)、zypperがあればzypper(openSUSE、項目1597)。どれも無ければapt(今まで通り)。"""
+    (Arch)、zypperがあればzypper(openSUSE、項目1597)、emergeがあればemerge(Gentoo、項目1613)。どれも無ければapt(今まで通り)。"""
     for command, name in (('apt-get', 'apt'), ('dnf', 'dnf'), ('pacman', 'pacman'),
-                          ('zypper', 'zypper')):
+                          ('zypper', 'zypper'), ('emerge', 'emerge')):
         if find_executable(command, include_package_defaults=False):
             return name
     return 'apt'
@@ -157,6 +160,8 @@ def install_command_for(packages):
         return 'sudo pacman -S --needed --noconfirm ' + ' '.join(packages)
     if packager == 'zypper':
         return 'sudo zypper --non-interactive install ' + ' '.join(packages)
+    if packager == 'emerge':  # --noreplace: 入っているものは入れ直さない。--getbinpkg: できるだけバイナリで
+        return 'sudo emerge --noreplace --getbinpkg ' + ' '.join(packages)
     return 'sudo apt install -y ' + ' '.join(packages)
 
 

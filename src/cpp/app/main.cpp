@@ -427,6 +427,13 @@ std::string resolveGuiFontPath(std::optional<TerminalAppearance> appearance = st
     std::ifstream probe(path, std::ios::binary);
     if (probe.good()) return path;
   }
+#ifndef _WIN32
+  // フォントの置き場所は配布によって違う(Gentooは/usr/share/fonts/dejavu/等)ので、最後にfontconfigに聞く。無いと
+  // -gが端末版に替わっていた(2026-12-15、docs/CHANGES.md項目1613)。
+  fm::ChildProcess::Result match =
+      fm::ChildProcess::run({"fc-match", "-f", "%{file}", "DejaVu Sans Mono,Liberation Mono,monospace"});
+  if (match.ok && !match.output.empty() && std::ifstream(match.output, std::ios::binary).good()) return match.output;
+#endif
   return {};
 }
 
@@ -2370,12 +2377,13 @@ std::string findExecutableIn(const std::string &name, bool includeHomebrewDefaul
 std::string findExecutable(const std::string &name) { return findExecutableIn(name, true); }
 
 // Linuxのパッケージ管理(2026-12-12、直接のユーザー依頼"pacmanとdnfに対応させて"、docs/CHANGES.md項目1574): apt-getが
-// あればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman(Arch)、zypperがあればzypper(openSUSE、項目1597)。どれも無ければapt(今まで通り)。
+// あればapt(Debian・Ubuntu)、無くてdnfがあればdnf(Fedora)、pacmanがあればpacman(Arch)、zypperがあればzypper(openSUSE、項目1597)、
+// emergeがあればemerge(Gentoo、項目1613)。どれも無ければapt(今まで通り)。
 // MSYS2のpacmanはLinuxの分岐に来ないので関係しない。
 [[maybe_unused]] std::string linuxPackager() {
   static const std::string cached = [] {
     for (const auto &[command, name] : {std::pair<const char *, const char *>{"apt-get", "apt"}, {"dnf", "dnf"},
-                                        {"pacman", "pacman"}, {"zypper", "zypper"}})
+                                        {"pacman", "pacman"}, {"zypper", "zypper"}, {"emerge", "emerge"}})
       if (!findExecutable(command).empty()) return std::string(name);
     return std::string("apt");
   }();
@@ -2395,6 +2403,12 @@ std::string findExecutable(const std::string &name) { return findExecutableIn(na
         {"fonts-ipafont", "otf-ipafont"}}},
       {"zypper",
        {{"p7zip-full", "7zip"}, {"fonts-noto-cjk", "vlgothic-fonts"}, {"fonts-ipafont", "ipa-gothic-fonts"}}},
+      {"emerge",  // texinfo・w3mは別の分類にも同じ名前があるので、分類から書く
+       {{"info", "sys-apps/texinfo"},
+        {"w3m", "www-client/w3m"},
+        {"p7zip-full", "7zip"},
+        {"fonts-noto-cjk", "noto-cjk"},
+        {"fonts-ipafont", "ja-ipafonts"}}},
   };
   auto packager = names.find(linuxPackager());
   if (packager == names.end()) return debianName;
@@ -2600,6 +2614,7 @@ void offerGroffInstallOnce(fm::Application &app, const std::string &usilicDir, b
     if (linuxPackager() == "dnf") return "sudo dnf install -y --skip-unavailable" + packages;
     if (linuxPackager() == "pacman") return "sudo pacman -S --needed --noconfirm" + packages;
     if (linuxPackager() == "zypper") return "sudo zypper --non-interactive install" + packages;
+    if (linuxPackager() == "emerge") return "sudo emerge --noreplace --getbinpkg" + packages;
     return "sudo apt install -y" + packages;  // -y: aptの確認(Y/n)を省く(2026-09-27)
 #endif
   };

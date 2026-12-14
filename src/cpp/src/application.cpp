@@ -22571,10 +22571,13 @@ void Application::stopShellBanner() {
 
 bool Application::offerShellCommand(const std::string &commandLine, std::function<std::string()> followUp,
                                     int retries) {
+  // SHELLを起こす前の番号と比べる。bashの準備が速いと最初のプロンプトがensureShellActive()の中で済み、その後の番号と
+  // 比べていたので、次のプロンプトを待ち続けて実行されなかった(2026-12-15、Gentooの最初の起動、docs/CHANGES.md項目1613)。
+  int generation = shell_.promptGeneration();
   if (!ensureShellActive()) return false;
   shell_.commandLine().setText(commandLine);
   shell_.redrawPromptRow();
-  if (followUp) shellOffer_ = ShellOffer{std::move(followUp), commandLine, shell_.promptGeneration(), retries};
+  if (followUp) shellOffer_ = ShellOffer{std::move(followUp), commandLine, generation, retries};
   else shellOffer_.reset();
   return true;
 }
