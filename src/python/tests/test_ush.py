@@ -47,6 +47,8 @@ class UshTest(unittest.TestCase):
         self.assertEqual(ram_title(titles, 8), 'RAM-7.3.5+8gb-base')            # -kのカーネルが先
         self.assertEqual(ram_title(titles, 4), 'RAM-7.3.0-15-generic+4gb-base')
         self.assertEqual(ram_title(titles, 16), '')
+        titles = ['RAM-7.3.8+8gb-base', 'RAM-7.3.8+deb14-amd64+8gb-base']        # Debianの配布のカーネルにも「+」がある
+        self.assertEqual(ram_title(titles, 8), 'RAM-7.3.8+8gb-base')
 
     def test_purge_old_kernels(self):  # 2026-12-11: 動いているものと一番新しいもの以外の配布のカーネルを外す
         from usilic.ush.env import Env

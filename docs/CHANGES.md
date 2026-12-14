@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1605. **U.sh(Python版): Debianの配布のカーネルを-kのものと取り違えない(2026-12-14)**。項目1603のram_title()は、版だけの名前(7.3.5+8gb)を-kのカーネルとしたが、Debianの配布のカーネルは「7.3.8+deb14-amd64」で「+」が入るので、これも-kのものに見えた(-kのカーネルと両方ある時に、選び方が元のまま)。「版+?gb」だけに。
+   - Debian 14(testing)のVMで試す前に、パッケージを調べて分かったこと(動かしてはいない): カーネルは7.3.8で、BLK_DEV_RAM=m・brd.ko.xzあり(brd方式が使える)、LEGACY_PTYSは無し。linux-image-*は中身がlinux-binary-*(/usr/lib/modules/版/vmlinuz)・linux-modules-*・linux-base-*(config)に分かれた。起動用イメージの依存はdracutが先(13まではinitramfs-tools)。p7zip-fullは無く7zip(項目1601で対応済み)。
+   - 確かめる所: /boot/vmlinuz-版ができるか、configが/bootに無い時の-k。
+
 1604. **U.sh: Ubuntuの-mのUSBがBIOS・UEFIの両方で起動した。UEFIのGRUBの「error: no such module」を消す(2026-12-14)**。
    - 確かめたこと: 項目1602・1603の-mで作った15GBのディスクだけをつないで、BIOSとUEFI(セキュアブート無し)のどちらでも4GB-rescueの画面まで。失敗したサービス無し。`. U -n`・`. U -v`も動く。14Gの/は-kのカーネル込みで12G使用、空き1.9G。
    - 直したこと(直接のユーザー報告「GRUBの冒頭で error:no soch module」): UEFIの時だけRAM-*の項目で`rmmod tpm`をする(initrdをTPMに記録しようとして「out of memory」になるため)。-mのUSBのGRUBのように、はじめからtpmが入っていないと、このエラーが出る(害は無い)。先に`insmod tpm`をしてから外す。Python版とシェル版の両方。前に作った項目も、次の-uで書き直す。ユーザーがUEFIで起動し直して、消えたのを確認。

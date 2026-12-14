@@ -293,11 +293,11 @@ def entry_titles(system, root):
 
 
 def ram_title(titles, gb):
-    """titlesの中の、gbのRAMDISKの項目(RAM-*+?gb-base)。-kのカーネル(版だけ「7.3.5」。配布のは「7.3.0-15-generic」等)が
+    """titlesの中の、gbのRAMDISKの項目(RAM-*+?gb-base)。-kのカーネル(版だけ「7.3.5」。配布のは「7.3.0-15-generic」「7.3.8+deb14-amd64」等)が
     あればそれ(わざわざ組み立てたものなので。項目1603)、無ければ最後のもの。1つも無ければ''。"""
     import re
     found = [t for t in titles if re.match(r'^RAM-.*\+%dgb-base$' % gb, t)]
-    own = [t for t in found if re.match(r'^RAM-[0-9.]+\+', t)]
+    own = [t for t in found if re.match(r'^RAM-[0-9.]+\+[0-9]+gb-base$', t)]
     return (own or found or [''])[-1]
 
 
