@@ -397,6 +397,21 @@ def with_candidate(system, packages):
     return ok
 
 
+def base_u(env, log, option, out):
+    """Arch・Fedora・openSUSEの-u: BASE.uが無ければ、入れたばかりの状態の記録(DEBIAN.u、最初の実行が書く)をBASE.uにする。
+    Debianの-uがDEBIAN.uへ戻してからBASE.uを作るのと同じ(前は「. U -o BASE.u」を手で先にしないと止まった、項目1610)。"""
+    system = env.system
+    if system.exists('/opt/BASE.u'):
+        return True
+    text = system.read_text('/opt/DEBIAN.u')
+    if not text:
+        log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
+        return False
+    out('cp /opt/DEBIAN.u /opt/BASE.u')
+    system.write_text('/opt/BASE.u', text, 0o444)
+    return True
+
+
 def output_u(env, log, args, out, backup=False):
     """_output_u(): 「-o 名前」記録を書く(「.」はホスト名.u)、「-o 名前 -p」(-p 名前)戻す、「-o 名前 -i」(-i 名前)足す。
     戻した・足した後は、その後の記録をcurrent.uに。backup(利用者の-o)なら、DEBIAN区画の/optの同じ名前を名前.u.bakへ。"""

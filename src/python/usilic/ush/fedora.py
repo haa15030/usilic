@@ -13,7 +13,7 @@ import re
 
 from .arch import RAM_CMDLINE, base_image, custom_entries, rescue_image
 from .kernel import DRACUT_U_BASE_OMIT, U_BASE_DIR, Lap, dracut_u_base
-from .packages import output_u, purge_to
+from .packages import base_u, output_u, purge_to
 from .rescue import display_manager, restore_ssd
 
 # ?GB-rescueに足すもの(DebianのRESCUE_LIST「gparted gdisk」・RESCUE_LIST_NOREC「emacs-nox」のFedoraの名前)。弱い依存は
@@ -120,8 +120,7 @@ def update_base_rpm(env, log, option, ask, out):
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
         return False
-    if not system.exists('/opt/BASE.u'):
-        log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
+    if not base_u(env, log, option, out):
         return False
     from .desktop import has_desktop, text_screen
     from .save import rescue_exclude

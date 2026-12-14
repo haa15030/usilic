@@ -3893,6 +3893,28 @@ _list_mnt_no() { # -v: -f でマウントした /mnt/番号 の素性と中身
     done
 }
 
+_other_usilic_py() { # Arch・Fedora・openSUSE: 入れたばかりの時に Python 版の U.sh を用意する（2026-12-14、docs/CHANGES.md 項目1610）。
+    # Debian・Ubuntu と同じ「sudo bash /opt/U.sh -u」で始められるように。最小構成の Fedora には git も tar も無い
+    local _src=/home/$USR/git/usilic/src/python
+
+    if ! command -v git > /dev/null 2>&1 || ! command -v python3 > /dev/null 2>&1 || ! command -v tar > /dev/null 2>&1; then
+        case "$DEBIAN" in
+            arch) pacman -S --needed --noconfirm git python tar ;;
+            fedora) dnf install -y git python3 tar ;;
+            opensuse) zypper --non-interactive install git python3 tar ;;
+        esac
+    fi
+    if [ ! -d /home/$USR/git/usilic ]; then
+        echo "git clone https://github.com/haa15030/usilic.git /home/$USR/git/usilic"
+        su $USR -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'
+    fi
+    if [ -f $_src/ush.py ]; then
+        echo "$_src -> /usr/local/lib/usilic-py"
+        mkdir -p /usr/local/lib/usilic-py
+        cp -r $_src/ush.py $_src/usilic.py $_src/usilic /usr/local/lib/usilic-py/
+    fi
+}
+
 _get_usilic_repo() { # usilic のリポジトリ（~/git/usilic）を取る・新しくする
     local _home=`getent passwd "$USR" | cut -d: -f6`
 
@@ -5102,6 +5124,9 @@ EOF
 	echo "SH=$SH" >> /opt/U.opt
     fi
     if [ "$DEBIAN" = "arch" ] || [ "$DEBIAN" = "fedora" ] || [ "$DEBIAN" = "opensuse" ]; then # Arch・Fedora・openSUSE は Python 版だけ（docs/CHANGES.md 項目1578・1589・1597。pacman・dnf・zypper はそちら）
+	if [ ! -f /usr/local/lib/usilic-py/ush.py ] || ! command -v python3 > /dev/null 2>&1; then
+	    _other_usilic_py
+	fi
 	if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
 	    python3 /usr/local/lib/usilic-py/ush.py $1 $2 $3 $4 $5 $6 $7 $8 $9
 	else

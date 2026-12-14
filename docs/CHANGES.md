@@ -33408,6 +33408,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1610. **U.sh: Arch・Fedora・openSUSEでも「sudo bash /opt/U.sh -u」の1行で始められるように(2026-12-14)**
+   - 128GBの仮想ディスクのリハーサル(mpiのVirtualBox、UEFI、メモリ8GB)で、最小構成で入れたばかりのFedora 45で見つけた。Python版のU.shを手で写さないと「supported only by the Python version」で止まり、写しても「/opt/BASE.u: not exist」で止まった(Debianは自動)。最小構成のFedoraにはgitもtarも無い。
+   - U.shの`_other_usilic_py`: ush.pyかpython3が無ければ、git・python3・tarを入れ(pacman・dnf・zypper)、~/git/usilicが無ければcloneし、src/pythonを/usr/local/lib/usilic-pyへ写す。
+   - packages.`base_u`: BASE.uが無ければ、入れたばかりの状態の記録(DEBIAN.u)をBASE.uにする(Debianの-uがDEBIAN.uへ戻してから作るのと同じ意味)。
+   - 確かめたこと: Fedora 45で`-u`(9分18秒)・4GB-rescueの起動(空き488MB、失敗したサービス0)・Xfceのログイン・usilicの自動起動。git cloneの所は、リポジトリが非公開なので先に写しておいて確かめた。test_ush 57件OK。
+   - 同じリハーサルで**Debian 13.8(カーネル6.12.121)もbrd方式で動いた**: `-u` 8分35秒、4GB-rescueの起動(空き324MB、失敗0)、Xfce・usilicとも。メモリ8GBで足りる。
+
 1609. **手順書(`src/BUILD_.txt`・`src/U_.txt`)をbrd方式に(2026-12-14)**
    - ユーザーの依頼: 「順書をbrd方式に直してほしい」。項目1600からDebian・Ubuntuの`-u`はカーネルをビルドしないのに、手順書は前の方式(STRAGEを選ぶ→カーネルを2つビルド→1時間12分)のままだった。
    - `BUILD_.txt`「rescue-USB(U.sh)も作る時」: `sudo bash /opt/U.sh -u`の1つで済む。STRAGEは`-d`・`-s`・`-k`の時だけ。「Ubuntuは8GBだけ」は無くした(4GB-rescueも動く)。BUILD.md・BUILD.htmlを作り直した。

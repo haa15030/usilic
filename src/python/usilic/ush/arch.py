@@ -12,7 +12,7 @@ RAMDISKで起動すると、土台の中のrc.local(rc-local.service)がush.py -
 import re
 
 from .fs import fs
-from .packages import output_u, pacman_clean, purge_to
+from .packages import base_u, output_u, pacman_clean, purge_to
 from .rescue import clean, display_manager, install_command, restore_ssd, setup_environment
 
 U_BASE_DIR = '/etc/u-base'
@@ -233,8 +233,7 @@ def update_base_arch(env, log, option, ask, out):
     if not env.on_none:
         log.add('%s: Not on a NONE-KERNEL.' % option)
         return False
-    if not system.exists('/opt/BASE.u'):
-        log.add("%s: /opt/BASE.u: not exist ('. U -o BASE.u' first, right after the installation)." % option)
+    if not base_u(env, log, option, out):
         return False
     from .desktop import has_desktop, text_screen
     had_desktop, dm = has_desktop(env), display_manager(system)

@@ -428,6 +428,17 @@ class UshTest(unittest.TestCase):
         run(system, '-r')
         self.assertNotIn(['timedatectl', 'set-local-rtc', '0'], system.calls)   # SSDの上では何もしない
 
+    def test_base_u_from_debian_u(self):  # 項目1610: Arch・Fedora・openSUSEの-uも、BASE.uを手で作らずに始められる
+        from usilic.ush.env import Env
+        from usilic.ush.packages import base_u
+        system = fake(files={'/opt/DEBIAN.u': 'bash\n'})
+        self.assertTrue(base_u(Env(system), ush_main.Log(), '-u', lambda text: None))
+        self.assertEqual(system.files['/opt/BASE.u'], 'bash\n')
+        system.files['/opt/DEBIAN.u'] = 'bash\nxfce4\n'   # あるものは変えない
+        self.assertTrue(base_u(Env(system), ush_main.Log(), '-u', lambda text: None))
+        self.assertEqual(system.files['/opt/BASE.u'], 'bash\n')
+        self.assertFalse(base_u(Env(fake(files={})), ush_main.Log(), '-u', lambda text: None))
+
     def test_put_commands(self):  # 項目1599: U.shを一度も通らなくても(-mのUSBで起動)、. Uとusilic-pyができる
         import os
         from usilic.ush.env import Env
