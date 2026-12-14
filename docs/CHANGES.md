@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1611. **U.sh: openSUSE Tumbleweedでも-uが通るように、Python版のU.shを-uのたびに写す(2026-12-14)**
+   - 128GBのリハーサルの続き。Tumbleweed(スナップショット20261210、カーネル7.3.8、UEFI、ブートローダーは既定のSystemd Bootから「GRUB2 for EFI」に変えた)。
+   - setup-debian.sh: Tumbleweedには`dbus-1-x11`が無くなり、`dbus-launch`は`dbus-1-daemon`に入っている。Leapは今までどおり`dbus-1-x11`。
+   - **Arch・Fedora・openSUSEでは、Python版のU.sh(/usr/local/lib/usilic-py)が最初の1回しか写されず、リポジトリを新しくしても古いまま動いていた**(Debian・Ubuntuは-uのたびに写している)。`_other_usilic_py`を-uのたびに呼び、git pullして写す。
+   - rescueを作れなかった時も、経過の表(U_update.log)に「4GB-rescue.img」と出ていた。「failed」を付ける。
+   - rescueの`/`の空きが83MBしか無かったので、openSUSEでは、YaST・ruby・NotoSerifCJKも入れない(IPAの明朝がある)。
+   - 確かめたこと: `-u`(1回目のrescueまで9分56秒、作り直しは控えの圧縮があるので13分6秒)・4GB-rescueの起動(空き83MB→219MB、失敗したサービス0)・Xfceのログイン・usilic。test_ush 57件OK。Leapでの確かめ直しはまだ。
+
 1610. **U.sh: Arch・Fedora・openSUSEでも「sudo bash /opt/U.sh -u」の1行で始められるように(2026-12-14)**
    - 128GBの仮想ディスクのリハーサル(mpiのVirtualBox、UEFI、メモリ8GB)で、最小構成で入れたばかりのFedora 45で見つけた。Python版のU.shを手で写さないと「supported only by the Python version」で止まり、写しても「/opt/BASE.u: not exist」で止まった(Debianは自動)。最小構成のFedoraにはgitもtarも無い。
    - U.shの`_other_usilic_py`: ush.pyかpython3が無ければ、git・python3・tarを入れ(pacman・dnf・zypper)、~/git/usilicが無ければcloneし、src/pythonを/usr/local/lib/usilic-pyへ写す。

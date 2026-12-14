@@ -110,13 +110,15 @@ if [ "$distro" = fedora ]; then
 elif [ "$distro" = opensuse ]; then
   # 推奨は入れない(U.sh -uの4GBのRAMDISKに収めるため)。libSDL2〜は、ビルドの後で-develを外しても残るように。
   # xfce4-power-manager-plugin・xfce4-notifydは、openSUSEのパネルの設定に入っていて、無いと「プラグインのロード失敗」が出る。
+  # dbus-launch(lightdmのセッションが使う)は、Leapではdbus-1-x11、Tumbleweedではdbus-1-daemonに入っている
+  case "$ID" in *leap*) dbus=dbus-1-x11 ;; *) dbus=dbus-1-daemon ;; esac
   # 終了コードの100〜103は知らせるだけのもの(102は「再起動が要る」等)
   zypper --non-interactive install --no-recommends --auto-agree-with-licenses \
     git gcc-c++ make pkgconf-pkg-config ncurses-devel \
     sdl2-compat-devel SDL2_ttf-devel libSDL2-2_0-0 libSDL2_ttf-2_0-0 sudo bash xdg-utils python3 pciutils man glibc-locale \
     xorg-x11-server xinit xf86-input-libinput Mesa-dri xkeyboard-config setxkbmap xmodmap \
     xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings thunar xfce4-terminal xfce4-screenshooter polkit-gnome \
-    xfce4-power-manager xfce4-power-manager-plugin xfce4-notifyd lightdm lightdm-gtk-greeter dbus-1-x11 \
+    xfce4-power-manager xfce4-power-manager-plugin xfce4-notifyd lightdm lightdm-gtk-greeter $dbus \
     ipa-gothic-fonts vlgothic-fonts google-noto-sans-jp-fonts dejavu-fonts \
     fcitx5 fcitx5-mozc fcitx5-configtool fcitx5-gtk3 fcitx5-qt6 \
     groff-full mg info w3m unzip 7zip MozillaFirefox MozillaFirefox-translations-common \

@@ -159,7 +159,7 @@ def update_base_rpm(env, log, option, ask, out):
         out("grub2-set-default '%s'" % base)
         system.run(['grub2-set-default', base])
         ok = rescue_image(env, log, option, gb, out, rescue)
-        lap('%dGB-rescue.img' % gb, out)
+        lap('%dGB-rescue.img%s' % (gb, '' if ok else ' failed'), out)
     restore_ssd(env, log, had_desktop, dm, out)
     lap('done', out)
     if graphical or (ok and not had_desktop):

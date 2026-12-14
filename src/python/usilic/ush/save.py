@@ -54,6 +54,8 @@ OTHER_EXCLUDE = ('usr/include/*', 'usr/lib/*.a', 'usr/lib64/*.a', 'usr/share/gir
 # データセンター用のネットワーク)、日本語で入れると付いてくる辞書(edict・jmdict、ibusの絵文字。入力はfcitx5)
 SUSE_EXCLUDE = ('usr/lib64/gcc/*', 'usr/lib/firmware/qcom/*', 'usr/lib/firmware/mellanox/*', 'usr/lib/firmware/mrvl/prestera/*',
                 'usr/share/edict/*', 'usr/share/ibus/dicts/*',
+                # YaSTとそれだけが使うruby、Notoの明朝(IPAの明朝がある)。Tumbleweedのrescueの空きが83MBしか無かった(項目1611)
+                'usr/lib64/ruby/*', 'usr/lib64/YaST2/*', 'usr/share/YaST2/*', 'usr/share/fonts/*/NotoSerifCJK*',
                 # 翻訳331MB・ロケール239MBは全部の言語の分なので、ほぼ日本語と英語だけに([!jel]*の形は、duのシェルでもtarでも使える)
                 'usr/share/locale/[!jel]*', 'usr/share/locale/e[!n]*', 'usr/share/locale/l[!o]*',
                 'usr/lib/locale/[!jeC]*', 'usr/lib/locale/e[!n]*', 'usr/lib/locale/en_[!U]*')

@@ -3893,7 +3893,7 @@ _list_mnt_no() { # -v: -f でマウントした /mnt/番号 の素性と中身
     done
 }
 
-_other_usilic_py() { # Arch・Fedora・openSUSE: 入れたばかりの時に Python 版の U.sh を用意する（2026-12-14、docs/CHANGES.md 項目1610）。
+_other_usilic_py() { # Arch・Fedora・openSUSE: Python 版の U.sh を用意する（入れたばかりの時と、-u のたび。2026-12-14、docs/CHANGES.md 項目1610・1611）。
     # Debian・Ubuntu と同じ「sudo bash /opt/U.sh -u」で始められるように。最小構成の Fedora には git も tar も無い
     local _src=/home/$USR/git/usilic/src/python
 
@@ -3907,9 +3907,12 @@ _other_usilic_py() { # Arch・Fedora・openSUSE: 入れたばかりの時に Pyt
     if [ ! -d /home/$USR/git/usilic ]; then
         echo "git clone https://github.com/haa15030/usilic.git /home/$USR/git/usilic"
         su $USR -c 'git clone https://github.com/haa15030/usilic.git ~/git/usilic'
+    elif [ -d /home/$USR/git/usilic/.git ]; then # 2 回目からの -u: リポジトリの新しいものに（下で毎回写す。項目1611）
+        su $USR -c 'cd ~/git/usilic && git pull --ff-only'
     fi
-    if [ -f $_src/ush.py ]; then
+    if [ -f $_src/ush.py ] && [ -f $_src/usilic/ush/data/rc.local ]; then
         echo "$_src -> /usr/local/lib/usilic-py"
+        rm -rf /usr/local/lib/usilic-py
         mkdir -p /usr/local/lib/usilic-py
         cp -r $_src/ush.py $_src/usilic.py $_src/usilic /usr/local/lib/usilic-py/
     fi
@@ -5124,7 +5127,7 @@ EOF
 	echo "SH=$SH" >> /opt/U.opt
     fi
     if [ "$DEBIAN" = "arch" ] || [ "$DEBIAN" = "fedora" ] || [ "$DEBIAN" = "opensuse" ]; then # Arch・Fedora・openSUSE は Python 版だけ（docs/CHANGES.md 項目1578・1589・1597。pacman・dnf・zypper はそちら）
-	if [ ! -f /usr/local/lib/usilic-py/ush.py ] || ! command -v python3 > /dev/null 2>&1; then
+	if [ "$1" = "-u" ] || [ ! -f /usr/local/lib/usilic-py/ush.py ] || ! command -v python3 > /dev/null 2>&1; then
 	    _other_usilic_py
 	fi
 	if [ -f /usr/local/lib/usilic-py/ush.py ] && command -v python3 > /dev/null 2>&1; then
