@@ -56,7 +56,7 @@ def prepare(env, log, option, out):
     system = env.system
     if in_chroot(system):
         out('U.sh: in chroot (kernel %s, hostname %s). Please run it outside the chroot.'
-            % (env.uname, system.output(['hostname']).strip()))
+            % (env.uname, system.output(['uname', '-n']).strip()))
         raise InChroot()
     put_commands(env, out)
     if not system.exists('/opt/U.opt'):

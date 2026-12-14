@@ -177,7 +177,7 @@ def save_host(env, log, option, args, out):
     name = args[0] if args else ''
     dot = args[1] if len(args) > 1 else ''
     work = args[2] if len(args) > 2 else ''
-    hostname = system.output(['hostname']).strip()
+    hostname = system.output(['uname', '-n']).strip()
     gb = env.ramdisk_gb
     rescue = '%dGB-rescue' % gb
     if hostname.endswith('GB-base') and name == '.':

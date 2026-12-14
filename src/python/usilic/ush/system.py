@@ -265,7 +265,7 @@ class FakeSystem(System):
         name = argv[0]
         if ' '.join(argv) in self.results:
             return self.results[' '.join(argv)]
-        if name == 'hostname':
+        if argv == ['uname', '-n']:
             return 0, self.hostname + '\n'
         if name == 'dpkg' and argv[1:2] == ['--get-selections']:
             return 0, ''.join('%s\t\t\t\tinstall\n' % p for p in self.packages)

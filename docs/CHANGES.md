@@ -33408,6 +33408,10 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1612. **U.sh: hostnameコマンドの無いArchでも、記録に名前が出るように(2026-12-15)**
+   - 128GBのリハーサルの続き。pacstrapで入れた最小のArch(カーネル7.3.8、UEFI)で、`sudo bash /opt/U.sh -u`が**1回で通った**(7分6秒。git・python3もU.shが入れた)。4GB-rescueの起動(空き370MB、失敗したサービス0)・Xfceのログイン・usilicともOK。
+   - U_update.logの見出しのホスト名の所が「[Errno 2] No such file or directory: 'hostname'」になっていた(hostnameはinetutilsで、-uの途中で入る)。Python版は`uname -n`で見る。test_ush 57件OK。
+
 1611. **U.sh: openSUSE Tumbleweedでも-uが通るように、Python版のU.shを-uのたびに写す(2026-12-14)**
    - 128GBのリハーサルの続き。Tumbleweed(スナップショット20261210、カーネル7.3.8、UEFI、ブートローダーは既定のSystemd Bootから「GRUB2 for EFI」に変えた)。
    - setup-debian.sh: Tumbleweedには`dbus-1-x11`が無くなり、`dbus-launch`は`dbus-1-daemon`に入っている。Leapは今までどおり`dbus-1-x11`。

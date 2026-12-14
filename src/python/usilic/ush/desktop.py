@@ -518,7 +518,7 @@ def desktop_select(env, log, option, ask, out):
         return
     gb = env.conf('EXTRA_GB', '') or str(env.rescue_gb * 2)
     gb = int(gb) if gb.isdigit() else env.rescue_gb * 2
-    hostname = system.output(['hostname']).strip()
+    hostname = system.output(['uname', '-n']).strip()
     if not env.on_ramdisk or 'GB-' not in hostname or env.ramdisk_gb < gb:
         log.add("%s: Please boot %dGB-base (RAM-*+%dgb-base, '. U -n'; %dGB is too small for a desktop)."
                 % (option, gb, gb, env.rescue_gb))

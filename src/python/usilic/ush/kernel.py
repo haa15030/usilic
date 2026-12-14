@@ -31,7 +31,7 @@ class Lap:
         strage = system.output(['findmnt', '-no', 'SOURCE,FSTYPE', '--target', env.strage or env.mnt_debian])
         system.append_text('/opt/U_update.log', '\n=== U.sh %s %s %s (%s, %s threads, %dGB, BUILD_IMG_GB=%s, STRAGE=%s) ===\n'
                            'time      +lap     total    step\n'
-                           % (option, time.strftime('%Y-%m-%d %H:%M:%S'), system.output(['hostname']).strip(), cpu,
+                           % (option, time.strftime('%Y-%m-%d %H:%M:%S'), system.output(['uname', '-n']).strip(), cpu,
                               system.output(['nproc']).strip(), env.mem_total_gb, env.conf('BUILD_IMG_GB', ''),
                               (strage.splitlines() or [''])[0].strip()))
 

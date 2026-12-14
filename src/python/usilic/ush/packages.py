@@ -93,7 +93,7 @@ def write_record(env, log, name, lines, out, option='-o'):
         log.add('%s: /opt/%s: already exist.' % (option, name))
         return
     if name == '.':
-        name = system.output(['hostname']).strip() + '.u'
+        name = system.output(['uname', '-n']).strip() + '.u'
     elif not name.endswith('.u'):
         name += '.u'
     text = ''.join(l + '\n' for l in lines)
@@ -111,7 +111,7 @@ def _u_bak(env, log, name, out):
     from .fs import fs
     system = env.system
     if name == '.':
-        name = system.output(['hostname']).strip() + '.u'
+        name = system.output(['uname', '-n']).strip() + '.u'
     elif not name.endswith('.u'):
         name += '.u'
     directory = '/opt'
