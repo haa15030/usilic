@@ -33408,6 +33408,16 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1627. **U.sh: `-k`にもKERNEL_Kの印を付ける。`-k`の.debは今作ったものだけを移す(Python版も)(2026-12-15)**
+   - 直接のユーザー依頼。項目1625で気づいたこと: `bash /opt/U.sh -k`(シェル版)は`KERNEL_K=`の印を付けず、`.deb`を`/opt`へ移しても`-u`が使わなかった。`. U -k`はPython版が動くので付いていた。
+   - U.shの`kernel_remake`: `_compile`が済んだら、その大きさを`KERNEL_K=`に足す。前の印は残し、小さい順に並べる。書く先は`/opt/U.opt`と、RAMDISKならSSDの`/opt/U.opt`。最後に使い方を出す(Python版と同じ)。
+   - U.shの`_compile`: `make`が失敗して`linux-image-*.deb`ができなかった時は、印を付けずに止める。シェル版は`make`が失敗しても最後まで進んでいた。
+   - **移す`.deb`**: 試すと、NONE-KERNELで`-k 8`をした時に、SSDの`/opt`に入れ替えて置いた`+4gb`の`.deb`までSTRAGEへ移っていた。`mv /opt/*.deb`だったため。NONE-KERNELでは`/opt`がSSDなので、`usilic_*.deb`も移ってしまう。今作ったもの(`linux-*+?gb_*.deb`、`linux-libc-dev_*.deb`、`linux-upstream_*`)だけを移すようにした(U.sh・Python版)。
+   - 確かめ(usilic128、NONE-KERNEL)
+     - 印を`KERNEL_K="4"`にして`bash /opt/U.sh -k 8 /`をすると、`"4 8"`になり、使い方の一行も出た。
+     - 直した後にもう一度`-k 8`をすると、SSDの`/opt`の`+4gb`の`.deb`は残り、`+8gb`の分だけがSTRAGEへ移った。
+   - 気づいたこと(未対応): 作り直すたびに、前の版の`.deb`(1組約115MB)がSTRAGEに残っていく。
+
 1626. **BUILD: macOSのCommand Line Toolsの更新に、名前を`softwareupdate --list`で確かめる手順を足した(2026-12-15)**
    - ユーザーがまっさらなSequoiaでusilicを入れている途中で、Big Surの例(`Command Line Tools for Xcode-13.2`)のSequoiaでの名前を尋ねた。
    - Sequoia 15.7.8のmpiには26.3が入っていて、`softwareupdate --list`にCommand Line Toolsの更新は出なかった。

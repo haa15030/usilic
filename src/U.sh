@@ -1417,15 +1417,23 @@ EOF
     echo "make bindeb-pkg INSTALL_MOD_STRIP=1 DPKG_FLAGS=-d O=../build/ LOCALVERSION=$_new_version"
     make bindeb-pkg INSTALL_MOD_STRIP=1 DPKG_FLAGS=-d O=../build/ LOCALVERSION=$_new_version
     _lap "linux-image-*$_new_version .deb"
+    if [ ! "`ls /opt/linux-image-*${_new_version}_*.deb 2>/dev/null`" ]; then # make が失敗した（印を付けない）
+	echo "$1: linux-image-*${_new_version}_*.deb: not created. : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+	_fs $LINENO umount $OPT_BUILD
+	_fs $LINENO umount $MNT_DEBIAN
+	return 1
+    fi
     # .deb は STRAGE へ置く（2026-12-15。SSD の /opt に置くと、-u が配布のカーネルの分と両方の土台を作り、Ubuntu の /（14G）が
-    # 99% になった。使う時は SSD の /opt へ移す）
+    # 99% になった。使う時は SSD の /opt へ移す）。移すのは今作ったものだけ（NONE-KERNEL では /opt は SSD で、*.deb だと
+    # 入れ替えて使っている他の大きさのカーネルや usilic_*.deb まで移した）
+    local _debs="/opt/linux-*${_new_version}_*.deb /opt/linux-libc-dev_*.deb /opt/linux-upstream_*"
     if [ "$mnt_strage" ] && [ "$mnt_strage" != "$MNT_DEBIAN" ]; then
 	mkdir -p $strage_opt
-	echo "mv /opt/*.deb /opt/linux-upstream* $strage_opt"
-	mv /opt/*.deb /opt/linux-upstream* $strage_opt
+	echo "mv $_debs $strage_opt"
+	mv $_debs $strage_opt
     elif [ ! -L $MNT_DEBIAN ]; then
-	echo "mv /opt/*.deb /opt/linux-upstream* $MNT_DEBIAN/opt"
-	mv /opt/*.deb /opt/linux-upstream* $MNT_DEBIAN/opt
+	echo "mv $_debs $MNT_DEBIAN/opt"
+	mv $_debs $MNT_DEBIAN/opt
     fi
     _fs $LINENO umount $OPT_BUILD
     _fs $LINENO umount $MNT_DEBIAN
@@ -3105,7 +3113,37 @@ kernel_remake() { # -k)
         return
     fi
     _is_inst openssl +
-    _compile $1 $2 $3 $4
+    if ! _compile $1 $2 $3 $4; then
+        return
+    fi
+    # 印（KERNEL_K=、Python 版の kernel_remake と同じ）。-u は、印のある大きさで .deb が SSD の /opt にあるカーネルの土台を作り、
+    # その大きさでは配布のカーネルの土台を作らない（2026-12-15。前は印を付けず、/opt へ移しても使われなかった）
+    local _gb="" _marks _f
+    if [ "$2" = "." ]; then
+        _gb=$RAMDISK_GB
+    elif expr "$2" : "[0-9][0-9]*$" > /dev/null; then
+        _gb=$2
+    fi
+    if [ ! "$_gb" ]; then
+        return
+    fi
+    _marks=`(sed -n 's/^KERNEL_K="*\([^"]*\)"*$/\1/p' /opt/U.opt; echo $_gb) | tr ' ' '\n' | grep . | sort -nu | tr '\n' ' ' | sed -e 's/ $//'`
+    if [ "$ON_RAMDISK" ]; then
+        _fs $LINENO mount $MNT_DEBIAN
+    fi
+    for _f in /opt/U.opt `[ "$ON_RAMDISK" ] && echo $MNT_DEBIAN/opt/U.opt`
+    do
+        grep -v '^KERNEL_K=' $_f > /tmp/opt.$TMP_LABEL 2>/dev/null
+        echo "KERNEL_K=\"$_marks\"" >> /tmp/opt.$TMP_LABEL
+        cat /tmp/opt.$TMP_LABEL > $_f
+    done
+    rm -f /tmp/opt.$TMP_LABEL
+    echo "KERNEL_K=\"$_marks\" -> /opt/U.opt"
+    if [ "$mnt_strage" ] && [ "$mnt_strage" != "$MNT_DEBIAN" ]; then
+        echo "To use this kernel instead of the distribution's for ${_gb}GB: 'mv $strage_opt/linux-*+${_gb}gb_*.deb /opt' on the NONE-KERNEL (SSD) and '. U -u'."
+    else
+        echo "To make 'RAM-*+${_gb}gb-base' with this kernel: '. U -u' on the NONE-KERNEL."
+    fi
 }
 
 _entry_titles() { # $1/etc/grub.d/40_custom の起動項目名（1行に1つ）

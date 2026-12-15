@@ -284,9 +284,12 @@ def compile_kernel(env, log, option, args, out, lap):
     # Ubuntuの/(14G)が99%になった。使う時はSSDの/optへ移すと、-uがその大きさの配布のカーネルの代わりに使う(base_targets)
     store = store_dir(env)
     if store != '/opt':
-        out('mv /opt/*.deb /opt/linux-upstream* %s' % store)
+        # 今作ったものだけ(NONE-KERNELでは/optはSSDで、*.debだと入れ替えて使っている他の大きさのカーネルや
+        # usilic_*.debまで移した、2026-12-15)
+        debs = '/opt/linux-*%s_*.deb /opt/linux-libc-dev_*.deb /opt/linux-upstream_*' % local
+        out('mv %s %s' % (debs, store))
         system.makedirs(store)
-        system.shell('mv /opt/*.deb /opt/linux-upstream* %s' % store)
+        system.shell('mv %s %s' % (debs, store))
     fs(env, log, 'umount', opt_build)
     fs(env, log, 'umount', env.mnt_debian)
     return True
