@@ -1164,6 +1164,23 @@ _mount_build_img() { # ビルド用イメージ（$BUILD.img）はSTRAGEにだ�
     _fs $LINENO mount -o loop $strage_opt/$BUILD.img $OPT_BUILD
 }
 
+_mount_source_img() { # 8GB より小さい RAMDISK（4GB-base）では、ソース（/usr/src）を tmpfs ではなく STRAGE の ${BUILD}_SRC.img に置く。
+    # RAMDISK とソースの tmpfs で、メモリ 8GB のマシンの空きが 1GB 足らずになり、-j1 でも cc1 が OOM で落ちた（2026-12-15）
+    local _img=$strage_opt/${BUILD}_SRC.img _kb=0 _want_kb=$((${SRC_IMG_GB:-3}*1000*1000))
+
+    [ -f $_img ] && _kb=$((`ls -l $_img | awk '{print $5}'`/1000))
+    if [ "$_kb" -lt "$_want_kb" ]; then
+	rm -f $_img
+	echo "truncate -s $((_want_kb*1000)) $_img"
+	truncate -s $((_want_kb*1000)) $_img
+	echo "mkfs.ext4 -q $_img"
+	mkfs.ext4 -q $_img
+    fi
+    _fs $LINENO umount /usr/src # 前の -k の tmpfs
+    echo "mount -o loop $_img /usr/src"
+    _fs $LINENO mount -o loop $_img /usr/src
+}
+
 # --- -u の区切りごとの経過時間（/opt/U_update.log、マニュアルの目安用。動きには関わらない）
 LAP_START=""
 LAP_PREV=""
@@ -1239,6 +1256,11 @@ _compile() {
     if [ "`gcc -print-prog-name=cc1 2>/dev/null`" = cc1 ]; then
 	apt-get install -y --reinstall -o 'Dpkg::Options::=--path-exclude=/usr/share/doc/*' `grep -lE '^(/usr)?/lib(exec)?/gcc/.' /var/lib/dpkg/info/*.list | sed -e 's|.*/||' -e 's|\.list$||'`
     fi
+    local _src_on_strage=""
+    if [ "$ON_RAMDISK" ] && [ "$RAMDISK_GB" -lt 8 ]; then
+	_src_on_strage=1
+	_mount_source_img
+    fi
     #_19)　buildイメージ位置（の相違による新規コンパイルを回避）を固定化するためloopデバイスとしてマウント
     if [ ! -e /usr/src/$LINUX_SOURCE ] || [ ! "`_is_inst make`" ]; then
 	apt update
@@ -1250,10 +1272,12 @@ _compile() {
 	if [ ! -e /usr/src/$LINUX_SOURCE ]; then
 	    echo "cd /usr"
 	    cd /usr
-	    echo "umount /usr/src"
-	    _fs $LINENO umount /usr/src
+	    if [ ! "$_src_on_strage" ]; then
+		echo "umount /usr/src"
+		_fs $LINENO umount /usr/src
+	    fi
 	    if [ "$ON_UBUNTU" ]; then
-		if [ "$MEM_TOTAL_GB" -ge 8 ]; then
+		if [ "$MEM_TOTAL_GB" -ge 8 ] && [ ! "$_src_on_strage" ]; then
 		    echo "mount -t tmpfs -o size=2200000K /dev/shm /usr/src"
 		    _fs $LINENO mount -t tmpfs -o size=2200000K /dev/shm /usr/src
 		fi
@@ -1270,8 +1294,10 @@ _compile() {
 		tar xfj ../$LINUX_SOURCE.tar.bz2
 		rm ../$LINUX_SOURCE.tar.bz2
 	    elif [ "$ON_RAMDISK" ] || [ "$ON_WSL" ] || ( [ "$ON_NONE" ] && [ "$MEM_TOTAL_GB" -ge 8 ] ); then
-		echo "mount -t tmpfs -o size=2200000K /dev/shm /usr/src" # Debian 13（6.12）では 1600000K では不足
-		_fs $LINENO mount -t tmpfs -o size=2200000K /dev/shm /usr/src
+		if [ ! "$_src_on_strage" ]; then
+		    echo "mount -t tmpfs -o size=2200000K /dev/shm /usr/src" # Debian 13（6.12）では 1600000K では不足
+		    _fs $LINENO mount -t tmpfs -o size=2200000K /dev/shm /usr/src
+		fi
 		if [ "`dpkg -l | grep linux-source 2>/dev/null`" ]; then
 		    echo "dpkg --purge linux-source linux-source-$KERNEL_VERSION linux-config-$KERNEL_VERSION"
 		    dpkg --purge linux-source linux-source-$KERNEL_VERSION linux-config-$KERNEL_VERSION

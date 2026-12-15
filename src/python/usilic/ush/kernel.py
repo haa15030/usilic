@@ -1,7 +1,7 @@
 """-k(kernel_remake・_compile)と、-uが使うカーネル・RAMの土台(_update_base・_ram_entry・_correct_uuid・経過時間)。
 
 カーネルはSTRAGEの$BUILD.img(ビルド用イメージ、ループで/opt/buildへ)の中でビルドする。ソースは/usr/srcへ(メモリが
-あればtmpfs)。U.shと同じ手順。
+あればtmpfs、4GB-baseではSTRAGEの$BUILD_SRC.img)。U.shと同じ手順。
 """
 import re
 import time
@@ -74,6 +74,30 @@ def mount_build_img(env, log, out):
     fs(env, log, 'mount', '-o', 'loop', image, opt_build)
 
 
+def source_on_strage(env):
+    """ソース(/usr/src)をtmpfsではなくSTRAGEのイメージに置くか。8GBより小さいRAMDISK(4GB-base)では、RAMDISKとソースのtmpfsで
+    メモリ8GBのマシンの空きが1GB足らずになり、-j1でもcc1(ice_common.c、850MB)がOOMで落ちた(2026-12-15)。"""
+    return bool(env.on_ramdisk) and env.ramdisk_gb < 8
+
+
+def mount_source_img(env, log, out):
+    """STRAGEの$BUILD_SRC.img(SRC_IMG_GB、3GB)を/usr/srcへ。中身(展開したソース)は次の-kでも使い回す。"""
+    system = env.system
+    image = build_image(env)[:-len('.img')] + '_SRC.img'
+    want_kb = int(env.conf('SRC_IMG_GB', '3') or 3) * 1000 * 1000
+    listing = system.output(['ls', '-l', image]).split()
+    size_kb = int(listing[4]) // 1000 if len(listing) > 4 and listing[4].isdigit() else 0
+    if size_kb < want_kb:
+        system.run(['rm', '-f', image])
+        out('truncate -s %d %s' % (want_kb * 1000, image))
+        system.run(['truncate', '-s', str(want_kb * 1000), image])
+        out('mkfs.ext4 -q ' + image)
+        system.run(['mkfs.ext4', '-q', image])
+    fs(env, log, 'umount', '/usr/src')  # 前の-kのtmpfs
+    out('mount -o loop %s /usr/src' % image)
+    fs(env, log, 'mount', '-o', 'loop', image, '/usr/src')
+
+
 def make_jobs(system):
     """makeを同時に動かす数(9まで)。1つに約600MBとして、今の空きメモリ(MemAvailable)から決める。メモリ8GBの4GB-baseでは、
     RAMDISKとソースのtmpfsで空きが約1GBになり、-j9ではcc1がOOMで止められた(2026-12-15)。"""
@@ -129,6 +153,9 @@ def compile_kernel(env, log, option, args, out, lap):
     out(command)  # 長い(ビルドに要るものを入れる)ので、出たものをその場で出す(エラーは後で見るのでファイルへ)
     system.stream(['sh', '-c', '%s 2>%s' % (command, errors)], out)
     restore_gcc(env, out)
+    on_strage = source_on_strage(env)
+    if on_strage:
+        mount_source_img(env, log, out)
     src = '/usr/src/' + source
     if not system.exists(src) or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'make']):
         system.stream(['apt-get', 'update'], out)
@@ -141,10 +168,11 @@ def compile_kernel(env, log, option, args, out, lap):
             log.add(message)
             system.stream(['dpkg', '--purge'] + purge, out)
         if not system.exists(src):
-            fs(env, log, 'umount', '/usr/src')
+            if not on_strage:
+                fs(env, log, 'umount', '/usr/src')
             installed = 'linux-source' in system.output(['dpkg', '-l'])
             if env.on_ubuntu:
-                if env.mem_total_gb >= 8:
+                if env.mem_total_gb >= 8 and not on_strage:
                     out('mount -t tmpfs -o size=2200000K /dev/shm /usr/src')
                     fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=2200000K', '/dev/shm', '/usr/src')
                 if installed:
@@ -154,8 +182,9 @@ def compile_kernel(env, log, option, args, out, lap):
                 system.shell('mv %s/%s.tar.bz2 .. && tar xfj ../%s.tar.bz2 && rm ../%s.tar.bz2'
                              % (source, source, source, source), cwd='/usr/src')
             elif env.on_ramdisk or env.on_wsl or (env.on_none and env.mem_total_gb >= 8):
-                out('mount -t tmpfs -o size=2200000K /dev/shm /usr/src')  # Debian 13(6.12)では1600000Kでは不足
-                fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=2200000K', '/dev/shm', '/usr/src')
+                if not on_strage:
+                    out('mount -t tmpfs -o size=2200000K /dev/shm /usr/src')  # Debian 13(6.12)では1600000Kでは不足
+                    fs(env, log, 'mount', '-t', 'tmpfs', '-o', 'size=2200000K', '/dev/shm', '/usr/src')
                 if installed:
                     system.stream(['dpkg', '--purge', 'linux-source', source, 'linux-config-' + version_name], out)
                 system.stream(['apt-get', 'install', '-y', 'linux-source'], out)

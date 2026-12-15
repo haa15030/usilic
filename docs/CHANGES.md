@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1621. **U.sh・src/python: 4GB-baseの`-k`は、カーネルのソースをSTRAGEに置く(2026-12-15)**
+   - 項目1620のとおり、メモリ8GBのマシンの4GB-baseでは、ソースをtmpfsの`/usr/src`(約1.7GB)に置くと、空きが1GB足らずになった。並列1つでもcc1がOOMで落ちた。
+   - 8GBより小さいRAMDISKの上の`-k`では、STRAGEの`$BUILD_SRC.img`(`SRC_IMG_GB`、既定3GB、ext4)をループで`/usr/src`に付け、そこへソースを展開する(Python版`source_on_strage`・`mount_source_img`、U.shの`_mount_source_img`)。前の`-k`のtmpfsが残っていれば外す。中身は次の`-k`でも使い回す。
+   - メモリ8GBの仮想マシンの4GB-baseで`. U -k 4`をやり直した。空きは約2.2GB(並列3つ)で、一番少ない時で約540MB。`linux-image-7.0.14+4gb`ができ、`KERNEL_K="4 8"`になった。前の失敗したビルドの途中の物が`/opt/build`に残っていたので、かかった時間(11:17〜11:55)は最初からの値ではない。
+   - U_.txtの`-k`の節と、STRAGEの大きさの表にも書いた。
+
 1620. **U_.txt: 4GB-baseの`-k 4`はメモリ8GBのマシンではできない、と書いた。Ubuntu 26.04のKDE-Plasmaの大きさも(2026-12-15)**
    - 項目1619で直した後に、メモリ8GBの仮想マシンの4GB-baseで`. U -k 4`を並列1つで試した。約2時間でOOMになった。
      - RAMDISK(約2.9GB)・tmpfsの`/usr/src`(約1.7GB)・`/var`がメモリに乗り、空きが1GB足らずだった。

@@ -104,6 +104,7 @@ NVIDIA の無い仮想マシンの Xfce では、?GB-名前.img が Debian 14 �
 ⑦         LXDE㊿ : ⑲4.67GB・5.43GB／（無し）㊿#
 ⑦   GNOME_live㊿ : ⑲（無し）／8.14GB・8.40GB（-i で入れた「お試し」の GNOME）㊿#
 ⑦ BUILD_*.img㊿ : ⑲7.00GB／7.00GB（-k を使った時だけ）㊿#
+⑦BUILD_*_SRC.img㊿ : ⑲3.00GB／3.00GB（4GB-base で -k を使った時だけ）㊿#
 ⑦         合計㊿ : ⑲img.debian 57.1GB／img.ubuntu 65.9GB㊿#
 #
 ⑧Debian 13 は、どのデスクトップも 8GB の RAMDISK（使えるのは約 7.59GB）に収まります（一番大きい KDE-Plasma で約 92%）。
@@ -173,8 +174,9 @@ ZFS のモジュールが無ければ、一覧に出ません。#
 そのまま Enter で、既定の値になります。
 設定の画面を Esc Esc で抜けるとビルドが始まり、仮想マシンで、2 スレッドなら約 1 時間 50 分、4 スレッドなら約 1 時間 10 分かかりました。
 足す設定は KERNEL_ENABLE、外す設定は KERNEL_DISABLE です。
-4GB-base の ". U -k 4" は、メモリ 8GB のマシンではできません（2026-12-15、仮想マシン）。
-RAMDISK（約 2.9GB）と、ソースを置く /usr/src（約 1.7GB）・/var がメモリに乗るので、コンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
+4GB-base の ". U -k 4" では、ソース（/usr/src）をメモリ（tmpfs）ではなく、STRAGE の BUILD_*_SRC.img（3GB）に置きます。
+メモリに置くと、RAMDISK（約 2.9GB）とソース（約 1.7GB）・/var で、メモリ 8GB のマシンではコンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
+STRAGE に置くと空きは約 2.2GB になり、メモリ 8GB の仮想マシンで、並列 3 つでビルドできました（2026-12-15）。
 4GB-base は rescue 用に gcc の一部を外していますが、-k が入れ直します。
 メモリが足りない時は、-k は失敗して止まり、KERNEL_K に印を付けません。
 3. NONE-KERNEL で起動し、". U -u"^M とします。
