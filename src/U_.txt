@@ -174,6 +174,17 @@ ZFS のモジュールが無ければ、一覧に出ません。#
 そのまま Enter で、既定の値になります。
 設定の画面を Esc Esc で抜けるとビルドが始まり、仮想マシンで、2 スレッドなら約 1 時間 50 分、4 スレッドなら約 1 時間 10 分かかりました。
 足す設定は KERNEL_ENABLE、外す設定は KERNEL_DISABLE です。
+KERNEL_DISABLE で外すもの（既定、親を外すとその下も外れます）:#
+・古いもの: PCCARD ISDN ATM FDDI HIPPI ARCNET HAMRADIO CAN WAN IEEE802154 NFC FIREWIRE PARPORT#
+・無線 LAN（firmware も外している）: WLAN#
+・テレビ・カメラ: MEDIA_SUPPORT#
+・ノートパソコン・組み込みの音声（デスクトップの HD Audio は SND_HDA で残る）: SND_SOC SOUNDWIRE#
+・センサー・入力機器: IIO INPUT_JOYSTICK INPUT_TABLET INPUT_TOUCHSCREEN#
+・サーバーの NIC・HBA・InfiniBand: INFINIBAND NET_VENDOR_MELLANOX NET_VENDOR_CHELSIO NET_VENDOR_QLOGIC NET_VENDOR_CAVIUM NET_VENDOR_HUAWEI NET_VENDOR_PENSANDO NET_VENDOR_NETRONOME NET_DSA SCSI_QLA_FC SCSI_LPFC SCSI_BFA SCSI_QEDF FCOE#
+・そのほか: STAGING GREYBUS SURFACE_PLATFORMS CHROME_PLATFORMS USB_GADGET KUNIT RUNTIME_TESTING_MENU#
+配布のカーネル（Ubuntu 26.04 の 7.0.0-48-generic、linux-modules-extra 無し）と比べると（2026-12-15）、モジュールの数は 6,903 → 4,274（約 4 割減）、展開した大きさは約 694MB → 約 369MB（約半分）、vmlinuz は 17.4MB → 15.1MB です。
+ただし配布のカーネルのモジュールは zstd で圧縮して置かれ（153MB）、-k のカーネルは圧縮せずに置かれる（369MB）ので、/lib/modules と RAMDISK の中では -k のカーネルの方が大きくなります（CONFIG_MODULE_COMPRESS_ALL が無いと、make bindeb-pkg は圧縮しません）。
+RAM-*+8gb-base.lz4 は 995MB → 950MB で、ほとんど変わりません。
 4GB-base の ". U -k 4" では、ソース（/usr/src）をメモリ（tmpfs）ではなく、STRAGE の BUILD_*_SRC.img（3GB）に置きます。
 メモリに置くと、RAMDISK（約 2.9GB）とソース（約 1.7GB）・/var で、メモリ 8GB のマシンではコンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
 STRAGE に置くと空きは約 2.2GB になり、メモリ 8GB の仮想マシンで、並列 3 つでビルドできました（2026-12-15）。

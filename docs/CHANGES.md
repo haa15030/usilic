@@ -33408,6 +33408,17 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1623. **U_.txt: `-k`のカーネルで外す設定(KERNEL_DISABLE)の一覧と、配布のカーネルとの大きさの比べを載せた(2026-12-15)**
+   - 外す設定の一覧は`U.sh`にしか無かったので、分類して`U_.txt`の`-k`の節に載せた。
+   - Ubuntu 26.04の`7.0.0-48-generic`(linux-modules-extra無し)と、`-k`で作った`7.0.14+4gb`を比べた。
+     - モジュールの数: 6,903 → 4,274(約4割減)
+     - 展開した大きさ: 約694MB → 約369MB(約半分)
+     - vmlinuz: 17.4MB → 15.1MB
+   - ただし、配布のカーネルのモジュールはzstdで圧縮して置かれている(`.ko.zst`、153MB)。`-k`のカーネルは圧縮されずに置かれる(`.ko`、369MB)。そのため`/lib/modules`とRAMDISKの中では、`-k`のカーネルの方が大きい。
+     - 原因: 両方とも`CONFIG_MODULE_COMPRESS_ZSTD=y`だが、`CONFIG_MODULE_COMPRESS_ALL`が無い。Ubuntuは自分のパッケージ作りで圧縮しているが、`make bindeb-pkg`は圧縮しない。
+     - `RAM-*+8gb-base.lz4`は995MB → 950MBで、ほとんど変わらない。
+   - 直すなら、KERNEL_ENABLEに`MODULE_COMPRESS_ALL`を足す(未対応)。
+
 1622. **U_.txt: 4GB-baseで作った`+4gb`のカーネルで`-u`と起動を確かめた(2026-12-15)**
    - 項目1621で作った`linux-image-7.0.14+4gb`で、NONE-KERNELから`. U -u`をした(約15分)。`RAM-7.0.14+4gb-base.lz4`(877MB)と4GB-rescueができた。
    - `. U -n`の「4GB-base」は、自分でビルドしたカーネルの`RAM-7.0.14+4gb-base`を選ぶ。そこで起動すると、`running`で、ZFSのモジュールが読め、`/dev/ptyp0`(LEGACY_PTYS)もあった。`/`は3.6Gのうち1.6G、空きメモリは約3.2GB。
