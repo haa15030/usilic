@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1629. **-g: USILICGUIDEBUGのログに、最初の起動のフォントの切り替えとsetFont()の後のマスの大きさを書く(2026-12-15)**
+   - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった。=pb.pngで、mini・mpiの=pa.pngと比べて1マス9ドットが10ドットだった。
+   - ユーザーと確かめたこと
+     - pamとmpiで、同じフォント(`~/Library/Fonts/ipag.ttf`、18pt)の「M」と、ヒラギノ角ゴシック W3の「国」の幅を、同じSDL_ttfの測り方(`TTF_SizeUTF8`)で測った。2台とも同じだった。pamはMacPortsのSDL2 2.32.10・FreeType 2.15.0で、mpiはHomebrewのsdl2-compat・FreeType 2.14.3。
+     - pamのその時の起動は、マスが10×23(mpiは9×22)だった。`^[0`(行間・字間を既定へ)で9に戻り、起動し直しても9のままだった。そのため、その時点では字間+1・行間+1が`~/.usilic/history`に保存されていた。ただし、これは確かめに`^[}`・`^[]`を押して戻さなかった分かもしれず、最初の起動で広かった理由はまだ分からない。
+     - mpiで、今のソースから作ったものを一時的なHOME(IPAゴシック無し)で最初の起動にすると、SFNSMono(11×22)で開いた。IPAゴシックが入るとipag.ttfに替わり、9×22になった。
+   - フォントを替えて窓の大きさが変わっても`handleWindowResized`の行は出ないので、切り替わったかどうかがログから分からなかった。
+   - `USILICGUIDEBUG`を置いた時だけ、2つの行を書くようにした: `firstStartInstallDone:`(IPAゴシックの場所・端末のフォント・今のフォント)と、`setFont:`(フォント・マスの大きさ・字間と行間の足し分・ゴシック体)。
+
 1628. **BUILD: macOSの`port install`で2回聞かれることを書き、「起動する」を5.、「PATHを足す」を6.にした(2026-12-15)**
    - 直接のユーザー依頼。まっさらなSequoiaで入れた時に気づいた点。
    - `sudo port install pkgconfig libsdl2 libsdl2_ttf`は、途中で「Continue? [Y/n]:」と2回聞く。1回目は`libiconv`、2回目は`brotli`・`bzip2`・`freetype`・`libpng`・`zlib`について。どちらも`y`(または[Enter])と書いた。

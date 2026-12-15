@@ -2987,8 +2987,15 @@ void runGuiPhase(fm::Application &app, fm::GraphicalDisplay &gui) {
     // 2026-11-02、直接のユーザー依頼("-g起動の既定フォントをIPAゴシックではなく端末のフォントに...-gは「実はすでにGUI」
     // の名残"): 端末のフォントで開いた-gでは替えない(IPAゴシックはアイコンからの起動等、端末のフォントが無い時の既定)。
     if (app.takeFirstStartInstallDone()) {
-      if (std::string ipag = ipaGothicFontPath();
-          gTerminalFontPath.empty() && !ipag.empty() && gui.currentFontPath(fm::GraphicalDisplay::FontKind::Base) != ipag)
+      std::string ipag = ipaGothicFontPath();
+      if (const char *dbg = std::getenv("USILICGUIDEBUG")) {  // 2026-12-15、pamで最初の起動にIPAゴシックへ替わらなかった
+        if (FILE *f = std::fopen(dbg, "a")) {
+          std::fprintf(f, "firstStartInstallDone: ipag=%s terminalFont=%s current=%s\n", ipag.c_str(),
+                       gTerminalFontPath.c_str(), gui.currentFontPath(fm::GraphicalDisplay::FontKind::Base).c_str());
+          std::fclose(f);
+        }
+      }
+      if (gTerminalFontPath.empty() && !ipag.empty() && gui.currentFontPath(fm::GraphicalDisplay::FontKind::Base) != ipag)
         gui.setFont(fm::GraphicalDisplay::FontKind::Base, ipag);
       app.finishFirstStartInstall();
     }

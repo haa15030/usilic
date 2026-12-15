@@ -3095,6 +3095,15 @@ bool GraphicalDisplay::setFont(FontKind kind, const std::string &path) {
   SDL_SetWindowMinimumSize(impl_->window, impl_->cellWidth * 10 + Impl::kMarginX * 2 + impl_->scrollbarWidth,
                            impl_->cellHeight * 4 + Impl::kMarginY * 2);
   impl_->needsRedraw = true;
+  if (const char *dbg = std::getenv("USILICGUIDEBUG")) {  // 2026-12-15、マスの大きさがフォントを替えた後に違った(pam)
+    if (FILE *f = std::fopen(dbg, "a")) {
+      std::fprintf(f, "setFont: %s cell %dx%d natural %dx%d %dpt letterExtra %d lineExtra %d fallback=%s\n",
+                   path.c_str(), impl_->cellWidth, impl_->cellHeight, impl_->naturalCellWidth, impl_->naturalCellHeight,
+                   impl_->currentFontPointSize, letterSpacingExtraPixels(impl_->verticalSpacing),
+                   lineHeightExtraPixels(impl_->verticalSpacing), impl_->fallbackFontPath.c_str());
+      std::fclose(f);
+    }
+  }
   return true;
 }
 
