@@ -33408,6 +33408,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1628. **BUILD: macOSの`port install`で2回聞かれることを書き、「起動する」を5.、「PATHを足す」を6.にした(2026-12-15)**
+   - 直接のユーザー依頼。まっさらなSequoiaで入れた時に気づいた点。
+   - `sudo port install pkgconfig libsdl2 libsdl2_ttf`は、途中で「Continue? [Y/n]:」と2回聞く。1回目は`libiconv`、2回目は`brotli`・`bzip2`・`freetype`・`libpng`・`zlib`について。どちらも`y`(または[Enter])と書いた。
+   - 「起動する」から「(ターミナルからなら usilic -g)」を外した。アイコンから起動した方が文字が大きくきれいで見やすく、コマンドラインからも起動できることはHELPに書いてあるため。
+   - 「PATHを足す」(旧5.)と「起動する」(旧6.)を入れ替えた。PATHを通した流れのまま、ターミナルから起動してしまわないようにするため。
+
 1627. **U.sh: `-k`にもKERNEL_Kの印を付ける。`-k`の.debは今作ったものだけを移す(Python版も)(2026-12-15)**
    - 直接のユーザー依頼。項目1625で気づいたこと: `bash /opt/U.sh -k`(シェル版)は`KERNEL_K=`の印を付けず、`.deb`を`/opt`へ移しても`-u`が使わなかった。`. U -k`はPython版が動くので付いていた。
    - U.shの`kernel_remake`: `_compile`が済んだら、その大きさを`KERNEL_K=`に足す。前の印は残し、小さい順に並べる。書く先は`/opt/U.opt`と、RAMDISKならSSDの`/opt/U.opt`。最後に使い方を出す(Python版と同じ)。

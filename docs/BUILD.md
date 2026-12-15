@@ -84,6 +84,8 @@ sudo port selfupdate
 sudo port install pkgconfig libsdl2 libsdl2_ttf
 ```
 
+途中で「The following dependencies will be installed:」と、一緒に入れるもの(`libiconv`、`brotli`・`bzip2`・`freetype`・`libpng`・`zlib`等)を示して「Continue? [Y/n]:」と2回聞かれるので、どちらも`y`(またはそのまま[Enter])。
+
 4\. ソースを取ってきてビルドし、入れる:
 
 ```key
@@ -98,20 +100,20 @@ make app
 
 `make install`は`~/.local/bin/usilic`と`~/.local/lib/usilic/`に、`make app`は`/Applications/usilic.app`に入れる。
 
-5\. ターミナルから`usilic`で起動できるように、`~/.local/bin`をPATHに足す:
+5\. 起動する。
+Launchpadか`/Applications`の**usilic**をクリックする。
+
+最初の起動では、HELPの表紙が出た後、usilicが使うもの(groff・mg・texinfo・7zip・w3m・fontconfig・IPAフォント)を入れる。
+パスワードを聞かれたら入れる。
+入れ終わるとHELPに戻る。
+
+6\. ターミナルから`usilic`で起動できるように、`~/.local/bin`をPATHに足す:
 
 ```key
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
 ```
 
 ターミナルを開き直す。
-
-6\. 起動する。
-Launchpadか`/Applications`の**usilic**をクリックする(ターミナルからなら *usilic -g*)。
-
-最初の起動では、HELPの表紙が出た後、usilicが使うもの(groff・mg・texinfo・7zip・w3m・fontconfig・IPAフォント)を入れる。
-パスワードを聞かれたら入れる。
-入れ終わるとHELPに戻る。
 
 1.〜6.の解説:
 
