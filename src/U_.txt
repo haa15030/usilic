@@ -107,6 +107,7 @@ NVIDIA の無い仮想マシンの Xfce では、?GB-名前.img が Debian 14 �
 ⑦         合計㊿ : ⑲img.debian 57.1GB／img.ubuntu 65.9GB㊿#
 #
 ⑧Debian 13 は、どのデスクトップも 8GB の RAMDISK（使えるのは約 7.59GB）に収まります（一番大きい KDE-Plasma で約 92%）。
+Ubuntu 26.04 の KDE-Plasma（NVIDIA 無し、仮想マシン、2026-12-15）は、展開に要る量 6,255,836KB・img 7.56GB で、8GB の RAMDISK に収まりました（約 8 分。Compiz ではなく KWin の Wayland で動きます）。
 Ubuntu 26.10 は、KDE-Plasma・GNOME・GNOME_live が 8GB に収まらないので、10GB の RAMDISK（使えるのは約 9.55GB）にします（U.sh の EXTRA_GB を 10 にして -u）。
 RAMDISK のメモリは書いた分だけ使われる（brd）ので、10GB の RAMDISK でも、展開した量（上の左の値）と、その後に書いた分だけを使います。
 STRAGE は、全部のデスクトップを保存して Debian 13 で約 57GB、Ubuntu 26.10 で約 66GB です。
@@ -172,6 +173,10 @@ ZFS のモジュールが無ければ、一覧に出ません。#
 そのまま Enter で、既定の値になります。
 設定の画面を Esc Esc で抜けるとビルドが始まり、仮想マシンで、2 スレッドなら約 1 時間 50 分、4 スレッドなら約 1 時間 10 分かかりました。
 足す設定は KERNEL_ENABLE、外す設定は KERNEL_DISABLE です。
+4GB-base の ". U -k 4" は、メモリ 8GB のマシンではできません（2026-12-15、仮想マシン）。
+RAMDISK（約 2.9GB）と、ソースを置く /usr/src（約 1.7GB）・/var がメモリに乗るので、コンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
+4GB-base は rescue 用に gcc の一部を外していますが、-k が入れ直します。
+メモリが足りない時は、-k は失敗して止まり、KERNEL_K に印を付けません。
 3. NONE-KERNEL で起動し、". U -u"^M とします。
 そのカーネルの RAM-*+8gb-base ができます（/opt/U.opt の KERNEL_K= が、その大きさの印）。
 4. その RAM-*+8gb-base で起動し、旧 C 版の usilic を使う一般ユーザーで "sudo chown $USER /dev/[pt]typ?"^M とします。

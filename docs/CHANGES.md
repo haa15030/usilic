@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1620. **U_.txt: 4GB-baseの`-k 4`はメモリ8GBのマシンではできない、と書いた。Ubuntu 26.04のKDE-Plasmaの大きさも(2026-12-15)**
+   - 項目1619で直した後に、メモリ8GBの仮想マシンの4GB-baseで`. U -k 4`を並列1つで試した。約2時間でOOMになった。
+     - RAMDISK(約2.9GB)・tmpfsの`/usr/src`(約1.7GB)・`/var`がメモリに乗り、空きが1GB足らずだった。
+     - `drivers/net/ethernet/intel/ice/ice_common.c`のcc1が850MB使った所で落ちた。
+   - 失敗した時は、項目1619のとおり`failed`と出して止まり、`KERNEL_K="8"`のままだった。
+   - Ubuntu 26.04の8GB-baseの上の`-d`でKDE-Plasma(NVIDIA無し)を入れた。展開に要る量6,255,836KB・img 7.56GBで、8GBのRAMDISKに収まった(約8分)。Compizは入らず、KWinのWaylandで動く。
+   - 4GB-baseで`-k`をできるようにするには、メモリが少ない時はソースを tmpfs ではなく STRAGE に置く必要がある(未着手)。
+
 1619. **U.sh・src/python: 4GB-baseで`-k`がビルドできなかったのを直した。BUILD: openSUSEの節をLeap 16.1のインストーラ(Agama)の手順に書き直した(2026-12-15)**
    - **4GB-baseの`. U -k 4`**: 4GB-baseはrescue専用に`RESCUE_BASE_EXCLUDE`で`/usr/lib/gcc`・`/usr/libexec/gcc`を外しているが、dpkgの上ではgccは入ったままなので、`apt build-dep`がgccを入れ直さず、makeがすべて「cannot execute 'cc1'」で失敗していた。しかも失敗しても`KERNEL_K`に印を付け、成功の案内を出していた。
      - `apt build-dep`の後で`gcc -print-prog-name=cc1`が`cc1`のまま(見つからない)なら、`/var/lib/dpkg/info/*.list`からgccのファイルを持つパッケージを探して`apt-get install --reinstall`する(Python版`restore_gcc`、U.shの`_compile`)。
