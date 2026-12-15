@@ -36,6 +36,11 @@ macOS#
 ⑧続けて、最新の版に更新する(下はBig Surの例。
 名前はmacOSの版で違う):㊿#
 #
+⑧名前は≪softwareupdate --list≫で確かめる(≪* Label:≫の後ろ。
+出なければ、もう最新の版):㊿#
+#
+⑫  softwareupdate --list㊿#
+#
 ⑫  sudo softwareupdate -i "Command Line Tools for Xcode-13.2"㊿#
 #
 ⑧「Finding available software」 ＞ 「Downloading Command Line Tools for Xcode」 ＞ 「Installing Command Line Tools for Xcode」 ＞ 「Done.」と出ればよい。㊿#

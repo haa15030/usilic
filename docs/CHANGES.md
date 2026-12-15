@@ -33408,6 +33408,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1626. **BUILD: macOSのCommand Line Toolsの更新に、名前を`softwareupdate --list`で確かめる手順を足した(2026-12-15)**
+   - ユーザーがまっさらなSequoiaでusilicを入れている途中で、Big Surの例(`Command Line Tools for Xcode-13.2`)のSequoiaでの名前を尋ねた。
+   - Sequoia 15.7.8のmpiには26.3が入っていて、`softwareupdate --list`にCommand Line Toolsの更新は出なかった。
+   - 直接のユーザー依頼で、例の次に「名前は`softwareupdate --list`で確かめる(`* Label:`の後ろ。出なければ、もう最新の版)」を足した。
+   - 調べたこと(BUILDには書いていない):
+     - `xcode-select --install`のウィンドウは、他のアプリの後ろに開くことがある。
+     - `Install Command Line Developer Tools.app`は`LSUIElement = 1`で、Dockにも`⌘+Tab`にも出ない。
+     - このアプリを`open -a`で直接起動すると、起動制約で断られる(`Launchd job spawn failed`、162)。ssh経由でも、Macのターミナルでも同じだった。
+
 1625. **U.sh・src/python: `-k`のカーネルの.debはSTRAGEに置き、SSDの`/opt`へ移した大きさだけ配布のカーネルの代わりに使う(2026-12-15)**
    - 直接のユーザー依頼。項目1624で、`-u`の後のUbuntuの`/`(14G)が99%(残り約150MB)になった。`/opt`に土台が4つ(配布のカーネルの4GB・8GB、`-k`の4GB・8GB)あったため。
    - ユーザーの考え: 4GB-baseで`-k`をするにはSTRAGEが必須なので、`.deb`もそこへ置けばよい。軽いカーネル(や16G・32G用)を使いたい時だけSSDの`/opt`と入れ替えれば、土台は多くて2つで、入る。

@@ -36,6 +36,13 @@ xcode-select --install
 続けて、最新の版に更新する(下はBig Surの例。
 名前はmacOSの版で違う):
 
+名前は`softwareupdate --list`で確かめる(`* Label:`の後ろ。
+出なければ、もう最新の版):
+
+```key
+softwareupdate --list
+```
+
 ```key
 sudo softwareupdate -i "Command Line Tools for Xcode-13.2"
 ```
