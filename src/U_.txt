@@ -183,8 +183,10 @@ KERNEL_DISABLE で外すもの（既定、親を外すとその下も外れま�
 ・サーバーの NIC・HBA・InfiniBand: INFINIBAND NET_VENDOR_MELLANOX NET_VENDOR_CHELSIO NET_VENDOR_QLOGIC NET_VENDOR_CAVIUM NET_VENDOR_HUAWEI NET_VENDOR_PENSANDO NET_VENDOR_NETRONOME NET_DSA SCSI_QLA_FC SCSI_LPFC SCSI_BFA SCSI_QEDF FCOE#
 ・そのほか: STAGING GREYBUS SURFACE_PLATFORMS CHROME_PLATFORMS USB_GADGET KUNIT RUNTIME_TESTING_MENU#
 配布のカーネル（Ubuntu 26.04 の 7.0.0-48-generic、linux-modules-extra 無し）と比べると（2026-12-15）、モジュールの数は 6,903 → 4,274（約 4 割減）、展開した大きさは約 694MB → 約 369MB（約半分）、vmlinuz は 17.4MB → 15.1MB です。
-ただし配布のカーネルのモジュールは zstd で圧縮して置かれ（153MB）、-k のカーネルは圧縮せずに置かれる（369MB）ので、/lib/modules と RAMDISK の中では -k のカーネルの方が大きくなります（CONFIG_MODULE_COMPRESS_ALL が無いと、make bindeb-pkg は圧縮しません）。
-RAM-*+8gb-base.lz4 は 995MB → 950MB で、ほとんど変わりません。
+配布のカーネルのモジュールは zstd で圧縮して置かれます（.ko.zst）。
+-k のカーネルも、KERNEL_ENABLE の MODULE_COMPRESS_ALL で make の時に圧縮するので、/lib/modules（ZFS も含む）は 173MB → 102MB になります。
+RAM-*+4gb-base.lz4 は 967MB → 836MB、4GB-base の / の使用は 1.3GB です。
+（MODULE_COMPRESS_ALL が無いと make bindeb-pkg は圧縮せず、/lib/modules は 369MB と、かえって配布のカーネルより大きくなりました。）
 4GB-base の ". U -k 4" では、ソース（/usr/src）をメモリ（tmpfs）ではなく、STRAGE の BUILD_*_SRC.img（3GB）に置きます。
 メモリに置くと、RAMDISK（約 2.9GB）とソース（約 1.7GB）・/var で、メモリ 8GB のマシンではコンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
 STRAGE に置くと空きは約 2.2GB になり、メモリ 8GB の仮想マシンで、並列 3 つでビルドできました（2026-12-15）。
@@ -231,7 +233,7 @@ usilic は、DEBIAN区画の /opt（無ければ ~/git/usilic/src/cpp/build）�
 ⑦      JP_LIST㊿ : ⑲-d でデスクトップと一緒に入れる日本語環境㊿#
 ⑦   NOSWAP_KBD㊿ : ⑲Ctrl と Caps Lock を入れ替えないキーボードの名前㊿#
 ⑦  GRUB_CUSTOM㊿ : ⑲GRUB に足す起動項目（macOS・Windows 等）㊿#
-⑦KERNEL_ENABLE㊿ : ⑲-k のカーネルに足す設定（既定 LEGACY_PTYS。外すものは KERNEL_DISABLE）㊿#
+⑦KERNEL_ENABLE㊿ : ⑲-k のカーネルに足す設定（既定 LEGACY_PTYS MODULE_COMPRESS_ALL。外すものは KERNEL_DISABLE）㊿#
 #
 ⑧BUILD_IMG_GB（-k のビルド用のイメージの大きさ）は 7GB です（7.3 では 6GB では足りません）。#
 #

@@ -136,8 +136,10 @@ readonly KERNEL_DISABLE="PCCARD ISDN ATM FDDI HIPPI ARCNET HAMRADIO CAN WAN IEEE
     INFINIBAND NET_VENDOR_MELLANOX NET_VENDOR_CHELSIO NET_VENDOR_QLOGIC NET_VENDOR_CAVIUM NET_VENDOR_HUAWEI
     NET_VENDOR_PENSANDO NET_VENDOR_NETRONOME NET_DSA SCSI_QLA_FC SCSI_LPFC SCSI_BFA SCSI_QEDF FCOE
     STAGING GREYBUS SURFACE_PLATFORMS CHROME_PLATFORMS USB_GADGET KUNIT RUNTIME_TESTING_MENU"
-# 足すもの（scripts/config --enable）。LEGACY_PTYS: 旧C版（old/）の SHELL は BSD 形式の擬似端末（/dev/ptyXX）を使う
-readonly KERNEL_ENABLE="LEGACY_PTYS"
+# 足すもの（scripts/config --enable）。LEGACY_PTYS: 旧C版（old/）の SHELL は BSD 形式の擬似端末（/dev/ptyXX）を使う。
+# MODULE_COMPRESS_ALL: make modules_install（bindeb-pkg）でモジュールを zstd で圧縮する。配布のカーネルは自分のパッケージ作りで
+# 圧縮しているので設定に無く、-k のモジュールは圧縮されずに配布のものより大きかった（369MB と 153MB、2026-12-15）
+readonly KERNEL_ENABLE="LEGACY_PTYS MODULE_COMPRESS_ALL"
 
 # --- /etc/hosts への追加分（オプション）
 #
@@ -1262,7 +1264,9 @@ _compile() {
 	_mount_source_img
     fi
     #_19)　buildイメージ位置（の相違による新規コンパイルを回避）を固定化するためloopデバイスとしてマウント
-    if [ ! -e /usr/src/$LINUX_SOURCE ] || [ ! "`_is_inst make`" ]; then
+    # libncurses-dev も見る: 4GB-base ではソースが STRAGE に残るので、再起動の後は「ソースがある」のに menuconfig に要る
+    # libncurses-dev が無かった（2026-12-15）
+    if [ ! -e /usr/src/$LINUX_SOURCE ] || [ ! "`_is_inst make`" ] || [ ! "`_is_inst libncurses-dev`" ]; then
 	apt update
 	apt install -y fakeroot libncurses-dev
 	if [ -s /tmp/error.$TMP_LABEL ] && [ "$PURGE_LIST" ]; then

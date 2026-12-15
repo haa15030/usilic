@@ -157,7 +157,10 @@ def compile_kernel(env, log, option, args, out, lap):
     if on_strage:
         mount_source_img(env, log, out)
     src = '/usr/src/' + source
-    if not system.exists(src) or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'make']):
+    # libncurses-devも見る: 4GB-baseではソースがSTRAGEに残るので、再起動の後は「ソースがある」のにmenuconfigに要る
+    # libncurses-devが無かった(2026-12-15)
+    if not system.exists(src) or any('ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', name])
+                                     for name in ('make', 'libncurses-dev')):
         system.stream(['apt-get', 'update'], out)
         system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev'], out)
         error_text = system.read_text(errors) or ''

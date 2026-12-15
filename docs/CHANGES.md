@@ -33408,6 +33408,18 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1624. **U.sh: `-k`のカーネルのモジュールをzstdで圧縮する(KERNEL_ENABLEにMODULE_COMPRESS_ALL)。ソースを使い回す時もlibncurses-devを入れる(2026-12-15)**
+   - 項目1623で見つけたとおり、`make bindeb-pkg`は`CONFIG_MODULE_COMPRESS_ALL`が無いとモジュールを圧縮しない。`-k`のカーネルの`/lib/modules`は369MBで、配布のカーネル(`.ko.zst`、173MB)より大きかった。
+   - `KERNEL_ENABLE`の既定を`LEGACY_PTYS MODULE_COMPRESS_ALL`にした。Python版も同じ値を読む。
+   - 4GB-baseで`. U -k 4`を作り直し、NONE-KERNELで`-u`をした(約15分)。
+     - `.deb`の中のモジュール: 358MB(`.ko`)→88MB(`.ko.zst`)。`.deb`のファイルは、全体の圧縮が効きにくくなり80MB→105MBに増えた。
+     - `/lib/modules/7.0.14+4gb`(ZFSを含む): 102MB(配布の7.0.0-48-genericは173MB)
+     - `RAM-*+4gb-base.lz4`: 836MB(配布のカーネルは967MB)
+     - 4GB-baseの`/`の使用: 1.6GB→1.3GB
+     - `RAM-7.0.14+4gb-base`で起動し、ZFS・e1000のモジュールが読めた。`/dev/ptyp0`もある。
+   - **libncurses-dev**: 項目1621でソースをSTRAGEに残して使い回すようにした。このため、再起動の後の`-k`では「ソースはある」として`fakeroot`・`libncurses-dev`を入れる処理が飛ばされた。menuconfigが「Unable to find the ncurses package」で開けず、既定の設定のまま進んだ。`libncurses-dev`が無い時も入れるようにした(Python版・U.sh)。
+   - 気づいたこと(未対応): `-u`の後、Ubuntuの`/`(14G)は99%(残り約150MB)。`/opt`のRAMDISKの土台(配布のカーネルの4GB・8GB、`-k`の4GB・8GB)が約0.8〜1GBずつ4つある。
+
 1623. **U_.txt: `-k`のカーネルで外す設定(KERNEL_DISABLE)の一覧と、配布のカーネルとの大きさの比べを載せた(2026-12-15)**
    - 外す設定の一覧は`U.sh`にしか無かったので、分類して`U_.txt`の`-k`の節に載せた。
    - Ubuntu 26.04の`7.0.0-48-generic`(linux-modules-extra無し)と、`-k`で作った`7.0.14+4gb`を比べた。
