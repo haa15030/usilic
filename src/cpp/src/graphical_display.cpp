@@ -140,6 +140,17 @@ bool glyphProvidedByFont(TTF_Font *font, unsigned int codepoint) {
   return TTF_GlyphIsProvided(font, static_cast<Uint16>(codepoint)) != 0;
 }
 
+// マスの寸法を測る時のTTF_SizeUTF8()。2026-12-15、直接のユーザー報告(まっさらなSequoia(pam)のアイコンからの最初の
+// 起動、=pb.png、"字間が広くなっている"): 字体(太字等)はTTF_Fontに残り、太字の「国」は19ドット(18pt)なので、
+// 表紙の太字の案内をゴシック体で描いた直後にIPAゴシックへ替えると、マスが1ドット広くなった(9→10)。測る間だけ標準へ。
+int measureTextNormal(TTF_Font *font, const char *text, int *w, int *h) {
+  int style = TTF_GetFontStyle(font);
+  if (style != TTF_STYLE_NORMAL) TTF_SetFontStyle(font, TTF_STYLE_NORMAL);
+  int result = TTF_SizeUTF8(font, text, w, h);
+  if (style != TTF_STYLE_NORMAL) TTF_SetFontStyle(font, style);
+  return result;
+}
+
 // decodeUtf8Codepoint()の逆――下のcomposeDakutenCodepoint()が必要
 // とする(composeGraphemeCluster()自身の呼び出し元が、合成された
 // スカラーをセルの`glyph`文字列へ再エンコードし直す)。この移植が
@@ -1572,7 +1583,7 @@ std::unique_ptr<GraphicalDisplay> GraphicalDisplay::create(int rows, int columns
     return nullptr;
   }
   int cellWidth = 0, cellHeight = 0;
-  if (TTF_SizeUTF8(font, "M", &cellWidth, &cellHeight) != 0 || cellWidth <= 0 || cellHeight <= 0) {
+  if (measureTextNormal(font, "M", &cellWidth, &cellHeight) != 0 || cellWidth <= 0 || cellHeight <= 0) {
     TTF_CloseFont(font);
     TTF_Quit();
     SDL_Quit();
@@ -1610,7 +1621,7 @@ std::unique_ptr<GraphicalDisplay> GraphicalDisplay::create(int rows, int columns
   TTF_Font *fallbackFont = loadCjkFallbackFont(fontPointSize, &fallbackFontPath);
   if (fallbackFont) {
     int cjkWidth = 0, cjkHeight = 0;
-    if (TTF_SizeUTF8(fallbackFont, "\xE5\x9B\xBD" /* "国"、代表的な漢字 */, &cjkWidth, &cjkHeight) == 0) {
+    if (measureTextNormal(fallbackFont, "\xE5\x9B\xBD" /* "国"、代表的な漢字 */, &cjkWidth, &cjkHeight) == 0) {
       // CJKのグリフは2列を占める(commitGlyph()の継続セルの慣習
       // 参照)ので、その自然な幅の半分が1列が保持する必要のあるもの
       // である。決してわずかに狭すぎないよう切り上げる。
@@ -2952,7 +2963,7 @@ void GraphicalDisplay::adjustFontSize(int deltaPoints) {
   // 自身のグリフのメトリクスを変えるので、「旧」cellWidth/cellHeight
   // はもうそれを説明しない。
   int cellWidth = 0, cellHeight = 0;
-  if (TTF_SizeUTF8(impl_->font, "M", &cellWidth, &cellHeight) != 0 || cellWidth <= 0 || cellHeight <= 0) {
+  if (measureTextNormal(impl_->font, "M", &cellWidth, &cellHeight) != 0 || cellWidth <= 0 || cellHeight <= 0) {
     // フォントとimpl_->cellWidth/cellHeightがポイントサイズについて
     // 食い違ったままにするのではなく、巻き戻す。
     TTF_SetFontSize(impl_->font, impl_->currentFontPointSize);
@@ -2963,7 +2974,7 @@ void GraphicalDisplay::adjustFontSize(int deltaPoints) {
   cellHeight = std::max(cellHeight, TTF_FontHeight(impl_->font));
   if (impl_->fallbackFont) {
     int cjkWidth = 0, cjkHeight = 0;
-    if (TTF_SizeUTF8(impl_->fallbackFont, "\xE5\x9B\xBD" /* "国" */, &cjkWidth, &cjkHeight) == 0) {
+    if (measureTextNormal(impl_->fallbackFont, "\xE5\x9B\xBD" /* "国" */, &cjkWidth, &cjkHeight) == 0) {
       cellWidth = std::max(cellWidth, (cjkWidth + 1) / 2);
       cellHeight = std::max(cellHeight, cjkHeight);
     }
@@ -3059,10 +3070,10 @@ bool GraphicalDisplay::setFont(FontKind kind, const std::string &path) {
       return true;
   }
   auto measure = [&](int &cellWidth, int &cellHeight) {
-    if (TTF_SizeUTF8(impl_->font, "M", &cellWidth, &cellHeight) != 0) return;
+    if (measureTextNormal(impl_->font, "M", &cellWidth, &cellHeight) != 0) return;
     cellHeight = std::max(cellHeight, TTF_FontHeight(impl_->font));
     int cjkWidth = 0, cjkHeight = 0;
-    if (impl_->fallbackFont && TTF_SizeUTF8(impl_->fallbackFont, "\xE5\x9B\xBD" /* "国" */, &cjkWidth, &cjkHeight) == 0) {
+    if (impl_->fallbackFont && measureTextNormal(impl_->fallbackFont, "\xE5\x9B\xBD" /* "国" */, &cjkWidth, &cjkHeight) == 0) {
       cellWidth = std::max(cellWidth, (cjkWidth + 1) / 2);
       cellHeight = std::max(cellHeight, cjkHeight);
     }
@@ -4454,7 +4465,7 @@ void GraphicalDisplay::matchWindowSize(int outerWidth, int outerHeight) {
     FILE *f = std::fopen(dbg, "a");
     if (f) {
       int rescaledW = 0, rescaledH = 0;
-      TTF_SizeUTF8(impl_->font, "M", &rescaledW, &rescaledH);
+      measureTextNormal(impl_->font, "M", &rescaledW, &rescaledH);
       std::fprintf(f,
                     "---matchWindowSize--- rows=%d columns=%d outer=%dx%d borders(t/l/b/r)=%d/%d/%d/%d "
                     "content=%dx%d arithCell=%dx%d fontMetricCell=%dx%d flooredCell=%dx%d finalWindow=%dx%d "
