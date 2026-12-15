@@ -177,6 +177,7 @@ ZFS のモジュールが無ければ、一覧に出ません。#
 4GB-base の ". U -k 4" では、ソース（/usr/src）をメモリ（tmpfs）ではなく、STRAGE の BUILD_*_SRC.img（3GB）に置きます。
 メモリに置くと、RAMDISK（約 2.9GB）とソース（約 1.7GB）・/var で、メモリ 8GB のマシンではコンパイル中の空きが 1GB 足らずになり、並列 1 つでも cc1 が 850MB 使った所（ice_common.c）で OOM で落ちました。
 STRAGE に置くと空きは約 2.2GB になり、メモリ 8GB の仮想マシンで、並列 3 つでビルドできました（2026-12-15）。
+その後 NONE-KERNEL で ". U -u"^M（約 15 分）、". U -n"^M で 4GB-base を選ぶと、RAM-7.0.14+4gb-base で起動しました（ZFS のモジュールも読め、/dev/ptyp0 もあります）。
 4GB-base は rescue 用に gcc の一部を外していますが、-k が入れ直します。
 メモリが足りない時は、-k は失敗して止まり、KERNEL_K に印を付けません。
 3. NONE-KERNEL で起動し、". U -u"^M とします。
