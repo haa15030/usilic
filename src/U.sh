@@ -1234,6 +1234,11 @@ _compile() {
     _mount_build_img
     apt update
     apt $BUILD_LIST -y 2>/tmp/error.$TMP_LABEL
+    # rescue だけの土台（4GB-base 等）では、RESCUE_BASE_EXCLUDE で外した gcc の中身（cc1 等）を入れ直す。パッケージは「入っている」
+    # ことになっていて build-dep では戻らない（2026-12-15）
+    if [ "`gcc -print-prog-name=cc1 2>/dev/null`" = cc1 ]; then
+	apt-get install -y --reinstall -o 'Dpkg::Options::=--path-exclude=/usr/share/doc/*' `grep -lE '^(/usr)?/lib(exec)?/gcc/.' /var/lib/dpkg/info/*.list | sed -e 's|.*/||' -e 's|\.list$||'`
+    fi
     #_19)　buildイメージ位置（の相違による新規コンパイルを回避）を固定化するためloopデバイスとしてマウント
     if [ ! -e /usr/src/$LINUX_SOURCE ] || [ ! "`_is_inst make`" ]; then
 	apt update
@@ -1368,10 +1373,14 @@ EOF
     fi
     echo "make O=../build/ olddefconfig"
     make O=../build/ olddefconfig
-    echo "make -j9 O=../build/ LOCALVERSION=$_new_version"
-    make -j9 O=../build/ LOCALVERSION=$_new_version
-    echo "make modules -j9 O=../build/ LOCALVERSION=$_new_version"
-    make modules -j9 O=../build/ LOCALVERSION=$_new_version
+    # 同時に動かす数（9まで）。1つに約600MBとして空きメモリから（メモリ8GBの4GB-baseでは、-j9 で cc1 が OOM で止められた。2026-12-15）
+    local _jobs=$((`awk '/^MemAvailable:/{print $2}' /proc/meminfo` / 600000))
+    [ "$_jobs" -ge 1 ] || _jobs=1
+    [ "$_jobs" -le 9 ] || _jobs=9
+    echo "make -j$_jobs O=../build/ LOCALVERSION=$_new_version"
+    make -j$_jobs O=../build/ LOCALVERSION=$_new_version
+    echo "make modules -j$_jobs O=../build/ LOCALVERSION=$_new_version"
+    make modules -j$_jobs O=../build/ LOCALVERSION=$_new_version
     # INSTALL_MOD_STRIP=1: モジュールのシンボルは外す（RAM-*-base.gz を小さく）。DPKG_FLAGS=-d: ビルドに要るものの確かめを
     # しない（Ubuntu で GNU 版の coreutils に入れ替えた後、dpkg-checkbuilddeps が「unmet build dependencies:
     # coreutils-from-uutils」で止まった。必須の包みの一覧が uutils の時のままらしい。要るものは BUILD_LIST の build-dep で入れてある）

@@ -74,6 +74,27 @@ def mount_build_img(env, log, out):
     fs(env, log, 'mount', '-o', 'loop', image, opt_build)
 
 
+def make_jobs(system):
+    """makeを同時に動かす数(9まで)。1つに約600MBとして、今の空きメモリ(MemAvailable)から決める。メモリ8GBの4GB-baseでは、
+    RAMDISKとソースのtmpfsで空きが約1GBになり、-j9ではcc1がOOMで止められた(2026-12-15)。"""
+    match = re.search(r'^MemAvailable:\s+(\d+)', system.read_text('/proc/meminfo') or '', re.M)
+    return max(1, min(9, int(match.group(1)) // 600000)) if match else 9
+
+
+def restore_gcc(env, out):
+    """rescueだけの土台(4GB-base等)では、RESCUE_BASE_EXCLUDEで外したgccの中身(cc1等)を入れ直す。パッケージは「入っている」ことに
+    なっていてbuild-depでは戻らず、-kの全部のmakeが「cannot execute 'cc1'」で失敗した(2026-12-15)。説明書は入れない。"""
+    system = env.system
+    if system.output(['gcc', '-print-prog-name=cc1']).strip() != 'cc1':  # あれば絶対パスが返る
+        return
+    _, text = system.shell("grep -lE '^(/usr)?/lib(exec)?/gcc/.' /var/lib/dpkg/info/*.list", cwd='/')
+    names = [l.rsplit('/', 1)[-1][:-len('.list')] for l in text.split()]
+    if names:
+        command = ['apt-get', 'install', '-y', '--reinstall', '-o', 'Dpkg::Options::=--path-exclude=/usr/share/doc/*'] + names
+        out(' '.join(command))
+        system.stream(command, out)
+
+
 def compile_kernel(env, log, option, args, out, lap):
     """_compile(): args[0]が「.」なら今のカーネルの設定でRAMDISK_GBの、「-」なら配布のカーネルの設定で(args[1]が名前の
     後ろ)、数字ならそのGBのRAMDISKのカーネルを作る。args[1]が「/」ならmake oldconfigの問いは既定で、menuconfigはしない。"""
@@ -107,6 +128,7 @@ def compile_kernel(env, log, option, args, out, lap):
     command = 'apt %s -y' % env.conf('BUILD_LIST', 'build-dep linux')
     out(command)  # 長い(ビルドに要るものを入れる)ので、出たものをその場で出す(エラーは後で見るのでファイルへ)
     system.stream(['sh', '-c', '%s 2>%s' % (command, errors)], out)
+    restore_gcc(env, out)
     src = '/usr/src/' + source
     if not system.exists(src) or 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'make']):
         system.stream(['apt-get', 'update'], out)
@@ -213,11 +235,18 @@ def compile_kernel(env, log, option, args, out, lap):
     if env.on_ubuntu:  # Ubuntuの署名鍵(debian/canonical-*.pem)はソースに含まれないので常に空に
         system.run(['scripts/config', '--file', '../build/.config', '--set-str', 'SYSTEM_TRUSTED_KEYS', '',
                     '--set-str', 'SYSTEM_REVOCATION_KEYS', ''], cwd=src)
-    for cmd in (['make', 'O=../build/', 'olddefconfig'], ['make', '-j9', 'O=../build/', 'LOCALVERSION=' + local],
-                ['make', 'modules', '-j9', 'O=../build/', 'LOCALVERSION=' + local],
+    jobs = '-j%d' % make_jobs(system)
+    for cmd in (['make', 'O=../build/', 'olddefconfig'], ['make', jobs, 'O=../build/', 'LOCALVERSION=' + local],
+                ['make', 'modules', jobs, 'O=../build/', 'LOCALVERSION=' + local],
                 ['make', 'bindeb-pkg', 'INSTALL_MOD_STRIP=1', 'DPKG_FLAGS=-d', 'O=../build/', 'LOCALVERSION=' + local]):
         out(' '.join(cmd))
-        system.stream(cmd, out, cwd=src)
+        if system.stream(cmd, out, cwd=src) != 0:  # 続けても全部失敗し、.debが無いのに「できた」ことになっていた(2026-12-15)
+            message = '%s: %s: failed' % (option, ' '.join(cmd))
+            out(message)
+            log.add(message)
+            fs(env, log, 'umount', opt_build)
+            fs(env, log, 'umount', env.mnt_debian)
+            return False
     lap('linux-image-*%s .deb' % local, out)
     if not system.islink(env.mnt_debian):
         out('mv /opt/*.deb /opt/linux-upstream* %s/opt' % env.mnt_debian)

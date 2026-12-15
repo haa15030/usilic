@@ -405,11 +405,47 @@ Workstation版は最初からGNOMEが入り、区画も選びにくい。
 
 #### openSUSE(Leap 16.1 か Tumbleweed)
 
-標準は**Leap**。
+標準は**Leap**(`Leap-16.1-offline-installer-x86_64.install.iso`、2026-12-15にUEFIの仮想マシンで、下のとおりに入れて確かめた)。
+インストーラ(Agama)はブラウザの画面で、マウスでもキー(*Tab*・*Enter*・*Space*・矢印)でも操作できる。
+起動した機械のテキストのコンソール(*Ctrl+Alt+F1*、戻るのは *Ctrl+Alt+F2*)に出る `https://<IP>` を別のマシンのブラウザで開いても、同じ画面を操作できる(パスワードは、そのコンソールに出るrootのもの)。
+
+<span style="color:#e95420">GRUB</span> ＞ **Install Leap 16.1 (x86_64)**。
+
+<span style="color:#e95420">Select a mode</span> ＞ 右上の「English」 ＞ 「Language」に *ja* と打って **日本語** ＞ [Accept](インストーラの表示だけが日本語になる)。
+
+<span style="color:#e95420">モードの選択</span> ＞ **Leap 16.1** ＞ **標準** ＞ 「Leap 16.1 に対する ライセンス を受け入れます」に印 ＞ [標準 Leap 16.1 を選択]。
+
+<span style="color:#e95420">インストール</span>の画面の項目を、上から順に直す:
+
+1. <span style="color:#e95420">言語と地域</span> ＞ 「キーボード」に *jp* と打って **日本語** ＞ 「タイムゾーン」に *tokyo* と打って **アジア / 東京** ＞ [受け入れる]。
+
+2. <span style="color:#e95420">ストレージ</span> ＞ **出ている案のまま進まない**。
+  初めは「全ての内容を削除する」で、ほかのOSの区画を全部消す案になっている(「11 個の破壊的な処理が提案されています」)。
+
+  - 「全ての内容を削除する」 ＞ **利用可能な領域を使用する**(表示は「現在のパーティションを維持する」に変わる)。
+
+  - 「/」の行の「…」 ＞ [編集] ＞ 「パーティション」 **sda5 (14 GiB)** ＞ 「ファイルシステム」 **ext4** ＞ [受け入れる]。
+
+  - 「swap」の行の「…」 ＞ [削除]。
+
+  - 下の<span style="color:#e95420">結果</span>が「パーティション /dev/sda5 (14.00 GiB) のフォーマット (/ 向け, ext4)」と「パーティション /dev/sda2 (1.00 GiB) の /boot/efi へのマウント」の**2行だけ**なのを確かめる(EFIの区画は自分で選ばなくても使われる)。
+
+3. <span style="color:#e95420">認証</span> ＞ 「管理者ユーザを設定する」に印 ＞ 「フルネーム」 `Yu Silic` ＞ 「ユーザ名」 `usilic` ＞ パスワード2回 ＞ [受け入れる]。
+  8文字より短いと警告が出るが、そのまま進められる。
+  パスワードの欄は、上で日本語を選んでも**US配列**で読まれる(「us キーボードレイアウトを使用しています」)。
+  rootは「無効」のままでよい(`usilic`が`sudo`を使える)。
+
+[インストールを開始する] ＞ 「デスクトップ環境を選択していません」 ＞ [了承してインストールする]。
+5分ほどで「インストール完了」になるので、[再起動]。
+
+ブートローダーは、何もしなくてもGRUB2(EFI、`LOADER_TYPE="grub2-efi"`)で、sshdも動く。
+入ったシステムは日本語・JPキーボード・東京で、SELinuxは有効(enforcing)。
+
+#### openSUSE Tumbleweed(YaST)
+
 ローリングリリースの**Tumbleweed**でもU.shは同じに動く(2026-12-15にUEFIで確かめた。
 `openSUSE-Tumbleweed-DVD-x86_64-….iso`)。
-下はTumbleweedのYaSTのインストーラ。
-Leap 16のインストーラ(Agama)は画面が違うが、決めることは同じ(下の太字の所)。
+インストーラはYaSTで、決めることはLeapと同じ(下の太字の所)。
 
 <span style="color:#e95420">GRUB</span> ＞ **Installation** の行で *e* ＞ `linux`で始まる行の終わりに、空白に続けて *textmode=1* ＞ *F10*。
 画面の中は *Tab* で移り、*Enter*・*Space* で選び、*F10* で次へ進む。
@@ -806,7 +842,7 @@ sudo bash /opt/U.sh -u
 
 `RAM-*-base`(4GB・8GB)と4GB-rescue(usilicも入る)までを、問い無しで作る。
 カーネルはビルドせず、ディストリビューションのカーネルの`brd`モジュールでRAMDISKを作るので、STRAGEも要らない。
-仮想マシン(4スレッド、2026-12-15)で、Debian 13が約9分、Ubuntu 26.04が約12分(ミラーが遅い時は約40分)、Fedora 45が約9分、openSUSE Tumbleweedが約13分、Archが約7分。
+仮想マシン(4スレッド、2026-12-15)で、Debian 13が約9分、Ubuntu 26.04が約12分(ミラーが遅い時は約40分)、Fedora 45が約9分、openSUSE Tumbleweedが約13分、openSUSE Leap 16.1が約15分、Archが約7分。
 `/`の使用は8〜12GB。
 「To boot 〜, type 'reboot'.」と出て終わるので、*sudo reboot*でRAMDISKの4GB-rescueが起動する。
 USBメモリへは、そのrescueの上で *. U -m sdX*(BIOSでもUEFIでも起動する)。
@@ -835,7 +871,7 @@ cd ~/git/usilic && git pull && sudo cp -r src/python/ush.py src/python/usilic.py
 
 ※STRAGEは、`-a`が`/etc/fstab`に`nofail`で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に`-a`をした時は`noauto`のままなので、*. U -a*でSTRAGEを選び直す)。
 
-※この方式で確かめたのは、Debian 13・14、Ubuntu 26.04・26.10、Fedora 45、openSUSE Tumbleweed、Arch(2026-12-14・15、仮想マシン)。
+※この方式で確かめたのは、Debian 13・14、Ubuntu 26.04・26.10、Fedora 45、openSUSE Tumbleweed・Leap 16.1、Arch(2026-12-14・15、仮想マシン)。
 Gentoo・FreeBSDでは使えない。
 メモリは8GB以上で行う。
 

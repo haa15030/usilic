@@ -362,11 +362,44 @@ Workstation版は最初からGNOMEが入り、区画も選びにくい。
 #
 ⑥<b>openSUSE(Leap 16.1 か Tumbleweed)</b>㊿#
 #
-⑧標準は<b>Leap</b>。
-ローリングリリースの<b>Tumbleweed</b>でもU.shは同じに動く(2026-12-15にUEFIで確かめた。
+⑧標準は<b>Leap</b>(≪Leap-16.1-offline-installer-x86_64.install.iso≫、2026-12-15にUEFIの仮想マシンで、下のとおりに入れて確かめた)。
+インストーラ(Agama)はブラウザの画面で、マウスでもキー(<i>Tab</i>・<i>Enter</i>・<i>Space</i>・矢印)でも操作できる。
+起動した機械のテキストのコンソール(<i>Ctrl+Alt+F1</i>、戻るのは <i>Ctrl+Alt+F2</i>)に出る ≪https://<IP>≫ を別のマシンのブラウザで開いても、同じ画面を操作できる(パスワードは、そのコンソールに出るrootのもの)。㊿#
+#
+⑧【GRUB】 ＞ <b>Install Leap 16.1 (x86_64)</b>。㊿#
+#
+⑧【Select a mode】 ＞ 右上の「English」 ＞ 「Language」に <i>ja</i> と打って <b>日本語</b> ＞ [Accept](インストーラの表示だけが日本語になる)。㊿#
+#
+⑧【モードの選択】 ＞ <b>Leap 16.1</b> ＞ <b>標準</b> ＞ 「Leap 16.1 に対する ライセンス を受け入れます」に印 ＞ [標準 Leap 16.1 を選択]。㊿#
+#
+⑧【インストール】の画面の項目を、上から順に直す:㊿#
+#
+⑩1. 【言語と地域】 ＞ 「キーボード」に <i>jp</i> と打って <b>日本語</b> ＞ 「タイムゾーン」に <i>tokyo</i> と打って <b>アジア / 東京</b> ＞ [受け入れる]。㊿#
+#
+⑩2. 【ストレージ】 ＞ <b>出ている案のまま進まない</b>。
+初めは「全ての内容を削除する」で、ほかのOSの区画を全部消す案になっている(「11 個の破壊的な処理が提案されています」)。㊿#
+#
+⑭・「全ての内容を削除する」 ＞ <b>利用可能な領域を使用する</b>(表示は「現在のパーティションを維持する」に変わる)。㊿#
+⑭・「/」の行の「…」 ＞ [編集] ＞ 「パーティション」 <b>sda5 (14 GiB)</b> ＞ 「ファイルシステム」 <b>ext4</b> ＞ [受け入れる]。㊿#
+⑭・「swap」の行の「…」 ＞ [削除]。㊿#
+⑭・下の【結果】が「パーティション /dev/sda5 (14.00 GiB) のフォーマット (/ 向け, ext4)」と「パーティション /dev/sda2 (1.00 GiB) の /boot/efi へのマウント」の<b>2行だけ</b>なのを確かめる(EFIの区画は自分で選ばなくても使われる)。㊿#
+#
+⑩3. 【認証】 ＞ 「管理者ユーザを設定する」に印 ＞ 「フルネーム」 ≪Yu Silic≫ ＞ 「ユーザ名」 ≪usilic≫ ＞ パスワード2回 ＞ [受け入れる]。
+8文字より短いと警告が出るが、そのまま進められる。
+パスワードの欄は、上で日本語を選んでも<b>US配列</b>で読まれる(「us キーボードレイアウトを使用しています」)。
+rootは「無効」のままでよい(≪usilic≫が≪sudo≫を使える)。㊿#
+#
+⑧[インストールを開始する] ＞ 「デスクトップ環境を選択していません」 ＞ [了承してインストールする]。
+5分ほどで「インストール完了」になるので、[再起動]。㊿#
+#
+⑧ブートローダーは、何もしなくてもGRUB2(EFI、≪LOADER_TYPE="grub2-efi"≫)で、sshdも動く。
+入ったシステムは日本語・JPキーボード・東京で、SELinuxは有効(enforcing)。㊿#
+#
+⑥<b>openSUSE Tumbleweed(YaST)</b>㊿#
+#
+⑧ローリングリリースの<b>Tumbleweed</b>でもU.shは同じに動く(2026-12-15にUEFIで確かめた。
 ≪openSUSE-Tumbleweed-DVD-x86_64-….iso≫)。
-下はTumbleweedのYaSTのインストーラ。
-Leap 16のインストーラ(Agama)は画面が違うが、決めることは同じ(下の太字の所)。㊿#
+インストーラはYaSTで、決めることはLeapと同じ(下の太字の所)。㊿#
 #
 ⑧【GRUB】 ＞ <b>Installation</b> の行で <i>e</i> ＞ ≪linux≫で始まる行の終わりに、空白に続けて <i>textｍｏｄｅ=1</i> ＞ <i>F10</i>。
 画面の中は <i>Tab</i> で移り、<i>Enter</i>・<i>Space</i> で選び、<i>F10</i> で次へ進む。㊿#
@@ -707,7 +740,7 @@ BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、Ubuntu�
 #
 ⑧≪RAM-*-base≫(4GB・8GB)と4GB-rescue(usilicも入る)までを、問い無しで作る。
 カーネルはビルドせず、ディストリビューションのカーネルの≪brd≫モジュールでRAMDISKを作るので、STRAGEも要らない。
-仮想マシン(4スレッド、2026-12-15)で、Debian 13が約9分、Ubuntu 26.04が約12分(ミラーが遅い時は約40分)、Fedora 45が約9分、openSUSE Tumbleweedが約13分、Archが約7分。
+仮想マシン(4スレッド、2026-12-15)で、Debian 13が約9分、Ubuntu 26.04が約12分(ミラーが遅い時は約40分)、Fedora 45が約9分、openSUSE Tumbleweedが約13分、openSUSE Leap 16.1が約15分、Archが約7分。
 ≪/≫の使用は8〜12GB。
 「To boot 〜, type 'reboot'.」と出て終わるので、<i>sudo reboot</i>でRAMDISKの4GB-rescueが起動する。
 USBメモリへは、そのrescueの上で <i>. U -m sdX</i>(BIOSでもUEFIでも起動する)。㊿#
@@ -734,7 +767,7 @@ USBメモリへは、そのrescueの上で <i>. U -m sdX</i>(BIOSでもUEFIで�
 #
 ⑧※STRAGEは、≪-a≫が≪/etc/fstab≫に≪nofail≫で書くので、DebianやUbuntuを普通に起動した時(NONE-KERNEL)にもマウントされる(項目1566より前に≪-a≫をした時は≪noauto≫のままなので、<i>. U -a</i>でSTRAGEを選び直す)。㊿#
 #
-⑧※この方式で確かめたのは、Debian 13・14、Ubuntu 26.04・26.10、Fedora 45、openSUSE Tumbleweed、Arch(2026-12-14・15、仮想マシン)。
+⑧※この方式で確かめたのは、Debian 13・14、Ubuntu 26.04・26.10、Fedora 45、openSUSE Tumbleweed・Leap 16.1、Arch(2026-12-14・15、仮想マシン)。
 Gentoo・FreeBSDでは使えない。
 メモリは8GB以上で行う。㊿#
 #

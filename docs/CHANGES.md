@@ -33408,6 +33408,14 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1619. **U.sh・src/python: 4GB-baseで`-k`がビルドできなかったのを直した。BUILD: openSUSEの節をLeap 16.1のインストーラ(Agama)の手順に書き直した(2026-12-15)**
+   - **4GB-baseの`. U -k 4`**: 4GB-baseはrescue専用に`RESCUE_BASE_EXCLUDE`で`/usr/lib/gcc`・`/usr/libexec/gcc`を外しているが、dpkgの上ではgccは入ったままなので、`apt build-dep`がgccを入れ直さず、makeがすべて「cannot execute 'cc1'」で失敗していた。しかも失敗しても`KERNEL_K`に印を付け、成功の案内を出していた。
+     - `apt build-dep`の後で`gcc -print-prog-name=cc1`が`cc1`のまま(見つからない)なら、`/var/lib/dpkg/info/*.list`からgccのファイルを持つパッケージを探して`apt-get install --reinstall`する(Python版`restore_gcc`、U.shの`_compile`)。
+     - makeのどれかが失敗したら、マウントを外して終わり、印も案内も出さない(Python版)。
+     - 8GBのマシンの4GB-baseではコンパイル時の空きが約1GBしかなく、`-j9`ではcc1がOOMで落ちた。並列の数を`MemAvailable/600000`(1〜9)にした。
+   - **BUILD**: openSUSEの節の標準をLeap 16.1にし、Agamaの手順(言語・キーボード・タイムゾーン、ストレージは「利用可能な領域を使用する」→「/」をsda5のext4に→swapを削除、認証)を書いた。初めの案はほかのOSの区画を全部消すので、その注意も。ブートローダーは初めからGRUB2-EFI。TumbleweedのYaSTは小節に残した。
+   - Leap 16.1で`sudo bash /opt/U.sh -u`が約15分で終わり、4GB-rescueが起動するのを確かめた(仮想マシン、8GB)。
+
 1618. **U_.txt: `-k`の節を、Ubuntu 26.04でやり直した結果で直した(2026-12-15)**
    - **確かめたこと**: 仮想マシン(4スレッド、メモリ14GB)のUbuntu 26.04.1で`. U -k 8`(コンパイルは待ち始めてから66分、全体で約1時間10分、カーネルは7.0.14+8gb)→NONE-KERNELで`-u`(12分28秒)→`RAM-7.0.14+8gb-base`で起動。`running`、`modprobe zfs`もできる。項目1616で残っていた「not built」の誤った表示も、この`-u`では出なかった。
    - **分かったこと**: `/dev/ptyp0`・`/dev/ttyp0`はroot専用(0600)で、一般ユーザーの旧C版はSHELLが「Failed to open /dev/pty..」になる。これまではデバイスがあることしか見ていなかった。rootなら開き、一般ユーザーも`sudo chown $USER /dev/[pt]typ?`の後は開いた(擬似端末から旧C版を動かし、`bash -i`が`ttyp0`で動くのを見た)。
