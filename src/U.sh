@@ -1417,7 +1417,13 @@ EOF
     echo "make bindeb-pkg INSTALL_MOD_STRIP=1 DPKG_FLAGS=-d O=../build/ LOCALVERSION=$_new_version"
     make bindeb-pkg INSTALL_MOD_STRIP=1 DPKG_FLAGS=-d O=../build/ LOCALVERSION=$_new_version
     _lap "linux-image-*$_new_version .deb"
-    if [ ! -L $MNT_DEBIAN ]; then
+    # .deb は STRAGE へ置く（2026-12-15。SSD の /opt に置くと、-u が配布のカーネルの分と両方の土台を作り、Ubuntu の /（14G）が
+    # 99% になった。使う時は SSD の /opt へ移す）
+    if [ "$mnt_strage" ] && [ "$mnt_strage" != "$MNT_DEBIAN" ]; then
+	mkdir -p $strage_opt
+	echo "mv /opt/*.deb /opt/linux-upstream* $strage_opt"
+	mv /opt/*.deb /opt/linux-upstream* $strage_opt
+    elif [ ! -L $MNT_DEBIAN ]; then
 	echo "mv /opt/*.deb /opt/linux-upstream* $MNT_DEBIAN/opt"
 	mv /opt/*.deb /opt/linux-upstream* $MNT_DEBIAN/opt
     fi

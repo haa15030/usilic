@@ -193,8 +193,12 @@ STRAGE に置くと空きは約 2.2GB になり、メモリ 8GB の仮想マシ�
 その後 NONE-KERNEL で ". U -u"^M（約 15 分）、". U -n"^M で 4GB-base を選ぶと、RAM-7.0.14+4gb-base で起動しました（ZFS のモジュールも読め、/dev/ptyp0 もあります）。
 4GB-base は rescue 用に gcc の一部を外していますが、-k が入れ直します。
 メモリが足りない時は、-k は失敗して止まり、KERNEL_K に印を付けません。
-3. NONE-KERNEL で起動し、". U -u"^M とします。
-そのカーネルの RAM-*+8gb-base ができます（/opt/U.opt の KERNEL_K= が、その大きさの印）。
+-k でできたカーネル（linux-image-*+8gb_*.deb 等）は、STRAGE（BUILD_*.img と同じ img.ubuntu 等）に置かれます。
+3. 使う時は、NONE-KERNEL で起動し、その .deb を SSD の /opt へ移して ". U -u"^M とします（例 "sudo mv /mnt/zfs/img.ubuntu/linux-*+8gb_*.deb /opt"^M）。
+そのカーネルの RAM-*+8gb-base ができ、その大きさでは配布のカーネルの土台を作りません（/opt/U.opt の KERNEL_K= が、その大きさの印）。
+配布のカーネルへ戻す時は、.deb を STRAGE へ戻して ". U -u"^M とします。
+土台は 1 つ約 0.9〜1GB で、両方作ると Ubuntu の /（14G）が 99% になりました。
+入れ替えるようにしてからは、4GB と 8GB の 2 つで 85%（空き 2.1GB）です（2026-12-15）。
 4. その RAM-*+8gb-base で起動し、旧 C 版の usilic を使う一般ユーザーで "sudo chown $USER /dev/[pt]typ?"^M とします。
 擬似端末は root しか開けないので、これをしないと SHELL が「Failed to open /dev/pty..」になります（起動のたびに要ります）。#
 #

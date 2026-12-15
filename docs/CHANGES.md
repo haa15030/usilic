@@ -33408,6 +33408,19 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - **変更**: コンソールの無いusilic.exeはアイコンからの起動の組(-gを付けても)。usilic-c.exeは$USILIC_CONSOLE_PARENTを置き、その子の窓のusilic.exeは-gの組。以前のusilic.exeの設定は-gの組に残るので、usilic.exeは既定の値から始まる。
    - **同時起動(ユーザーの判断、"マニュアル記載があれば同時起動は今のままでいい")**: 「ファイルマネージャーのusilicは1つだけ」(2026-09-15)の排他は、古いプロセスの名前を`ps`で確かめるのでWindowsのネイティブでは効かず、同時に動く。historyはロックと読み直しで混ざって残るが、~/.usilic/error・shellは共有になる。今のままとし、HELPの-gの説明の後に記した(src/HELP_.txt・HELP_en_.txt)。**(項目1204で撤回、Windowsでも1つだけにした。)**
    - 確かめたこと: Windows向けのビルドが通ること(実機は未確認)。
+1625. **U.sh・src/python: `-k`のカーネルの.debはSTRAGEに置き、SSDの`/opt`へ移した大きさだけ配布のカーネルの代わりに使う(2026-12-15)**
+   - 直接のユーザー依頼。項目1624で、`-u`の後のUbuntuの`/`(14G)が99%(残り約150MB)になった。`/opt`に土台が4つ(配布のカーネルの4GB・8GB、`-k`の4GB・8GB)あったため。
+   - ユーザーの考え: 4GB-baseで`-k`をするにはSTRAGEが必須なので、`.deb`もそこへ置けばよい。軽いカーネル(や16G・32G用)を使いたい時だけSSDの`/opt`と入れ替えれば、土台は多くて2つで、入る。
+   - `-k`: 出来た`.deb`を、STRAGEがあればその`img.*`(`BUILD_*.img`と同じ所)へ移す。前はSSDの`/opt`へ移していた(Python版の`store_dir`、U.shの`_compile`)。
+   - Python版の`-k`の最後に、使い方(`mv <STRAGE>/linux-*+?gb_*.deb /opt`して`. U -u`)を出す。
+   - `-u`(`base_targets`): `-k`のカーネル(KERNEL_Kの大きさで、`.deb`がSSDの`/opt`にあるもの)がある大きさは、配布のカーネルの土台を作らない。`remove_old_ram`が前の土台を消す。
+   - rescueの大きさの土台が無い時に止めるのも、配布のカーネルに限らないようにした。
+   - 確かめ(usilic128)
+     - 4GB-baseで`bash /opt/U.sh -k 8 /`をした。3つの`.deb`が`/mnt/zfs/img.ubuntu`へ置かれた。
+     - SSDの`/opt`に`+4gb`の`.deb`だけを置き、NONE-KERNELで`-u`をした(約20分)。`RAM-7.0.14+4gb-base.lz4`(904MB)と`RAM-7.0.0-48-generic+8gb-base.lz4`(995MB)の2つになった。GRUBの項目も、この2つ(と4GB-rescue)になった。
+     - `/`は99%→85%(空き2.1GB)になった。
+   - 気づいたこと(未対応): U.shの`-k`(`bash /opt/U.sh -k`で動く方)は、KERNEL_Kの印を付けない。`. U -k`はPython版が動くので付く。
+
 1624. **U.sh: `-k`のカーネルのモジュールをzstdで圧縮する(KERNEL_ENABLEにMODULE_COMPRESS_ALL)。ソースを使い回す時もlibncurses-devを入れる(2026-12-15)**
    - 項目1623で見つけたとおり、`make bindeb-pkg`は`CONFIG_MODULE_COMPRESS_ALL`が無いとモジュールを圧縮しない。`-k`のカーネルの`/lib/modules`は369MBで、配布のカーネル(`.ko.zst`、173MB)より大きかった。
    - `KERNEL_ENABLE`の既定を`LEGACY_PTYS MODULE_COMPRESS_ALL`にした。Python版も同じ値を読む。

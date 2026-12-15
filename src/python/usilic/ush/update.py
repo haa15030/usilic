@@ -480,18 +480,20 @@ def base_files(env, root, out):
 
 
 def base_targets(env):
-    """-uで作るRAMの土台 [(カーネル, 名前の版+?gb, GB)]。-kで作ったカーネル(U.optのKERNEL_K=の大きさの.deb)が先、配布の
-    カーネル(brd、項目1600)が後(同じ大きさなら、GRUBの項目の後の方が既定・-nの選ぶ方になる)。"""
+    """-uで作るRAMの土台 [(カーネル, 名前の版+?gb, GB)]。-kで作ったカーネル(U.optのKERNEL_K=の大きさで、.debがSSDの
+    /optにあるもの)が先、配布のカーネル(brd、項目1600)が後。-kのカーネルがある大きさは、配布のカーネルの土台を作らない
+    (2026-12-15、直接のユーザー依頼。両方作るとUbuntuの/(14G)が99%になった。-kの.debはSTRAGEに置き、使う時に/optへ移す)。"""
     out = []
     for gb in env.opt.get('KERNEL_K', '').split():
         for name in _kernels(env, int(gb))[:1] if gb.isdigit() else []:
             module = name.split('_')[0][len('linux-image-'):]
             out.append((module, module, int(gb)))
+    own = set(gb for _, _, gb in out)
     vers = [v for v in distro_kernels(env.system) if env.system.exists('/boot/vmlinuz-' + v)]
     extra = env.conf('EXTRA_GB', '')
     sizes = ([int(extra)] if extra.isdigit() and int(extra) != env.rescue_gb else []) + [env.rescue_gb]
     if vers:
-        out += [(vers[-1], '%s+%dgb' % (vers[-1], gb), gb) for gb in sizes]
+        out += [(vers[-1], '%s+%dgb' % (vers[-1], gb), gb) for gb in sizes if gb not in own]
     return out
 
 
@@ -647,7 +649,7 @@ def update_base(env, log, option, ask, out):
         system.run(['rm', '-rf', '/usr/src/build', '/usr/src/CONFIG_NONE', '/usr/src/linux-source-' + version,
                     '/usr/src/linux-config-' + version])
     targets = base_targets(env)
-    if not any(m != label for m, label, _ in targets):
+    if not any(gb == rescue_gb for _, _, gb in targets):
         log.add('%s: linux-image-*: not found.' % option)
         return False
     old = [n for n in system.listdir('/opt') if re.match(r'^linux-image.*\+[0-9]+gb_', n)
@@ -671,7 +673,7 @@ def update_base(env, log, option, ask, out):
             if not _installed(env, deb):
                 out('dpkg -i /opt/' + deb)
                 system.stream(['dpkg', '-i', '/opt/' + deb], out)
-        if not update_base_image(env, log, gb, module, label, out, lap, later) and gb == rescue_gb and module != label:
+        if not update_base_image(env, log, gb, module, label, out, lap, later) and gb == rescue_gb:
             log.add('%s: RAM-%s-base: failed.' % (option, label))
             return False
     rescue = '%dGB-rescue' % rescue_gb

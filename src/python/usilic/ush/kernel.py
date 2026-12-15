@@ -280,12 +280,23 @@ def compile_kernel(env, log, option, args, out, lap):
             fs(env, log, 'umount', env.mnt_debian)
             return False
     lap('linux-image-*%s .deb' % local, out)
-    if not system.islink(env.mnt_debian):
-        out('mv /opt/*.deb /opt/linux-upstream* %s/opt' % env.mnt_debian)
-        system.shell('mv /opt/*.deb /opt/linux-upstream* %s/opt' % env.mnt_debian)
+    # .debはSTRAGEへ置く(2026-12-15、直接のユーザー依頼)。SSDの/optに置くと、-uが配布のカーネルの分と両方の土台を作り、
+    # Ubuntuの/(14G)が99%になった。使う時はSSDの/optへ移すと、-uがその大きさの配布のカーネルの代わりに使う(base_targets)
+    store = store_dir(env)
+    if store != '/opt':
+        out('mv /opt/*.deb /opt/linux-upstream* %s' % store)
+        system.makedirs(store)
+        system.shell('mv /opt/*.deb /opt/linux-upstream* %s' % store)
     fs(env, log, 'umount', opt_build)
     fs(env, log, 'umount', env.mnt_debian)
     return True
+
+
+def store_dir(env):
+    """-kの.debを置く所: STRAGEの区画があればそのimg.*(BUILD_*.imgと同じ所)、無ければDEBIAN区画の/opt。"""
+    if env.strage and env.strage != env.mnt_debian:
+        return env.opt_dir(env.strage)
+    return '/opt' if env.system.islink(env.mnt_debian) else env.mnt_debian + '/opt'
 
 
 def _edit_config(system, path, pairs):
@@ -317,7 +328,12 @@ def kernel_remake(env, log, option, args, out, lap=None):
         for path in paths:
             lines = [l for l in (system.read_text(path) or '').splitlines() if not l.startswith('KERNEL_K=')]
             system.write_text(path, ''.join(l + '\n' for l in lines + ['KERNEL_K="%s"' % ' '.join(marks)]))
-        out("To make 'RAM-*+%sgb-base' with this kernel: '. U -u' on the NONE-KERNEL." % gb)
+        store = store_dir(env)
+        if not (env.strage and env.strage != env.mnt_debian):
+            out("To make 'RAM-*+%sgb-base' with this kernel: '. U -u' on the NONE-KERNEL." % gb)
+        else:
+            out("To use this kernel instead of the distribution's for %sGB: 'mv %s/linux-*+%sgb_*.deb /opt' "
+                "on the NONE-KERNEL (SSD) and '. U -u'." % (gb, store, gb))
     return True
 
 
