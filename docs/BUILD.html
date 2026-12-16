@@ -152,8 +152,6 @@ sgdisk -n 6:0:+14G -t 6:8300 -c 6:arch -n 7:0:+10G -t 7:8300 -c 7:gentoo -n 8:0:
 (スクリプトはこれ(<code>/etc/default/keyboard</code>の<code>XKBLAYOUT="jp"</code>)を見てjp106にする)</p>
 <p><span class="item-orange">ネットワークの設定</span> ＞ 「ホスト名:」<code>HOST</code> ＞ 「ドメイン名:」<code>DOMAIN</code>(無ければ空)</p>
 <p class="note">※USBのイーサネット(AX88179等)は、ネットワークの機器の一覧に<code>enx8cae4cfddadd</code>のように赤く出るが、選んでそのまま進めてよい。その時は「ドメイン名:」が空になる(内蔵のイーサネットではDHCPのドメイン、例えば<code>usilic.ddns.net</code>が入っている)ので、ほかのマシンと同じドメインを打ち込んでおく(<code>/etc/hosts</code>等に入る。空のままでもネットにはつながる)。</p>
-<p><span class="item-orange">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」<strong>日本</strong> ＞<br>
-「Debian アーカイブミラー:」<strong>deb.debian.org</strong> ＞ 「HTTP プロキシの情報(なければ空):」＞ [続ける]</p>
 <p><span class="item-orange">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま <em>Enter</em> ＞ 確認も空のまま <em>Enter</em> ＞<br>
 「新しいユーザの本名(フルネーム):」<code>Yu Silic</code> ＞ 「あなたのアカウントのユーザ名:」<code>usilic</code>(本名から「yu」と入っているので消して打つ) ＞ パスワード <code>U</code> ＞ 確認 <code>U</code></p>
 <p class="note">※rootのパスワードを空にすると、作ったユーザーがsudoできるようになる(設定した時は、2.のスクリプトがsudoのグループに入れる)。</p>
@@ -164,6 +162,9 @@ p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキスト�
 「ディスクに変更を書き込みますか?」<strong>はい</strong></p>
 <p class="note">※ほかの区画には触らない。</p>
 <p><span class="item-orange">ベースシステムをインストールしています</span> ...</p>
+<p><span class="item-orange">パッケージマネージャの設定</span> ＞ 「別のインストールメディアを検査しますか?」<strong>いいえ</strong></p>
+<p><span class="item-orange">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」<strong>日本</strong> ＞<br>
+「Debian アーカイブミラー:」<strong>deb.debian.org</strong> ＞ 「HTTP プロキシの情報(なければ空):」＞ [続ける]</p>
 <p><span class="item-orange">popularity-contest を設定しています</span> ＞ どちらでもよい</p>
 <p><span class="item-orange">ソフトウェアの選択</span> ＞ 「インストールするソフトウェアの選択:」は <em>↑</em>・<em>↓</em> で動いて <em>Space</em> で <strong>SSH server</strong> だけ ＞ <em>Tab</em> で [続ける] へ移って <em>Enter</em><br>
 (「Debian デスクトップ環境」「GNOME」等は外す。「標準システムユーティリティ」は付けたままでよい。<strong>ここで <em>Enter</em> を押すと選び終わらないまま次へ進む</strong>)</p>
@@ -179,7 +180,7 @@ p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキスト�
 <p><span class="item-orange">5) Installation Destination</span> ＞ SSDに[x]が付いているのを確かめて <em>c</em> ＞ <em>4</em>(<strong>Manually assign mount points</strong>) ＞ <em>c</em> ＞ 区画の一覧(番号は大きさと<code>sda4</code>等の名前で見分ける)で:</p>
 <ol><li><code>sda4</code>の番号 ＞ <em>2</em>(Format) ＞ <em>ext4</em> ＞ <em>1</em>(Mount point) ＞ <em>/</em> ＞ <em>c</em></li><li><code>sda2</code>の番号 ＞ <em>1</em>(Mount point) ＞ <em>/boot/efi</em> ＞ <em>c</em>(<strong>「3) [ ] Reformat」は付けない</strong>。ほかのOSのGRUBが消える)</li><li>一覧が「sda4 ext4*, /」「sda2 efi, /boot/efi」で、<strong><code>*</code>(フォーマットする印)が<code>sda4</code>だけに付いている</strong>のを確かめて <em>c</em></li></ol>
 <p class="note">※Mount pointを先にしようとすると受け付けない(フォーマットの無い区画には決められない)。Formatを先にする。</p>
-<p><span class="item-orange">4) Software selection</span> ＞ <strong>Fedora Custom Operating System</strong>(初めから付いている) ＞ <em>c</em> ＞ 追加は何も選ばずに <em>c</em>。</p>
+<p><span class="item-orange">4) Software selection</span> ＞ <strong>Fedora Custom Operating System</strong>(初めから付いている) ＞ <em>c</em> ＞ 追加は何も選ばずに <em>c</em>(一覧が長く「Press ENTER to continue」で止まるので、その時は先に <em>Enter</em>)。</p>
 <p><span class="item-orange">8) User creation</span> ＞ <em>1</em>(Create user) ＞ <em>2</em> <code>Yu Silic</code> ＞ <em>3</em> <code>usilic</code>(「ysilic」と入っているので打ち直す) ＞ <em>5</em> パスワード ＞ <em>c</em>。「6) [x] Administrator」は付けたまま(sudoができる)。パスワードは6文字より短いと「The password is too short」と断られるので、後で <em>sudo passwd <code>usilic</code></em> で変える。</p>
 <p>[!]が「7) Root password」だけになったら(そのままでよい) <em>b</em> で始まる。終わったら <em>Enter</em> で再起動。</p>
 <h4 id="s10">openSUSE(Leap 16.1 か Tumbleweed)</h4>
@@ -189,9 +190,9 @@ p3(<strong>15.0 GB</strong>、名前<code>debian</code>)を選ぶ(テキスト�
 <p><span class="item-orange">モードの選択</span> ＞ <strong>Leap 16.1</strong> ＞ <strong>標準</strong> ＞ 「Leap 16.1 に対する ライセンス を受け入れます」に印 ＞ [標準 Leap 16.1 を選択]。</p>
 <p><span class="item-orange">インストール</span>の画面の項目を、上から順に直す:</p>
 <ol><li><span class="item-orange">言語と地域</span> ＞ 「キーボード」に <em>jp</em> と打って <strong>日本語</strong> ＞ 「タイムゾーン」に <em>tokyo</em> と打って <strong>アジア / 東京</strong> ＞ [受け入れる]。</li><li><span class="item-orange">ストレージ</span> ＞ <strong>出ている案のまま進まない</strong>。初めは「全ての内容を削除する」で、ほかのOSの区画を全部消す案になっている(「11 個の破壊的な処理が提案されています」)。
-<ul><li>「全ての内容を削除する」 ＞ <strong>利用可能な領域を使用する</strong>(表示は「現在のパーティションを維持する」に変わる)。</li><li>「/」の行の「…」 ＞ [編集] ＞ 「パーティション」 <strong>sda5 (14 GiB)</strong> ＞ 「ファイルシステム」 <strong>ext4</strong> ＞ [受け入れる]。</li><li>「swap」の行の「…」 ＞ [削除]。</li><li>下の<span class="item-orange">結果</span>が「パーティション /dev/sda5 (14.00 GiB) のフォーマット (/ 向け, ext4)」と「パーティション /dev/sda2 (1.00 GiB) の /boot/efi へのマウント」の<strong>2行だけ</strong>なのを確かめる(EFIの区画は自分で選ばなくても使われる)。</li></ul></li><li><span class="item-orange">認証</span> ＞ 「管理者ユーザを設定する」に印 ＞ 「フルネーム」 <code>Yu Silic</code> ＞ 「ユーザ名」 <code>usilic</code> ＞ パスワード2回 ＞ [受け入れる]。8文字より短いと警告が出るが、そのまま進められる。パスワードの欄は、上で日本語を選んでも<strong>US配列</strong>で読まれる(「us キーボードレイアウトを使用しています」)。rootは「無効」のままでよい(<code>usilic</code>が<code>sudo</code>を使える)。</li></ol>
+<ul><li>「全ての内容を削除する」 ＞ <strong>利用可能な領域を使用する</strong>(表示は「現在のパーティションを維持する」に変わる)。</li><li>「/」の行の「…」 ＞ [編集] ＞ 「パーティション」 <strong>sda5 (14 GiB)</strong> ＞ 「ファイルシステム」 <strong>ext4</strong> ＞ [受け入れる]。</li><li>「swap」の行の「…」 ＞ [削除]。</li><li>下の<span class="item-orange">結果</span>が「パーティション /dev/sda5 (14.00 GiB) のフォーマット (/ 向け, ext4)」と「パーティション /dev/sda2 (1.00 GiB) の /boot/efi へのマウント」の<strong>2行だけ</strong>なのを確かめる(EFIの区画は自分で選ばなくても使われる)。入れ直す時は、太字の「/dev/sda5 (14.00 GiB) 内の ext4 の削除」も出る。これが<code>sda5</code>だけならよい。</li><li>※「/」の行を[削除]して作り直すと、上で選んだ方針が「マウントするように設定していない全ての内容を削除する」へ<strong>戻る</strong>。その時はもう一度<strong>利用可能な領域を使用する</strong>を選ぶ。</li></ul></li><li><span class="item-orange">認証</span> ＞ 「管理者ユーザを設定する」に印 ＞ 「フルネーム」 <code>Yu Silic</code> ＞ 「ユーザ名」 <code>usilic</code> ＞ パスワード2回 ＞ [受け入れる]。8文字より短いと警告が出るが、そのまま進められる。パスワードの欄は、上で日本語を選んでも<strong>US配列</strong>で読まれる(「us キーボードレイアウトを使用しています」)。rootは「無効」のままでよい(<code>usilic</code>が<code>sudo</code>を使える)。</li></ol>
 <p>[インストールを開始する] ＞ 「デスクトップ環境を選択していません」 ＞ [了承してインストールする]。5分ほどで「インストール完了」になるので、[再起動]。</p>
-<p>ブートローダーは、何もしなくてもGRUB2(EFI、<code>LOADER_TYPE="grub2-efi"</code>)で、sshdも動く。入ったシステムは日本語・JPキーボード・東京で、SELinuxは有効(enforcing)。</p>
+<p>ブートローダーは、何もしなくてもGRUB2(EFI、<code>LOADER_TYPE="grub2-efi"</code>)になる。<strong>sshdは止まったまま</strong>なので、sshで入るなら、画面でログインして <em>sudo systemctl enable --now sshd</em>(ファイアウォールはsshを初めから通す)。入ったシステムは日本語・JPキーボード・東京で、SELinuxは有効(enforcing)。</p>
 <h4 id="s11">openSUSE Tumbleweed(YaST)</h4>
 <p>ローリングリリースの<strong>Tumbleweed</strong>でもU.shは同じに動く(2026-12-15にUEFIで確かめた。<code>openSUSE-Tumbleweed-DVD-x86_64-….iso</code>)。インストーラはYaSTで、決めることはLeapと同じ(下の太字の所)。</p>
 <p><span class="item-orange">GRUB</span> ＞ <strong>Installation</strong> の行で <em>e</em> ＞ <code>linux</code>で始まる行の終わりに、空白に続けて <em>textmode=1</em> ＞ <em>F10</em>。画面の中は <em>Tab</em> で移り、<em>Enter</em>・<em>Space</em> で選び、<em>F10</em> で次へ進む。</p>
@@ -251,7 +252,7 @@ curl -fO $B/$P; curl -fsSO $B/$P.asc
 gpg --import /usr/share/openpgp-keys/gentoo-release.asc
 gpg --verify $F.asc $F</code></pre>
 <p>「Good signature」と出れば、展開して中へ入る:</p>
-<pre id="k34" class="key"><code>tar xpf $F --xattrs-include='*.*' --numeric-owner; rm $F $F.asc
+<pre id="k34" class="key"><code>tar xpf $F --xattrs-include='*.*' --numeric-owner; rm -f $F $F.asc
 mkdir -p boot/efi; mount /dev/sda2 boot/efi; cp -L /etc/resolv.conf etc/
 for d in proc sys dev run; do mount --rbind /$d $d; mount --make-rslave $d; done
 chroot . /bin/bash</code></pre>
@@ -287,14 +288,14 @@ systemctl preset-all --preset-mode=enable-only
 systemctl enable NetworkManager sshd systemd-timesyncd
 exit</code></pre>
 <pre id="k38" class="key"><code>cd /; sync; umount -R -l /mnt/gentoo; reboot</code></pre>
-<p>起動したら、別のマシンから <em>ssh <code>usilic</code>@&lt;IP&gt;</em> で入り、デスクトップ(Xfce)とusilicを入れる(約15分、312個のうち300個がバイナリだった):</p>
+<p>起動したら、別のマシンから <em>ssh <code>usilic</code>@&lt;IP&gt;</em> で入り、デスクトップ(Xfce)とusilicを入れる(15〜30分、310個ほどのほとんどがバイナリ。glibc等のコンパイルが混ざると長くなる):</p>
 <pre id="k39" class="key"><code>sudo -i</code></pre>
 <pre id="k40" class="key"><code>eselect profile set default/linux/amd64/23.0/desktop/systemd
 emerge -q -uDN @world media-libs/libsdl2 media-libs/sdl2-ttf x11-base/xorg-server xfce-base/xfce4-meta x11-misc/lightdm x11-terms/xfce4-terminal media-fonts/noto-cjk
 echo 'XSESSION="Xfce4"' &gt; /etc/env.d/90xsession; env-update
 sed -i 's/^#*user-session=.*/user-session=xfce/' /etc/lightdm/lightdm.conf
 systemctl enable lightdm; systemctl set-default graphical.target
-rm -rf /var/cache/distfiles/*
+rm -rf /var/cache/distfiles/* /var/cache/binhost/*
 exit</code></pre>
 <p>ユーザーに戻って:</p>
 <pre id="k41" class="key"><code>printf '[Desktop]\nSession=xfce\n' &gt; ~/.dmrc
@@ -303,7 +304,7 @@ cd usilic/src/cpp &amp;&amp; make usilic &amp;&amp; make install</code></pre>
 <pre id="k42" class="key"><code>sudo reboot</code></pre>
 <p class="note">※Gentooの<code>passwd</code>は、短いパスワードを断ることがある。<br>
 ※<code>user-session=xfce</code>等が無いと、ログインしてもすぐログイン画面に戻る(既定のセッションの<code>xsm</code>が入っていないため)。<br>
-※usilicが使うもの(mg・7zip・mpv・IPAフォント)は、usilicの最初の起動が入れる。全部入れて<code>/</code>は10Gのうち8.5G。足りなくなったら <em>sudo rm -rf /var/cache/distfiles/* /var/cache/binpkgs/*</em>。</p>
+※usilicが使うもの(mg・7zip・mpv・IPAフォント)は、usilicの最初の起動が入れる。全部入れて<code>/</code>は10Gのうち8.5G。足りなくなったら <em>sudo rm -rf /var/cache/distfiles/* /var/cache/binhost/*</em>。</p>
 <h4 id="s14">Ubuntu 26.04 LTS(Server版のISO)</h4>
 <p>Desktop版ではなく<strong>Server版</strong>のISO(Desktop版は最小のインストールでもGNOMEが入る)。Debianと同じ方(UEFIかBIOS)で起動して入れる。</p>
 <p><span class="item-orange">GNU GRUB</span> ＞ <strong>Try or Install Ubuntu Server</strong></p>
@@ -351,14 +352,14 @@ p8の行を選んで <em>Enter</em> ＞ <strong>Edit</strong> ＞ 「Format:」<
 <p class="note">※時刻はServer版では協定世界時のまま。2.のスクリプトが日本(<em>timedatectl set-timezone Asia/Tokyo</em>)にする。</p>
 <p class="note">※作ったユーザーは最初からsudoできる(rootのパスワードは無い)。</p>
 <p class="note">※最初の<code>apt</code>の途中で「Failed to disable unit: Unit friendly-recovery.service does not exist」と出るのは害が無い(minimizedには無いサービスを止めようとしているだけ)。</p>
-<p>起動メニューにDebianが出なければ、Ubuntuのrootで <em>grep -n OS_PROBER /etc/default/grub</em> し、<code>GRUB_DISABLE_OS_PROBER=false</code>の行が無ければ:</p>
+<p>起動メニューにDebianが出なければ、Ubuntuのrootで <em>grep -n OS_PROBER /etc/default/grub</em> し、<code>GRUB_DISABLE_OS_PROBER=false</code>の行が無ければ(先頭が「#」の行は、無いのと同じ):</p>
 <pre id="k43" class="key"><code>apt-get install -y os-prober &amp;&amp; echo 'GRUB_DISABLE_OS_PROBER=false' &gt;&gt; /etc/default/grub &amp;&amp; update-grub</code></pre>
 <p class="note">※2.のスクリプト(U.shの<code>-u</code>)も、Ubuntuの<code>/etc/default/grub</code>を<code>GRUB_DISABLE_OS_PROBER=false</code>にする。</p>
 <p class="note">※DebianのカーネルをDebianで更新した後は、Ubuntuで <em>update-grub</em> する(UbuntuのGRUBのメニューのDebianの項目は、Ubuntuのos-proberが見た時のカーネルの名前を指しているため)。</p>
 <p class="note">※sshでログイン中にシステムを入れ直した場合は、ログインする側のマシンで <em>ssh-keygen -R &lt;IP&gt;</em> を実行する(ホスト鍵が変わるため)。</p>
 <h4 id="s15">FreeBSDとSTRAGE</h4>
 <p>下の「FreeBSD」の1.で、p9に<code>zroot</code>、p10に<code>storage</code>(STRAGE)をZFSで作って入れる。</p>
-<p>GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。FreeBSDがある時だけメニューに出る):</p>
+<p>GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。FreeBSDがある時だけメニューに出る。UbuntuでU.shの<code>-u</code>を済ませていれば、もう入っているので要らない):</p>
 <pre id="k44" class="key"><code>grep -q 'label zroot' /etc/grub.d/40_custom || cat &gt;&gt; /etc/grub.d/40_custom &lt;&lt;'EOF'
 if [ "$grub_platform" = "efi" ]; then
 	insmod part_gpt
@@ -1004,7 +1005,7 @@ curl -fO $B/$P; curl -fsSO $B/$P.asc
 gpg --import /usr/share/openpgp-keys/gentoo-release.asc
 gpg --verify $F.asc $F</code></pre>
 <p class="lead"><a href="#k34">「Good signature」と出れば、展開して中へ入る:</a></p>
-<pre class="key"><code>tar xpf $F --xattrs-include='*.*' --numeric-owner; rm $F $F.asc
+<pre class="key"><code>tar xpf $F --xattrs-include='*.*' --numeric-owner; rm -f $F $F.asc
 mkdir -p boot/efi; mount /dev/sda2 boot/efi; cp -L /etc/resolv.conf etc/
 for d in proc sys dev run; do mount --rbind /$d $d; mount --make-rslave $d; done
 chroot . /bin/bash</code></pre>
@@ -1051,7 +1052,7 @@ emerge -q -uDN @world media-libs/libsdl2 media-libs/sdl2-ttf x11-base/xorg-serve
 echo 'XSESSION="Xfce4"' &gt; /etc/env.d/90xsession; env-update
 sed -i 's/^#*user-session=.*/user-session=xfce/' /etc/lightdm/lightdm.conf
 systemctl enable lightdm; systemctl set-default graphical.target
-rm -rf /var/cache/distfiles/*
+rm -rf /var/cache/distfiles/* /var/cache/binhost/*
 exit</code></pre>
 <p class="lead"><a href="#k41">ユーザーに戻って:</a></p>
 <pre class="key"><code>printf '[Desktop]\nSession=xfce\n' &gt; ~/.dmrc

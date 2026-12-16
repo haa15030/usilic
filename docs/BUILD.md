@@ -336,9 +336,6 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 その時は「ドメイン名:」が空になる(内蔵のイーサネットではDHCPのドメイン、例えば`usilic.ddns.net`が入っている)ので、ほかのマシンと同じドメインを打ち込んでおく(`/etc/hosts`等に入る。
 空のままでもネットにはつながる)。
 
-<span style="color:#e95420">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」**日本** ＞  
-「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞ [続ける]
-
 <span style="color:#e95420">ユーザとパスワードのセットアップ</span> ＞ 「root のパスワード:」空のまま *Enter* ＞ 確認も空のまま *Enter* ＞  
 「新しいユーザの本名(フルネーム):」`Yu Silic` ＞ 「あなたのアカウントのユーザ名:」`usilic`(本名から「yu」と入っているので消して打つ) ＞ パスワード `U` ＞ 確認 `U`
 
@@ -353,6 +350,11 @@ p3(**15.0 GB**、名前`debian`)を選ぶ(テキストのインストーラは�
 ※ほかの区画には触らない。
 
 <span style="color:#e95420">ベースシステムをインストールしています</span> ...
+
+<span style="color:#e95420">パッケージマネージャの設定</span> ＞ 「別のインストールメディアを検査しますか?」**いいえ**
+
+<span style="color:#e95420">Debian アーカイブのミラーを選択</span> ＞ 「Debian アーカイブミラーの国:」**日本** ＞  
+「Debian アーカイブミラー:」**deb.debian.org** ＞ 「HTTP プロキシの情報(なければ空):」＞ [続ける]
 
 <span style="color:#e95420">popularity-contest を設定しています</span> ＞ どちらでもよい
 
@@ -403,7 +405,7 @@ Workstation版は最初からGNOMEが入り、区画も選びにくい。
 
 ※Mount pointを先にしようとすると受け付けない(フォーマットの無い区画には決められない)。Formatを先にする。
 
-<span style="color:#e95420">4) Software selection</span> ＞ **Fedora Custom Operating System**(初めから付いている) ＞ *c* ＞ 追加は何も選ばずに *c*。
+<span style="color:#e95420">4) Software selection</span> ＞ **Fedora Custom Operating System**(初めから付いている) ＞ *c* ＞ 追加は何も選ばずに *c*(一覧が長く「Press ENTER to continue」で止まるので、その時は先に *Enter*)。
 
 <span style="color:#e95420">8) User creation</span> ＞ *1*(Create user) ＞ *2* `Yu Silic` ＞ *3* `usilic`(「ysilic」と入っているので打ち直す) ＞ *5* パスワード ＞ *c*。
 「6) [x] Administrator」は付けたまま(sudoができる)。
@@ -438,6 +440,11 @@ Workstation版は最初からGNOMEが入り、区画も選びにくい。
   - 「swap」の行の「…」 ＞ [削除]。
 
   - 下の<span style="color:#e95420">結果</span>が「パーティション /dev/sda5 (14.00 GiB) のフォーマット (/ 向け, ext4)」と「パーティション /dev/sda2 (1.00 GiB) の /boot/efi へのマウント」の**2行だけ**なのを確かめる(EFIの区画は自分で選ばなくても使われる)。
+    入れ直す時は、太字の「/dev/sda5 (14.00 GiB) 内の ext4 の削除」も出る。
+    これが`sda5`だけならよい。
+
+  - ※「/」の行を[削除]して作り直すと、上で選んだ方針が「マウントするように設定していない全ての内容を削除する」へ**戻る**。
+    その時はもう一度**利用可能な領域を使用する**を選ぶ。
 
 3. <span style="color:#e95420">認証</span> ＞ 「管理者ユーザを設定する」に印 ＞ 「フルネーム」 `Yu Silic` ＞ 「ユーザ名」 `usilic` ＞ パスワード2回 ＞ [受け入れる]。
   8文字より短いと警告が出るが、そのまま進められる。
@@ -447,7 +454,8 @@ Workstation版は最初からGNOMEが入り、区画も選びにくい。
 [インストールを開始する] ＞ 「デスクトップ環境を選択していません」 ＞ [了承してインストールする]。
 5分ほどで「インストール完了」になるので、[再起動]。
 
-ブートローダーは、何もしなくてもGRUB2(EFI、`LOADER_TYPE="grub2-efi"`)で、sshdも動く。
+ブートローダーは、何もしなくてもGRUB2(EFI、`LOADER_TYPE="grub2-efi"`)になる。
+**sshdは止まったまま**なので、sshで入るなら、画面でログインして *sudo systemctl enable --now sshd*(ファイアウォールはsshを初めから通す)。
 入ったシステムは日本語・JPキーボード・東京で、SELinuxは有効(enforcing)。
 
 #### openSUSE Tumbleweed(YaST)
@@ -585,7 +593,7 @@ gpg --verify $F.asc $F
 「Good signature」と出れば、展開して中へ入る:
 
 ```key
-tar xpf $F --xattrs-include='*.*' --numeric-owner; rm $F $F.asc
+tar xpf $F --xattrs-include='*.*' --numeric-owner; rm -f $F $F.asc
 mkdir -p boot/efi; mount /dev/sda2 boot/efi; cp -L /etc/resolv.conf etc/
 for d in proc sys dev run; do mount --rbind /$d $d; mount --make-rslave $d; done
 chroot . /bin/bash
@@ -636,7 +644,7 @@ exit
 cd /; sync; umount -R -l /mnt/gentoo; reboot
 ```
 
-起動したら、別のマシンから *ssh `usilic`@<IP>* で入り、デスクトップ(Xfce)とusilicを入れる(約15分、312個のうち300個がバイナリだった):
+起動したら、別のマシンから *ssh `usilic`@<IP>* で入り、デスクトップ(Xfce)とusilicを入れる(15〜30分、310個ほどのほとんどがバイナリ。glibc等のコンパイルが混ざると長くなる):
 
 ```key
 sudo -i
@@ -648,7 +656,7 @@ emerge -q -uDN @world media-libs/libsdl2 media-libs/sdl2-ttf x11-base/xorg-serve
 echo 'XSESSION="Xfce4"' > /etc/env.d/90xsession; env-update
 sed -i 's/^#*user-session=.*/user-session=xfce/' /etc/lightdm/lightdm.conf
 systemctl enable lightdm; systemctl set-default graphical.target
-rm -rf /var/cache/distfiles/*
+rm -rf /var/cache/distfiles/* /var/cache/binhost/*
 exit
 ```
 
@@ -668,7 +676,7 @@ sudo reboot
 ※`user-session=xfce`等が無いと、ログインしてもすぐログイン画面に戻る(既定のセッションの`xsm`が入っていないため)。  
 ※usilicが使うもの(mg・7zip・mpv・IPAフォント)は、usilicの最初の起動が入れる。
 全部入れて`/`は10Gのうち8.5G。
-足りなくなったら *sudo rm -rf /var/cache/distfiles/\* /var/cache/binpkgs/\**。
+足りなくなったら *sudo rm -rf /var/cache/distfiles/\* /var/cache/binhost/\**。
 
 #### Ubuntu 26.04 LTS(Server版のISO)
 
@@ -763,7 +771,7 @@ BIOSで起動した時は、Use As Boot Deviceが薄字のままでも、`/`を�
 
 ※最初の`apt`の途中で「Failed to disable unit: Unit friendly-recovery.service does not exist」と出るのは害が無い(minimizedには無いサービスを止めようとしているだけ)。
 
-起動メニューにDebianが出なければ、Ubuntuのrootで *grep -n OS_PROBER /etc/default/grub* し、`GRUB_DISABLE_OS_PROBER=false`の行が無ければ:
+起動メニューにDebianが出なければ、Ubuntuのrootで *grep -n OS_PROBER /etc/default/grub* し、`GRUB_DISABLE_OS_PROBER=false`の行が無ければ(先頭が「#」の行は、無いのと同じ):
 
 ```key
 apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub && update-grub
@@ -780,7 +788,8 @@ apt-get install -y os-prober && echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/defa
 下の「FreeBSD」の1.で、p9に`zroot`、p10に`storage`(STRAGE)をZFSで作って入れる。
 
 GRUBのメニューに「FreeBSD」を出す項目を、今のうちにUbuntuのrootで足しておく(FreeBSDを入れる前でもよい。
-FreeBSDがある時だけメニューに出る):
+FreeBSDがある時だけメニューに出る。
+UbuntuでU.shの`-u`を済ませていれば、もう入っているので要らない):
 
 ```key
 grep -q 'label zroot' /etc/grub.d/40_custom || cat >> /etc/grub.d/40_custom <<'EOF'
