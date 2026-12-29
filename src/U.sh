@@ -5056,7 +5056,10 @@ EOF
             # あればそれも SSD の root から外れる）
             dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | sort > /tmp/img_only0.$TMP_LABEL
             echo "apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY"
-            env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY < /dev/null
+            if ! env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $RESCUE_IMG_ONLY < /dev/null; then
+                # 土台（RAM-*-base）は nouveau を止めて nvidia で描く形なので、描画の側が無いと X（lightdm）が出ない（2026-12-29）
+                echo "-u: $RESCUE_IMG_ONLY: not installed (${RESCUE_GB}GB-rescue: no X?). : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+            fi
             dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | sort > /tmp/img_only1.$TMP_LABEL
         fi
         if [ "$RESCUE_IMG_PURGE" ]; then # イメージを作る間だけ外す（下で戻す）
