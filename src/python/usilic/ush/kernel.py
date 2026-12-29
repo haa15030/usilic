@@ -483,8 +483,18 @@ def nvidia_module(env, log, module, out):
     out('dkms autoinstall -k ' + module)
     system.stream(['dkms', 'autoinstall', '-k', module], out)
     # Ubuntuはnvidia.ko.zst、Debianはnvidia-current-open.ko.xz(名前を変えて入れる)
-    built = [n for n in system.listdir('/lib/modules/%s/updates/dkms' % module)
-             if n.startswith('nvidia.ko') or n.startswith('nvidia-current')]
+    built = nvidia_built(system, module)
+    if not built:
+        # 配布のカーネル(brd、項目1600)では、nvidia_none_kernelがSSDのモジュールを消した後もdkmsは「installed」と覚えていて、
+        # autoinstallは何もしない(2026-12-29、Debian 13の-uで「not built」になり、nouveauを止めた土台にnvidiaが無く
+        # Xが出なかった)。--forceで入れ直す
+        _, status = system.shell('dkms status -k %s 2>/dev/null' % module, cwd='/')
+        for line in status.splitlines():
+            m = re.match(r'^(nvidia[^/,\s]*)[/,]\s*([^,\s]+)', line)
+            if m:
+                out('dkms install --force %s/%s -k %s' % (m.group(1), m.group(2), module))
+                system.stream(['dkms', 'install', '--force', '%s/%s' % (m.group(1), m.group(2)), '-k', module], out)
+        built = nvidia_built(system, module)
     if not built:
         log.add('-u: /lib/modules/%s/updates/dkms/nvidia.ko: not built (dkms).' % module)
         nvidia_make_log(env, log)
@@ -681,6 +691,12 @@ def trim_base(env, gb, loop0, out):
                 system.run(['rm', '-rf', '%s/%s' % (loop0, x)])
 
 
+def nvidia_built(system, module, root=''):
+    """moduleのnvidiaのモジュール(Ubuntuはnvidia.ko.zst、Debianはnvidia-current-open.ko.xz)。"""
+    return [n for n in system.listdir('%s/lib/modules/%s/updates/dkms' % (root, module))
+            if n.startswith('nvidia.ko') or n.startswith('nvidia-current')]
+
+
 def nvidia_base_files(env, gb, module, root, out):
     """Debianで純正nvidiaを使う時の、土台(root)の側: rescueの大きさはnouveauで描くのでnvidiaのモジュールとGSPを外し、
     それ以外はnouveauを止める(nvidia_module()の説明)。"""
@@ -691,9 +707,11 @@ def nvidia_base_files(env, gb, module, root, out):
         system.shell('rm -f %s/usr/lib/modules/%s/updates/dkms/nvidia* %s/usr/lib/firmware/nvidia/*/gsp_*'
                      % (root, module, root), cwd='/')
         system.run(['depmod', '-b', root, module])
-    else:
+    elif nvidia_built(system, module, root + '/usr'):
         system.makedirs(root + '/etc/modprobe.d')
         system.write_text(root + NOUVEAU_CONF, NOUVEAU_OFF)
+    else:  # nvidiaが組み立てられなかった: nouveauを止めると何も描けない(2026-12-29)
+        out('%s: no nvidia module, nouveau' % module)
 
 
 def base_path(env, label):

@@ -33469,6 +33469,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      `env.nvidia_na`、`zfs_base`の失敗を`nvidia_configure`で拾う、
      RESCUE_IMG_ONLYの失敗をログへ)。確かめたこと: nv-pci.cの直しを
      FakeSystemで(引数4つで直り、3つで何もしない)、tests.test_ush・test_rescue。
+   - nv-pci.cの直しで組み立てが通った後の`-u`も、土台ごとに
+     「nvidia.ko: not built (dkms)」になった。`nvidia_none_kernel`がSSDの配布の
+     カーネルのnvidiaのモジュールを消した後、brd(項目1600)の土台は同じ配布の
+     カーネルを使うが、dkmsは「installed」と覚えていて`autoinstall`が何もしない。
+     それでも`nvidia_base_files`がnouveauを止める設定を書くので、nvidiaもnouveauも
+     無い土台になる(2度目の`-u`の4GB-rescueでlightdmが出なかったのもこれと見ている)。
+     `nvidia_module`は組み立てられていなければ`dkms status`のnvidiaを
+     `dkms install --force`で入れ直し、`nvidia_base_files`は土台にnvidiaの
+     モジュールがある時だけnouveauを止める。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の
