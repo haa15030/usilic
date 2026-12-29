@@ -33457,6 +33457,18 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      RAMDISKの上(`ON_RAMDISK`)だけにした。上のrescueをSTRAGEへ置く変更も同じく
      RAMDISKの上だけにした(`-u`はDEBIAN区画の`/opt`のrescueを使うので、外付けSSDの
      `-u`がSTRAGEへ置くと「not created」になるところだった)。
+   - **上の`-u`・`-r`・`-m`の直しは、初めU.shにだけ入れていて効いていなかった**。
+     `-u`はNONE-KERNELでPython版(ush.py、項目1600)に渡し、`-r`もrc.localから
+     ush.pyが動く。ユーザーの実機で「USBの外付けSSD」の直しが入ったU.shでも止めが
+     出たことで気づいた。Python版へ移した: save.py(USBメモリの止めと、rescueを
+     STRAGEへ置くのはRAMDISKの上だけ)、boot.py(rescueは新しい方、`fstab_add`)、
+     usb.py(`-m`がFSTAB_ADDを引き継ぐ)、kernel.py(`nvidia_pci_resize`は
+     `/lib/modules/〜/source`のpci.hの`int __must_check pci_resize_resource(`の
+     「,」を数える、`nvidia_configure`は全部のカーネル、`nvidia_module`は
+     `nvidia_na`なら飛ばす)、update.py(`nvidia_base`のapt-cache policyと
+     `env.nvidia_na`、`zfs_base`の失敗を`nvidia_configure`で拾う、
+     RESCUE_IMG_ONLYの失敗をログへ)。確かめたこと: nv-pci.cの直しを
+     FakeSystemで(引数4つで直り、3つで何もしない)、tests.test_ush・test_rescue。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の

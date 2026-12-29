@@ -211,8 +211,9 @@ def save_host(env, log, option, args, out):
     if (not env.on_ubuntu or env.on_ramdisk) and strage == env.mnt_debian and new_host != rescue:
         log.add("%s: %s: Strage-area needed ('. U -a'). Without it, only %s can be saved." % (option, new_host, rescue))
         return False
-    # rescue-USB(DEBIAN区画がUSBメモリ)でSTRAGEが無い: 遅すぎるので、先にSTRAGEを設定してもらう
-    if strage == env.mnt_debian and new_host == rescue and on_usb(env):
+    # rescue-USB(DEBIAN区画がUSBメモリ)でSTRAGEが無い: 遅すぎるので、先にSTRAGEを設定してもらう。RAMDISKの上だけ
+    # (2026-12-29、USBの外付けSSDに入れ直したDebian 13の-uが、STRAGEがまだ無いのでここで止まった。直接のユーザー報告)
+    if env.on_ramdisk and strage == env.mnt_debian and new_host == rescue and on_usb(env):
         message = "%s: %s: on a USB memory, Strage-area needed (too slow without it). Type '. U -a', then '. U %s %s'." \
             % (option, new_host, option, name)
         out(message)
@@ -245,8 +246,12 @@ def save_host(env, log, option, args, out):
             if len(f) >= 6 and f[5] == '/':
                 root_used = int(f[2])
         img_kb = tmpfs_size(env, root_used) * 11 // 10  # ルートシステム長の1.1倍
-    # 保存先: rescueはDEBIAN区画(-mでUSBへそのまま写り、STRAGEが無くても起動できる)、それ以外はSTRAGE
-    dst = env.mnt_debian + '/opt' if new_host == rescue else env.opt_dir(strage)
+    # 保存先: rescueはDEBIAN区画(-mでUSBへそのまま写り、STRAGEが無くても起動できる)、それ以外はSTRAGE。ただしrescue-USB
+    # (RAMDISKの上でDEBIAN区画がUSBメモリ)でSTRAGEがあれば、rescueもSTRAGEへ(2026-12-29、直接のユーザー依頼「USBメモリは
+    # 容量に乏しく書き込みも非常に遅いのでSTRAGEへ保存してほしい。マシンが替われば起動できないのはやむなしでいい」)。
+    # -rはrescueをDEBIAN区画とSTRAGEの新しい方から展開する
+    rescue_to_strage = new_host == rescue and env.on_ramdisk and strage != env.mnt_debian and on_usb(env)
+    dst = env.mnt_debian + '/opt' if new_host == rescue and not rescue_to_strage else env.opt_dir(strage)
     bld = env.opt_dir(strage) if new_host == rescue and strage != env.mnt_debian else dst
     system.makedirs(dst)
     system.makedirs(bld)

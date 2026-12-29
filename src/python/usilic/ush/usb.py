@@ -252,8 +252,11 @@ def make_usb(env, log, option, args, ask, out):
     if not correct_uuid(env, log, '/mnt/usb/etc/grub.d/40_custom', root, root_part):
         return False
     system.run(['rm', '-f', '/mnt/usb/opt/U.opt', '/mnt/usb/opt/U.diff'])  # U.diffは以前の版が残したもの
-    system.write_text('/mnt/usb/opt/U.opt', 'STRAGE=""\nNEXT%d=%dGB-rescue\nSH=%s\n'
-                      % (env.rescue_gb, env.rescue_gb, env.opt.get('SH', 'bash')))
+    # FSTAB_ADD(boot.fstab_add、複数行のこともある)は引き継ぐ(2026-12-29)
+    m = re.search(r'^FSTAB_ADD="[^"]*"\n?', system.read_text('/opt/U.opt') or '', re.M)
+    system.write_text('/mnt/usb/opt/U.opt', 'STRAGE=""\nNEXT%d=%dGB-rescue\nSH=%s\n%s'
+                      % (env.rescue_gb, env.rescue_gb, env.opt.get('SH', 'bash'),
+                         m.group(0).rstrip('\n') + '\n' if m else ''))
     new_efi_uuid = system.output(['blkid', '-c', '/dev/null', '-s', 'UUID', '-o', 'value', efi_part]).strip()
     if env.on_arch and old_efi_uuid and new_efi_uuid:
         text = system.read_text('/mnt/usb/etc/grub.d/40_custom') or ''

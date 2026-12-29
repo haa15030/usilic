@@ -344,8 +344,11 @@ def zfs_base(env, log, out):
     system.run(['cp', '-p', '/opt/BASE.u', '/opt/BASE.u.bak'])
     purge_to(env, log, 'BASE.u', out)
     out('apt-get install -y --no-install-recommends ' + ' '.join(packages))
+    # zfs-dkmsのライセンスの確認画面で止まらないように。headersを入れるとdkmsがnvidiaも組み立てるので、その失敗は
+    # nvidia_configureで直してやり直す(2026-12-29、6.12.122+deb13-amd64のpci_resize_resourceの4つ目の引数)
     if system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends'] + packages,
-                     out) == 0:  # zfs-dkmsのライセンスの確認画面で止まらないように
+                     out) == 0 or (any(n.startswith('nvidia-') for n in system.listdir('/usr/src'))
+                                   and nvidia_configure(env, log, out)):
         system.run(['rm', '-f', '/opt/BASE.u'])
         output_u(env, log, ['BASE.u'], out)
     else:
@@ -391,6 +394,15 @@ def nvidia_base(env, log, out):
     packages = env.conf('NVIDIA_LIST', '').split()
     if not packages or not nvidia_gpu(system):
         return
+    # aptに無ければnouveauのまま先へ(2026-12-29、直接のユーザー報告: Debian 14(testing)で「E: パッケージ
+    # nvidia-open-kernel-dkms が見つかりません」。testingではnvidiaの物がよく一時的に外れる)
+    if 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', packages[0]]) and \
+            not re.search(r'^\s*Candidate: [^(]', system.output(['env', 'LANG=C', 'apt-cache', 'policy', packages[0]]), re.M):
+        message = '-u: %s: not in apt (nouveau).' % packages[0]
+        out(message)
+        log.add(message)
+        env.nvidia_na = True
+        return
     base = system.read_text('/opt/BASE.u') or ''
     have = set(l.split()[0] for l in base.splitlines() if l.split())
     if all(p in have for p in packages):
@@ -406,7 +418,8 @@ def nvidia_base(env, log, out):
     out('apt-get install -y --no-install-recommends ' + ' '.join(packages))
     if (system.stream(['apt-get', 'install', '-y', '--no-install-recommends'] + packages, out) != 0
             and not nvidia_configure(env, log, out)):
-        log.add('-u: %s: not installed.' % ' '.join(packages))
+        log.add('-u: %s: not installed (nouveau).' % ' '.join(packages))
+        env.nvidia_na = True  # rescueのimgだけでもnouveauで作る(2026-12-29)
         return
     fw = env.conf('NVIDIA_NOUVEAU_FW', '')
     if fw and 'ok installed' in system.output(['dpkg-query', '-W', '-f=${Status}', fw]):
@@ -708,11 +721,14 @@ def update_base(env, log, option, ask, out):
             system.stream(['apt-get', 'install', '-y', 'fakeroot', 'libncurses-dev', 'openssl'], out)
         img_only = env.conf('RESCUE_IMG_ONLY', '').split()
         img_new = []
-        if img_only:  # イメージを作る間だけ入れる(下で外す。RESCUE_NVIDIAのnvidia-driver)
+        if img_only and not getattr(env, 'nvidia_na', False):  # イメージを作る間だけ入れる(下で外す。RESCUE_NVIDIAのnvidia-driver)。
+            # nvidiaが入らなかった時(nvidia_base)はnouveauのまま
             # 下で外すのは、ここで新しく入った物だけ(2026-12-01、autoremoveだと前からの物まで外れた)
             before = _installed_names(system)
-            system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends']
-                          + img_only, out)
+            if system.stream(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '--no-install-recommends']
+                             + img_only, out) != 0:
+                # 土台は nouveau を止めて nvidia で描く形なので、描画の側が無いと X(lightdm)が出ない(2026-12-29)
+                log.add('-u: %s: not installed (%s: no X?).' % (' '.join(img_only), rescue))
             img_new = sorted(_installed_names(system) - before)
         img_purge = env.conf('RESCUE_IMG_PURGE', '').split()
         if img_purge:  # イメージを作る間だけ外す(下で戻す)

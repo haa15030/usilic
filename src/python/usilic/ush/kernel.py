@@ -373,8 +373,18 @@ def nvidia_pci_resize(env, module, out):
     Debian 13のlinux-source 6.12.118では4つ目(除くBAR)が増えていて(stableへ戻された変更)、trixieの550.163.01が
     組み立てられなかった。0は「除くBAR無し」(前と同じ動き)。dkmsは組み立てのたびに/usr/src/nvidia-*から写すので、そこを直す。"""
     system = env.system
-    header = system.read_text('/usr/src/linux-headers-%s/include/linux/pci.h' % module) or ''
-    if not re.search(r'^.*pci_resize_resource\(struct pci_dev \*dev, int i, int size,$', header, re.M):
+    # 配布のカーネルのheadersは2つに分かれていて、pci.hはlinux-headers-*-commonの方(/lib/modules/〜/sourceがそこを指す)。
+    # 宣言は「int __must_check pci_resize_resource(」(6.12.122+deb13)。「,」の数で引数を数える(2026-12-29、配布のカーネルにも
+    # 4つ目が入り、ZFS_LISTのheadersを入れた時のdkmsのnvidiaの組み立てが失敗した。直接のユーザー報告)
+    decl = ''
+    for path in ('/lib/modules/%s/source/include/linux/pci.h' % module, '/lib/modules/%s/build/include/linux/pci.h' % module,
+                 '/usr/src/linux-headers-%s/include/linux/pci.h' % module):
+        header = system.read_text(path)
+        if header is not None:
+            m = re.search(r'^int .*pci_resize_resource\(struct pci_dev[^;]*;', header, re.M)
+            decl = m.group(0) if m else ''
+            break
+    if decl.count(',') != 3:  # 4つでなければ(見つからない時も)何もしない
         return
     for name in system.listdir('/usr/src'):
         path = '/usr/src/%s/nvidia/nv-pci.c' % name
@@ -391,9 +401,8 @@ def nvidia_configure(env, log, out):
     (2026-11-27)。入れ直したnvidia-*(/usr/src/nvidia-*)は直す前の版で、入れる時(postinst)のdkmsの組み立てが6.12.118
     では通らない(2026-11-27の失敗そのものはgccが無かったため。U.shのNVIDIA_LISTにgcc等を足した)。"""
     system = env.system
-    for module in sorted(system.listdir('/lib/modules')):
-        if re.search(r'\+[0-9]+gb$', module):
-            nvidia_pci_resize(env, module, out)
+    for module in sorted(system.listdir('/lib/modules')):  # 配布のカーネルにも(2026-12-29、6.12.122+deb13-amd64)
+        nvidia_pci_resize(env, module, out)
     out('dpkg --configure -a')
     if system.stream(['dpkg', '--configure', '-a'], out) == 0:
         return True
@@ -450,7 +459,7 @@ def nvidia_module(env, log, module, out):
     """_nvidia_module(): 作ったカーネル向けにdkmsで純正ドライバのモジュールを組み立てる(RAM-*-base.gzへ/lib/modulesごと写る)。"""
     system = env.system
     # dkmsではなくNVIDIA_LISTの先頭(nvidia-*dkms*)で見る: GPUが無い機械でも、ZFS(zfs-dkms)だけでdkmsは入る
-    if not env.conf('NVIDIA_LIST', '') or 'ok installed' not in system.output(
+    if not env.conf('NVIDIA_LIST', '') or getattr(env, 'nvidia_na', False) or 'ok installed' not in system.output(
             ['dpkg-query', '-W', '-f=${Status}', env.conf('NVIDIA_LIST', '').split()[0]]):
         return
     # Debianの?GB(rescue)のカーネルはnouveauのまま(2026-11-27、直接のユーザー判断。他は空きに余裕がある)。rescueには

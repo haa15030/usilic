@@ -3,6 +3,7 @@
 起動の時なので、マウントできなくても止めない(イメージが見つからなければ?GB-baseのまま起動する)。
 """
 import os
+import re
 
 from .desktop import dot_files, has_desktop, netplan_ether, put_usilic
 from .fs import fs
@@ -137,15 +138,19 @@ def rc_local_only(env, log, option, out):
     gb = env.ramdisk_gb
     host = env.opt.get('NEXT%d' % gb, '') or '%dGB-base' % gb
     image = ''
-    if not host.endswith('base'):  # rescueはDEBIAN区画だけ、それ以外はSTRAGEを先に探す
+    if not host.endswith('base'):  # rescueはDEBIAN区画とSTRAGEの新しい方、それ以外はSTRAGEを先に探す
         if host == '%dGB-rescue' % gb:
-            candidates = [env.mnt_debian]
+            # rescue-USBでSTRAGEがあれば、-sはrescueをSTRAGEへ置く(2026-12-29、save.py)。両方あれば新しい方(STRAGEの古いものは
+            # 前の版が置いたもの)。STRAGEが無いマシンではDEBIAN区画(USBメモリ)の方
+            found = [p for p in ('%s/%s.img' % (env.opt_dir(place), host) for place in (env.mnt_debian, strage))
+                     if system.exists(p)]
+            if found:
+                image = max(found, key=lambda p: system.mtime(p) or 0)
         else:
-            candidates = [strage, env.mnt_debian]
-        for place in candidates:
-            if system.exists('%s/%s.img' % (env.opt_dir(place), host)):
-                image = '%s/%s.img' % (env.opt_dir(place), host)
-                break
+            for place in (strage, env.mnt_debian):
+                if system.exists('%s/%s.img' % (env.opt_dir(place), host)):
+                    image = '%s/%s.img' % (env.opt_dir(place), host)
+                    break
         if not image:
             message = '-r: %s.img: not exist (booted as %dGB-base).' % (host, gb)
             out(message)
@@ -181,6 +186,7 @@ def rc_local_only(env, log, option, out):
             host = '%dGB-base' % gb
             image = ''
     ramdisk_update_grub(env)  # イメージを展開した後で(イメージの/usr/local/sbinに負けない)
+    fstab_add(env, log, out)  # イメージの/etc/fstabは展開しないので、その後で
     put_commands(env, out)  # 同じく(イメージの中の古いUで上書きされていれば、今のものに)
     dot_files(env, out)
     hosts = '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' % host
@@ -199,6 +205,48 @@ def rc_local_only(env, log, option, out):
         start_rc(env, out, log)
     if has_desktop(env):  # デスクトップのあるホストには、usilicが無ければ入れる
         put_usilic(env, log, '-r', out)
+
+
+def fstab_lines(text):
+    """/opt/U.optのFSTAB_ADD="〜"(複数行のこともある)の行。#の行と空の行は除く。"""
+    m = re.search(r'^FSTAB_ADD="([^"]*)"', text or '', re.M)
+    if not m:
+        return []
+    return [l.strip() for l in m.group(1).splitlines() if l.strip() and not l.strip().startswith('#')]
+
+
+def fstab_add(env, log, out):
+    """-r: /opt/U.optのFSTAB_ADD(/etc/fstabの行、1行に1つ)を/etc/fstabへ足す。同じマウントポイントの行は置き換え、noautoで
+    なければマウントする(2026-12-29、直接のユーザー依頼: 4GB-rescueで録画マシンのディレクトリをcifsでマウントする/etc/fstabの
+    行がベースイメージの中にあって変えにくい。U.optで書き換えられるように)。例(U.opt、複数なら改行で区切る):
+      FSTAB_ADD="//192.168.3.90/rec /mnt/rec cifs rw,user=usilic,pass=U,_netdev,nofail 0 0"
+    """
+    system = env.system
+    lines = fstab_lines(system.read_text('/opt/U.opt'))
+    if not lines:
+        return
+    fstab = (system.read_text('/etc/fstab') or '').splitlines()
+    for line in lines:
+        f = line.split()
+        if len(f) < 4:
+            continue
+        fstab = [l for l in fstab if l.lstrip().startswith('#') or len(l.split()) < 2 or l.split()[1] != f[1]] + [line]
+        out('%s -> /etc/fstab (FSTAB_ADD)' % line)
+        system.makedirs(f[1])
+        if f[2] == 'cifs' and 'ok installed' not in system.output(['dpkg-query', '-W', '-f=${Status}', 'cifs-utils']):
+            out('apt-get install -y cifs-utils')
+            system.stream(['apt-get', 'install', '-y', 'cifs-utils'], out)
+    system.write_text('/etc/fstab', ''.join(l + '\n' for l in fstab))
+    system.run(['systemctl', 'daemon-reload'])
+    for line in lines:
+        f = line.split()
+        if len(f) < 4 or 'noauto' in f[3].split(',') or system.is_mountpoint(f[1]):
+            continue
+        out('mount ' + f[1])
+        if system.run(['timeout', '60', 'mount', f[1]])[0] != 0:  # ネットが無い等。起動は止めない
+            message = '-r: mount %s: failed (FSTAB_ADD).' % f[1]
+            out(message)
+            log.add(message)
 
 
 def _kb(system, command):
