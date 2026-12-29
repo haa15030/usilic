@@ -33478,6 +33478,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      `nvidia_module`は組み立てられていなければ`dkms status`のnvidiaを
      `dkms install --force`で入れ直し、`nvidia_base_files`は土台にnvidiaの
      モジュールがある時だけnouveauを止める。
+   - 確かめたこと(実機): USBの外付けSSDが壊れたので、別のZ390UD(RTX 3050)に
+     Debian 13を入れ直し、wgetしたU.shで`-u`。「sed -i 〜/nv-pci.c」の後で
+     組み立てが通り、4GB-rescueでXfceが出た(ユーザーが確かめた)。BUILDの`-u`の
+     説明の後に、途中のnvidiaのエラーは止めずに待つ、の※を足した。残りは
+     「-o BASE.u -p: not purged: libdw1t64 linux-kbuild-〜 pahole」等の知らせ
+     (ヘッダが要する物なので残るのが正しい)。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の
