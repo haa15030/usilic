@@ -860,6 +860,14 @@ U.sh(`src/U.sh`)は、Debian・Ubuntu・Fedora・openSUSE・Archを土台に、R
 U.shを`/opt`に置く(どれか1つ):
 
 ```key
+sudo apt-get install -y wget
+```
+
+(wgetは「標準システムユーティリティ」に入っている。
+外して入れた時は無いので、先に入れる。
+そのwgetは、U.shの最初の実行が外す(標準システムユーティリティが無い時だけ))
+
+```key
 sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/HEAD/src/U.sh
 ```
 

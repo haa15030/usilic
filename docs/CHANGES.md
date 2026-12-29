@@ -33453,6 +33453,9 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      初めは非公開のためと書いたが、ユーザーの指摘(公開中)で調べ直すと、`master`は
      古いまま(`tcb/`だけ)で`src/U.sh`が無かった。既定のブランチは`mpi-gui-fix`なので、
      既定のブランチを指す`HEAD`に替えた(200が返るのを確かめた)。
+     「標準システムユーティリティ」を外して入れるとwgetが無い(ユーザーの報告)ので、
+     wgetの行の前に`sudo apt-get install -y wget`を足した(U.shは標準システム
+     ユーティリティが無い時、最初の実行でwgetを外す)。
    - BUILD: RTX3050のマシンにDebian 13を入れ直したら、ttyのログインの画面が一瞬
      出てから黒くなった。GRUBの`e`で`modprobe.blacklist=nouveau`を足すと直った
      (ユーザーが確かめた)。その起動だけにする(NONE-KERNELのlightdmはnouveauで描く)
