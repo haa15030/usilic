@@ -383,6 +383,7 @@ UEFIで入れた時は聞かれない(次の「システム時間を UTC に…�
 nouveauがNVIDIAのGPUの画面を引き継いだ所で消えている(2026-12-29、RTX 3050をDPで3440x1440のモニターにつないだマシンのDebian 13。
 `dmesg`ではnouveauの画面(`nouveaudrmfb`)へ移っていて、GSPのfirmware(`firmware-nvidia-graphics`)を外しても同じだった。
 14のテスト版でも同じ)。
+同じモニターでもHDMIにつなぐと、nouveauのままフル解像度で映った(DPの時だけ黒くなる)。
 `/etc/default/grub`には書かない(その起動だけ。
 U.shの`-u`の後のNONE-KERNELのlightdmはnouveauで描くので、止めたままだと出ない)。
 
