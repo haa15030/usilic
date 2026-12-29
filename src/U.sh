@@ -4605,7 +4605,8 @@ _nvidia_pci_resize() { # $1（作ったカーネル）の pci_resize_resource �
     for _h in /lib/modules/$1/source/include/linux/pci.h /lib/modules/$1/build/include/linux/pci.h /usr/src/linux-headers-$1/include/linux/pci.h
     do
         if [ -f $_h ]; then
-            _decl=`sed -n '/^int pci_resize_resource(/,/;/p' $_h | tr -d '\n'`
+            # 「int __must_check pci_resize_resource(」（6.12.122）。1行で終わる宣言もあるので、「;」の行で終える（sed の範囲は次の行から探す）
+            _decl=`awk '/^int .*pci_resize_resource\(struct pci_dev/ {f = 1} f {print} f && /;/ {exit}' $_h | tr -d '\n'`
             break
         fi
     done
