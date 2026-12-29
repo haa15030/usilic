@@ -33445,6 +33445,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      改行で区切る)を`-r`がイメージの展開の後で/etc/fstabへ足し(同じマウント
      ポイントの行は置き換え)、noautoでなければマウントする(`_fstab_add`)。
      `-m`がUSBへ書くU.optにも引き継ぐ。
+   - Debian 13の配布のカーネル6.12.122+deb13-amd64にも`pci_resize_resource`の
+     4つ目の引数が入り、ZFS_LISTのlinux-headersを入れた時のdkmsで
+     nvidia-current-open 550.163.01の組み立てが失敗した(直接のユーザー報告)。
+     `_nvidia_configure`が`_nvidia_pci_resize`を自作のカーネル(+?gb)だけでなく
+     /lib/modulesの全部に当てるようにし、`_zfs_base`の`apt-get install`が失敗した時も
+     nvidiaのdkmsの元があれば`_nvidia_configure`で直してやり直す。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の

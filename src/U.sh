@@ -4526,7 +4526,9 @@ _zfs_base() { # ZFS_LIST を BASE に（2026-11-28）。BASE.u を作った後�
     cp -p /opt/BASE.u /opt/BASE.u.bak
     _output_u BASE.u -p $LINENO
     echo "apt-get install -y --no-install-recommends $ZFS_LIST"
-    if DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $ZFS_LIST; then # zfs-dkms のライセンスの確認画面で止まらないように
+    # zfs-dkms のライセンスの確認画面で止まらないように。headers を入れると dkms が nvidia も組み立てるので、その失敗は
+    # _nvidia_configure で直してやり直す（2026-12-29）
+    if DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $ZFS_LIST || ( [ "`_is_inst dkms`" ] && [ "`ls -d /usr/src/nvidia-* 2>/dev/null`" ] && _nvidia_configure ); then
         rm -f /opt/BASE.u
         _output_u BASE.u $LINENO
     else
@@ -4561,9 +4563,11 @@ _zfs_module() { # $1（作ったカーネル）向けに dkms で ZFS のモジ�
 _nvidia_configure() { # 入れた時の dkms の組み立てが失敗した: nv-pci.c を作ったカーネルに合わせてから、設定をやり直す（2026-11-27）
     # 入れ直した nvidia-*（/usr/src/nvidia-*）は直す前の版で、入れる時（postinst）の dkms の組み立てが 6.12.118 では通らない
     # （2026-11-27 の失敗そのものは gcc が無かったため。NVIDIA_LIST に gcc 等を足した）
+    # 2026-12-29: 配布のカーネルにも（Debian 13 の 6.12.122+deb13-amd64 で同じ「4つ目」が入り、ZFS_LIST の linux-headers を
+    # 入れた時の dkms の nvidia の組み立てが失敗した。直接のユーザー報告）
     local _k
 
-    for _k in `ls /lib/modules | grep '+[0-9]*gb$'`
+    for _k in `ls /lib/modules`
     do
         _nvidia_pci_resize $_k
     done
