@@ -33448,8 +33448,11 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の
-     「〜packages can be upgraded〜」は無視する。`wget`の`raw.githubusercontent.com`は
-     非公開の間は404なので、`scp`の方を先に書き、wgetは「公開した後は」に。
+     「〜packages can be upgraded〜」は無視する。
+   - BUILD: `wget`の`raw.githubusercontent.com/haa15030/usilic/master/src/U.sh`が404。
+     初めは非公開のためと書いたが、ユーザーの指摘(公開中)で調べ直すと、`master`は
+     古いまま(`tcb/`だけ)で`src/U.sh`が無かった。既定のブランチは`mpi-gui-fix`なので、
+     既定のブランチを指す`HEAD`に替えた(200が返るのを確かめた)。
    - 確かめたこと: `bash -n`とFSTAB_ADDを引き継ぐawkのみ。実機は未確認。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。

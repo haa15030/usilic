@@ -750,13 +750,14 @@ BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、Ubuntu�
 #
 ⑧U.shを≪/opt≫に置く(どれか1つ):㊿#
 #
-⑧リポジトリが非公開の間は、別のマシンから <i>scp ~/git/usilic/src/U.sh ≪usilic≫@<IP>:/tmp/</i> で送ってから:㊿#
+⑫  sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/HEAD/src/U.sh㊿#
+#
+⑧(≪HEAD≫は既定のブランチ(今は≪mpi-gui-fix≫)。
+≪master≫は古いままで≪src/U.sh≫が無く、「404 Not Found」になる)㊿#
+#
+⑧別のマシンから送るなら、<i>scp ~/git/usilic/src/U.sh ≪usilic≫@<IP>:/tmp/</i> の後で:㊿#
 #
 ⑫  sudo cp /tmp/U.sh /opt/U.sh㊿#
-#
-⑧リポジトリを公開した後は(非公開の間は「404 Not Found」になる):㊿#
-#
-⑫  sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh㊿#
 #
 ⑧同じSSDのDebian(≪debian≫の区画)に既に置いてあれば、そこから写してもよい:㊿#
 #

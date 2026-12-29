@@ -394,10 +394,10 @@ EOF</code></pre>
 <p>U.sh(<code>src/U.sh</code>)は、Debian・Ubuntu・Fedora・openSUSE・Archを土台に、RAMDISKで動くシステムとrescue-USBを作るスクリプト。マニュアルは<code>src/U_.txt</code>(HELPと同じ書式。<em>. f U</em> で<code>doc/U.epub</code>・<code>doc/U.1</code>になる)の「rescue-USB の作り方」。</p>
 <p><strong>下の2.(setup-debian.sh)より前に</strong>、入れたばかりの環境で、まずU.shを最初に1回実行する。最初の実行が、その時のパッケージの一覧を土台(<code>/opt/DEBIAN.u</code>)として記録するので、2.でデスクトップ等を入れた後だと土台が大きくなりすぎて、<code>-u</code>の途中で「No space left on device」になる。2.のsetup-debian.shは、<code>-u</code>が4GB-rescueの中で実行するので、ここでは行わない。</p>
 <p>U.shを<code>/opt</code>に置く(どれか1つ):</p>
-<p>リポジトリが非公開の間は、別のマシンから <em>scp ~/git/usilic/src/U.sh <code>usilic</code>@&lt;IP&gt;:/tmp/</em> で送ってから:</p>
-<pre id="k47" class="key"><code>sudo cp /tmp/U.sh /opt/U.sh</code></pre>
-<p>リポジトリを公開した後は(非公開の間は「404 Not Found」になる):</p>
-<pre id="k48" class="key"><code>sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh</code></pre>
+<pre id="k47" class="key"><code>sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/HEAD/src/U.sh</code></pre>
+<p>(<code>HEAD</code>は既定のブランチ(今は<code>mpi-gui-fix</code>)。<code>master</code>は古いままで<code>src/U.sh</code>が無く、「404 Not Found」になる)</p>
+<p>別のマシンから送るなら、<em>scp ~/git/usilic/src/U.sh <code>usilic</code>@&lt;IP&gt;:/tmp/</em> の後で:</p>
+<pre id="k48" class="key"><code>sudo cp /tmp/U.sh /opt/U.sh</code></pre>
 <p>同じSSDのDebian(<code>debian</code>の区画)に既に置いてあれば、そこから写してもよい:</p>
 <pre id="k49" class="key"><code>sudo mount /dev/disk/by-partlabel/debian /mnt &amp;&amp; sudo cp /mnt/opt/U.sh /opt/U.sh &amp;&amp; sudo umount /mnt</code></pre>
 <p>続けて:</p>
@@ -1100,10 +1100,10 @@ EOF</code></pre>
 <p class="lead"><a href="#k46">続けて</a></p>
 <pre class="key"><code>update-grub</code></pre>
 <p class="from"><a href="#s16">1. インストーラー ＞ rescue-USB(U.sh)も作る時</a></p>
-<p class="lead"><a href="#k47">リポジトリが非公開の間は、別のマシンから scp ~/git/usilic/src/U.sh usi…</a></p>
+<p class="lead"><a href="#k47">U.shを/optに置く(どれか1つ):</a></p>
+<pre class="key"><code>sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/HEAD/src/U.sh</code></pre>
+<p class="lead"><a href="#k48">別のマシンから送るなら、scp ~/git/usilic/src/U.sh usilic@&lt;IP&gt;:…</a></p>
 <pre class="key"><code>sudo cp /tmp/U.sh /opt/U.sh</code></pre>
-<p class="lead"><a href="#k48">リポジトリを公開した後は(非公開の間は「404 Not Found」になる):</a></p>
-<pre class="key"><code>sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh</code></pre>
 <p class="lead"><a href="#k49">同じSSDのDebian(debianの区画)に既に置いてあれば、そこから写してもよい:</a></p>
 <pre class="key"><code>sudo mount /dev/disk/by-partlabel/debian /mnt &amp;&amp; sudo cp /mnt/opt/U.sh /opt/U.sh &amp;&amp; sudo umount /mnt</code></pre>
 <p class="lead"><a href="#k50">続けて:</a></p>

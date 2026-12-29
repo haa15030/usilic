@@ -851,16 +851,17 @@ U.sh(`src/U.sh`)は、Debian・Ubuntu・Fedora・openSUSE・Archを土台に、R
 
 U.shを`/opt`に置く(どれか1つ):
 
-リポジトリが非公開の間は、別のマシンから *scp ~/git/usilic/src/U.sh `usilic`@<IP>:/tmp/* で送ってから:
+```key
+sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/HEAD/src/U.sh
+```
+
+(`HEAD`は既定のブランチ(今は`mpi-gui-fix`)。
+`master`は古いままで`src/U.sh`が無く、「404 Not Found」になる)
+
+別のマシンから送るなら、*scp ~/git/usilic/src/U.sh `usilic`@<IP>:/tmp/* の後で:
 
 ```key
 sudo cp /tmp/U.sh /opt/U.sh
-```
-
-リポジトリを公開した後は(非公開の間は「404 Not Found」になる):
-
-```key
-sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh
 ```
 
 同じSSDのDebian(`debian`の区画)に既に置いてあれば、そこから写してもよい:
