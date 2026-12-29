@@ -380,7 +380,9 @@ UEFIで入れた時は聞かれない(次の「システム時間を UTC に…�
 <span style="color:#e95420">インストールの完了</span> ＞ 「システム時間を UTC に設定していますか?」**はい** ＞ [続ける]
 
 ※入れた後の起動で、ttyのログインの画面が一瞬出てから黒くなる時は、<span style="color:#e95420">GNU GRUB</span>のメニューで *e* を押し、`linux`の行の終わり(`quiet`の後ろ)に` modprobe.blacklist=nouveau`を足して *Ctrl+X* で起動する(または別のマシンからsshで入る)。
-nouveauがNVIDIAのGPUの画面を引き継いだ所で消えている(2026-12-29、RTX 3050のマシンのDebian 13)。
+nouveauがNVIDIAのGPUの画面を引き継いだ所で消えている(2026-12-29、RTX 3050をDPで3440x1440のモニターにつないだマシンのDebian 13。
+`dmesg`ではnouveauの画面(`nouveaudrmfb`)へ移っていて、GSPのfirmware(`firmware-nvidia-graphics`)を外しても同じだった。
+14のテスト版でも同じ)。
 `/etc/default/grub`には書かない(その起動だけ。
 U.shの`-u`の後のNONE-KERNELのlightdmはnouveauで描くので、止めたままだと出ない)。
 
