@@ -33484,6 +33484,13 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      説明の後に、途中のnvidiaのエラーは止めずに待つ、の※を足した。残りは
      「-o BASE.u -p: not purged: libdw1t64 linux-kbuild-〜 pahole」等の知らせ
      (ヘッダが要する物なので残るのが正しい)。
+   - 「not purged」の知らせ: 直接のユーザー依頼で直した。packages.pyの`purge_to`は、
+     dpkg --purgeの「X depends on Y」から、外さないもの(記録にあるもの・EXCLUDEの
+     linux-headers等)が要するもの(とそれが要するもの)を`_needed_by_kept`で集め、
+     それは画面に「kept (needed by others)」と出すだけにし、ログの「not purged」には
+     それ以外だけを書く。tests/test_ush.pyのtest_o_record_and_purgeを合わせた。
+     BUILDの※に、nvidiaの最初のエラーと「dpkg: error processing package 〜
+     (--purge)」は害が無いことを足した(ユーザー依頼)。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の

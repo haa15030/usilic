@@ -795,7 +795,10 @@ USBメモリへは、そのrescueの上で <i>. U -m sdX</i>(BIOSでもUEFIで�
 終わりでは≪apt-get clean≫もして、≪/opt≫の空きを作る。㊿#
 #
 ⑧※NVIDIAのGPUがあると、途中でnvidiaの組み立ての「Error! Bad return status for module build」「dpkg: パッケージ nvidia-open-kernel-dkms の処理中にエラーが発生しました」が出ることがあるが、止めずに待つ。
-Debian 13の配布のカーネル(6.12.122)とnvidia(550.163.01)の食い違い(≪pci_resize_resource≫の引数の数)で、続けて「sed -i 〜/nv-pci.c (pci_resize_resource: 4 args)」と出て、U.shが直して組み立て直す(2026-12-29、Z390UD・RTX 3050で4GB-rescueのXfceまで確かめた)。㊿#
+Debian 13の配布のカーネル(6.12.122)とnvidia(550.163.01)の食い違い(≪pci_resize_resource≫の引数の数)で、続けて「sed -i 〜/nv-pci.c (pci_resize_resource: 4 args)」と出て、U.shが直して組み立て直す(2026-12-29、Z390UD・RTX 3050で4GB-rescueのXfceまで確かめた)。
+最初のエラーは直す前の1回目の組み立てのもので、<b>害は無い</b>(直した後の組み立てが通れば、≪/opt/U.log_日付≫にnvidiaの「not installed」「not built」は出ない)。
+同じように、「dpkg: error processing package 〜 (--purge)」「〜 depends on 〜」も害は無い(≪-u≫がパッケージを記録(≪/opt/BASE.u≫)の状態へ戻す時、カーネルのヘッダ等が要するものを外そうとして、dpkgが外さずに残しただけ。
+画面に「kept (needed by others)」と出る)。㊿#
 #
 ⑧※ログインした時の「235 packages can be upgraded. Run 'apt list --upgradable' to see them.」等は無視する(手で <i>apt upgrade</i> 等をしない。
 土台を小さく保つため。

@@ -171,10 +171,41 @@ def purge_to(env, log, record_name, out):
         packages = added(record, current_lines(system))
         tries += 1
     if packages:
-        log.add('-o %s -p: not purged: %s' % (record_name, ' '.join(packages)))
-        for line in sorted(set(l for l in reasons if ' depends on ' in l or 'error processing' in l))[:20]:
-            log.add(line)
+        # 記録に載せないもの(EXCLUDEのlinux-headers・python3等)や記録にあるものが要しているので残ったものは、残るのが正しい
+        # (linux-headersが要するlinux-kbuild・pahole・libdw1t64等)。それが要するものも同じ。ログには、それ以外の残ったものだけ
+        # (2026-12-29、直接のユーザー依頼: Debian 13の-uで毎回「not purged」が出て紛らわしい)
+        needed = _needed_by_kept(packages, reasons)
+        if needed:
+            out('-o %s -p: kept (needed by others): %s' % (record_name, ' '.join(p for p in packages if p in needed)))
+        left = [p for p in packages if p not in needed]
+        if left:
+            log.add('-o %s -p: not purged: %s' % (record_name, ' '.join(left)))
+            for line in sorted(set(l for l in reasons if ' depends on ' in l or 'error processing' in l))[:20]:
+                log.add(line)
     return True
+
+
+def _needed_by_kept(packages, reasons):
+    """dpkg --purgeの「 X depends on Y」から、packages(残ったもの)のうち、外さないもの(packagesに無いX)が要するY、
+    さらにそのYが要するもの(packagesの名前の集合)。名前の「:amd64」は除いて比べる。"""
+    def bare(name):
+        return name.split(':')[0]
+    left = set(bare(p) for p in packages)
+    edges = []
+    for line in reasons:
+        m = re.match(r'^\s*(\S+) depends on (.+?)\.?$', line)
+        if m:
+            for alt in m.group(2).split('|'):
+                edges.append((bare(m.group(1)), bare(alt.strip().split()[0])))
+    needed = set()
+    changed = True
+    while changed:
+        changed = False
+        for user, dep in edges:
+            if dep in left and dep not in needed and (user not in left or user in needed):
+                needed.add(dep)
+                changed = True
+    return set(p for p in packages if bare(p) in needed)
 
 
 def pacman_clean(system):

@@ -214,7 +214,9 @@ class UshTest(unittest.TestCase):
                       held=['kde-b'])
         code, out = run(system, '-o', 'BASE.u', '-p')
         self.assertIn('dpkg --purge sddm kde-a kde-b', out)               # grub・カーネル・python3は外さない
-        self.assertIn('-o BASE.u -p: not purged: kde-b', out)
+        # 外さないもの(x)が要するので残ったものは、ログ(not purged)ではなく画面に「kept」(2026-12-29)
+        self.assertIn('-o BASE.u -p: kept (needed by others): kde-b', out)
+        self.assertNotIn('not purged', out)
         self.assertIn('x depends on kde-b.', out)
         self.assertEqual(system.packages, ['acl', 'bash', 'grub-pc', 'linux-image-6.12', 'python3', 'kde-b'])
         self.assertEqual(system.files['/opt/current.u'], 'acl\t\t\t\nbash\t\t\t\nkde-b\t\t\t\n')
