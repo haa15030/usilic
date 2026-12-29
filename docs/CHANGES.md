@@ -33451,6 +33451,12 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      `_nvidia_configure`が`_nvidia_pci_resize`を自作のカーネル(+?gb)だけでなく
      /lib/modulesの全部に当てるようにし、`_zfs_base`の`apt-get install`が失敗した時も
      nvidiaのdkmsの元があれば`_nvidia_configure`で直してやり直す。
+   - Z390UDのUSBの外付けSSDに入れ直したDebian 13の`-u`が「4GB-rescue: on a USB
+     memory, Strage-area needed」で止まり、4GB-rescue.imgが作られなかった(STRAGEを
+     まだ設定していなかった)。USBメモリの遅さのための止めは、rescue-USBで起動した
+     RAMDISKの上(`ON_RAMDISK`)だけにした。上のrescueをSTRAGEへ置く変更も同じく
+     RAMDISKの上だけにした(`-u`はDEBIAN区画の`/opt`のrescueを使うので、外付けSSDの
+     `-u`がSTRAGEへ置くと「not created」になるところだった)。
    - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
      `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
      Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の

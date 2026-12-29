@@ -3628,7 +3628,9 @@ _save_host() {
     fi
     # rescue-USB（DEBIAN区画がUSBメモリ）でSTRAGEが無い: USBメモリの上で4GBのイメージを作り、控えも置くと1時間以上かかるので、
     # 先にSTRAGEを設定してもらう（STRAGEがあれば、作るのも控えもSTRAGEで、USBメモリへは出来たイメージを1回写すだけ）
-    if [ "$mnt_strage" = "$MNT_DEBIAN" ] && [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && [ "`_on_usb`" ]; then
+    # RAMDISK の上（rescue-USB で起動した時）だけ。USB の外付け SSD に入れた Debian の -u（ON_NONE）は、STRAGE がまだ無くても
+    # 速いので止めない（2026-12-29、Z390UD の外付け SSD に入れ直した Debian 13 の -u がここで止まった。直接のユーザー報告）
+    if [ "$ON_RAMDISK" ] && [ "$mnt_strage" = "$MNT_DEBIAN" ] && [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && [ "`_on_usb`" ]; then
         echo "$1: $_new_host: on a USB memory, Strage-area needed (too slow without it). Type '. U -a', then '. U $1 $2'. : $LINENO" | tee -a /tmp/log.$TMP_LABEL
         return
     fi
@@ -3664,8 +3666,9 @@ _save_host() {
     # ただし rescue-USB（DEBIAN区画がUSBメモリ）でSTRAGEがあれば、rescue もSTRAGEへ（2026-12-29、直接のユーザー依頼「USBメモリは
     # 容量に乏しく書き込みも非常に遅いのでSTRAGEへ保存してほしい。マシンが替われば起動できないのはやむなしでいい」。
     # 8GB-rescue を作って -s したら、STRAGE を設定した後でも USB メモリの /mnt/debian/opt へ写そうとして失敗した）。
-    # -r は rescue をDEBIAN区画とSTRAGEの新しい方から起動する（STRAGEが無いマシンでは USB メモリの方）
-    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && ( [ "$mnt_strage" = "$MNT_DEBIAN" ] || [ ! "`_on_usb`" ] ); then
+    # -r は rescue をDEBIAN区画とSTRAGEの新しい方から起動する（STRAGEが無いマシンでは USB メモリの方）。
+    # RAMDISK の上だけ（-u は DEBIAN区画の /opt の rescue を使う。USB の外付け SSD の -u も DEBIAN区画へ）
+    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && ( [ ! "$ON_RAMDISK" ] || [ "$mnt_strage" = "$MNT_DEBIAN" ] || [ ! "`_on_usb`" ] ); then
         _dst=$MNT_DEBIAN/opt
     else
         _dst=$strage_opt
