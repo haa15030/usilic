@@ -234,12 +234,20 @@ Liveにユーザー`ubuntu`が無いので、rootで直接入れるようにす�
 ※sshの画面で打つ時は、別のマシンの日本語入力を切って(macOSなら「英数」)から打つ。
 日本語入力のままだと、空白や記号が全角で送られ、コマンドにならない(インストーラ等の画面では、全角の空白では「( )」を選べない)。
 
+※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、<span style="color:#e95420">GNU GRUB</span>のメニューで *e* を押し、`linux`の行の`---`の前に` nomodeset`を足して *Ctrl+X*(または *F10*)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。
+
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server** ＞ 最初の画面で *↑* で右上の **[Help]** へ移って *Enter* ＞ *↓* で **Enter shell** ＞ *Enter*。
 出たシェル(root)で:
 
 ```key
+apt-get update
+```
+
+```key
 apt-get install -y ssh
 ```
+
+(`apt-get update`をしないと、ssh が見つからない(Liveのパッケージの一覧は空))
 
 ```key
 ip -4 addr
@@ -319,6 +327,8 @@ ISOは**netinst**(`debian-13.x.0-amd64-netinst.iso`、14のテスト版なら`de
 
 インストーラは**日本語**の**テキストのインストーラ(Install)**で進める。
 選ぶ所は *↑*・*↓* で動いて *Enter*、[戻る]・[続ける]等へは *Tab* で移る。
+
+※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、<span style="color:#e95420">GNU GRUB</span>のメニューで *e* を押し、`linux`の行の`---`の前に` nomodeset`を足して *Ctrl+X*(または *F10*)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。
 
 <span style="color:#e95420">GNU GRUB</span> ＞ **Install** ＞ 「Undefined video mode number: 314 Press <ENTER> to see video modes available, <SPACE> to continue, or wait 30 sec」と出たら(出ない機械もある) *Enter* ＞ 一覧の **VESA** の行の左端の文字(例えば *i* で`1920x1080x32`)を打って *Enter*(**VGA** の行(0〜6)は選ばない。
 下の「注意点(Linux)」)
@@ -683,6 +693,8 @@ sudo reboot
 Desktop版ではなく**Server版**のISO(Desktop版は最小のインストールでもGNOMEが入る)。
 Debianと同じ方(UEFIかBIOS)で起動して入れる。
 
+※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、<span style="color:#e95420">GNU GRUB</span>のメニューで *e* を押し、`linux`の行の`---`の前に` nomodeset`を足して *Ctrl+X*(または *F10*)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。
+
 <span style="color:#e95420">GNU GRUB</span> ＞ **Try or Install Ubuntu Server**
 
 <span style="color:#e95420">Welcome!</span> ＞ **English**
@@ -839,12 +851,17 @@ U.sh(`src/U.sh`)は、Debian・Ubuntu・Fedora・openSUSE・Archを土台に、R
 
 U.shを`/opt`に置く(どれか1つ):
 
+リポジトリが非公開の間は、別のマシンから *scp ~/git/usilic/src/U.sh `usilic`@<IP>:/tmp/* で送ってから:
+
+```key
+sudo cp /tmp/U.sh /opt/U.sh
+```
+
+リポジトリを公開した後は(非公開の間は「404 Not Found」になる):
+
 ```key
 sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh
 ```
-
-(リポジトリを公開した後。
-非公開の間は、別のマシンから *scp ~/git/usilic/src/U.sh `usilic`@<IP>:/tmp/* で送り、*sudo cp /tmp/U.sh /opt/U.sh*)
 
 同じSSDのDebian(`debian`の区画)に既に置いてあれば、そこから写してもよい:
 
@@ -870,6 +887,10 @@ USBメモリへは、そのrescueの上で *. U -m sdX*(BIOSでもUEFIでも起�
 `-u`を付けて始めた時は、土台は一番新しいカーネルで作られているので、やり直さなくてよい(`-u`を付けずに始めた時は、*sudo reboot*で起動し直してから *. U -u*)。
 動いているカーネルは外さないので、`-u`の始めと終わりでも、動いているものと一番新しいもの以外の配布のカーネルを外す(`apt-get autoremove`は1つ前のカーネルを残す決まりなので外れない)。
 終わりでは`apt-get clean`もして、`/opt`の空きを作る。
+
+※ログインした時の「235 packages can be upgraded. Run 'apt list --upgradable' to see them.」等は無視する(手で *apt upgrade* 等をしない。
+土台を小さく保つため。
+最新にするのは上のU.shの最初の実行)。
 
 デスクトップを選んで入れて保存する(`-d`)・名前を付けて保存する(`-s`)・カーネルを自分でビルドする(`-k`)時は、先に *. U -a* でSTRAGE(`storage`)を選ぶ。
 時間・容量の目安とほかのオプションは`src/U_.txt`。

@@ -211,10 +211,16 @@ Liveにユーザー≪ubuntu≫が無いので、rootで直接入れるように
 ⑧※sshの画面で打つ時は、別のマシンの日本語入力を切って(macOSなら「英数」)から打つ。
 日本語入力のままだと、空白や記号が全角で送られ、コマンドにならない(インストーラ等の画面では、全角の空白では「( )」を選べない)。㊿#
 #
+⑧※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、【GNU GRUB】のメニューで <i>e</i> を押し、≪linux≫の行の≪---≫の前に≪ nomodeset≫を足して <i>Ctrl+X</i>(または <i>F10</i>)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。㊿#
+#
 ⑧【GNU GRUB】 ＞ <b>Try or Install Ubuntu Server</b> ＞ 最初の画面で <i>↑</i> で右上の <b>[Help]</b> へ移って <i>Enter</i> ＞ <i>↓</i> で <b>Enter shell</b> ＞ <i>Enter</i>。
 出たシェル(root)で:㊿#
 #
+⑫  apt-get update㊿#
+#
 ⑫  apt-get install -y ssh㊿#
+#
+⑧(≪apt-get update≫をしないと、ssh が見つからない(Liveのパッケージの一覧は空))㊿#
 #
 ⑫  ip -4 addr㊿#
 #
@@ -276,6 +282,8 @@ UEFIのインストーラは、入れる先とは別のディスク(Windowsの�
 #
 ⑧インストーラは<b>日本語</b>の<b>テキストのインストーラ(Install)</b>で進める。
 選ぶ所は <i>↑</i>・<i>↓</i> で動いて <i>Enter</i>、[戻る]・[続ける]等へは <i>Tab</i> で移る。㊿#
+#
+⑧※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、【GNU GRUB】のメニューで <i>e</i> を押し、≪linux≫の行の≪---≫の前に≪ nomodeset≫を足して <i>Ctrl+X</i>(または <i>F10</i>)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。㊿#
 #
 ⑧【GNU GRUB】 ＞ <b>Install</b> ＞ 「Undefined video ｍｏｄｅ number: 314 Press <ENTER> to see video ｍｏｄｅs available, <SPACE> to continue, or wait 30 sec」と出たら(出ない機械もある) <i>Enter</i> ＞ 一覧の <b>VESA</b> の行の左端の文字(例えば <i>i</i> で≪1920x1080x32≫)を打って <i>Enter</i>(<b>VGA</b> の行(0〜6)は選ばない。
 下の「注意点(Linux)」)㊿#
@@ -592,6 +600,8 @@ minimalのISO(≪install-amd64-minimal-….iso≫)で起動し、キーマップ
 ⑧Desktop版ではなく<b>Server版</b>のISO(Desktop版は最小のインストールでもGNOMEが入る)。
 Debianと同じ方(UEFIかBIOS)で起動して入れる。㊿#
 #
+⑧※画面が黒いまま進まない(ログインの画面もインストーラも出ない)時は、【GNU GRUB】のメニューで <i>e</i> を押し、≪linux≫の行の≪---≫の前に≪ nomodeset≫を足して <i>Ctrl+X</i>(または <i>F10</i>)で起動する(2026-12-29、RTX 3050のマシンでUbuntu 26.04のServer版とDebian 14(テスト版)のUSB)。㊿#
+#
 ⑧【GNU GRUB】 ＞ <b>Try or Install Ubuntu Server</b>㊿#
 #
 ⑧【Welcome!】 ＞ <b>English</b>㊿#
@@ -740,10 +750,13 @@ BIOSでは、DebianのGRUB(2.12)はFreeBSDのZFSを読めないので、Ubuntu�
 #
 ⑧U.shを≪/opt≫に置く(どれか1つ):㊿#
 #
-⑫  sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh㊿#
+⑧リポジトリが非公開の間は、別のマシンから <i>scp ~/git/usilic/src/U.sh ≪usilic≫@<IP>:/tmp/</i> で送ってから:㊿#
 #
-⑧(リポジトリを公開した後。
-非公開の間は、別のマシンから <i>scp ~/git/usilic/src/U.sh ≪usilic≫@<IP>:/tmp/</i> で送り、<i>sudo cp /tmp/U.sh /opt/U.sh</i>)㊿#
+⑫  sudo cp /tmp/U.sh /opt/U.sh㊿#
+#
+⑧リポジトリを公開した後は(非公開の間は「404 Not Found」になる):㊿#
+#
+⑫  sudo wget -O /opt/U.sh https://raw.githubusercontent.com/haa15030/usilic/master/src/U.sh㊿#
 #
 ⑧同じSSDのDebian(≪debian≫の区画)に既に置いてあれば、そこから写してもよい:㊿#
 #
@@ -765,6 +778,10 @@ USBメモリへは、そのrescueの上で <i>. U -m sdX</i>(BIOSでもUEFIで�
 ≪-u≫を付けて始めた時は、土台は一番新しいカーネルで作られているので、やり直さなくてよい(≪-u≫を付けずに始めた時は、<i>sudo reboot</i>で起動し直してから <i>. U -u</i>)。
 動いているカーネルは外さないので、≪-u≫の始めと終わりでも、動いているものと一番新しいもの以外の配布のカーネルを外す(≪apt-get autoremove≫は1つ前のカーネルを残す決まりなので外れない)。
 終わりでは≪apt-get clean≫もして、≪/opt≫の空きを作る。㊿#
+#
+⑧※ログインした時の「235 packages can be upgraded. Run 'apt list --upgradable' to see them.」等は無視する(手で <i>apt upgrade</i> 等をしない。
+土台を小さく保つため。
+最新にするのは上のU.shの最初の実行)。㊿#
 #
 ⑧デスクトップを選んで入れて保存する(≪-d≫)・名前を付けて保存する(≪-s≫)・カーネルを自分でビルドする(≪-k≫)時は、先に <i>. U -a</i> でSTRAGE(≪storage≫)を選ぶ。
 時間・容量の目安とほかのオプションは≪src/U_.txt≫。㊿#

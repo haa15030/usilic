@@ -2713,6 +2713,8 @@ make_usb() { # -m)
     _correct_uuid /mnt/usb/etc/grub.d/40_custom $DEBIAN_ROOT_PART $_DST_ROOT_PART || return
     rm -f /mnt/usb/opt/U.opt /mnt/usb/opt/U.diff # U.diff は以前の版が残したもの
     printf 'STRAGE=""\nNEXT%s=%sGB-rescue\nSH=%s\n' $RESCUE_GB $RESCUE_GB $SH > /mnt/usb/opt/U.opt
+    # FSTAB_ADD（_fstab_add、複数行のこともある）は引き継ぐ
+    awk '/^FSTAB_ADD=/ {f = 1} f {print} f && /"$/ && !/^FSTAB_ADD="$/ {f = 0}' /opt/U.opt >> /mnt/usb/opt/U.opt
     _fs $LINENO mount $_DST_EFI_PART /mnt/usb/boot/efi
     _rescue_entry=`_entry_titles /mnt/usb | grep "^RAM-.*+${RESCUE_GB}gb-base$" | tail -n1`
     # BIOS（MBR＋BIOS boot区画）とUEFI（EFI/BOOT/BOOTX64.EFI）の両方。grub.cfg は共用。--no-nvram で今の機械の起動設定には触らない
@@ -3464,11 +3466,15 @@ rc_local_only() { # -r)
     if [ ! "$_next_host" ]; then
         _next_host=${RAMDISK_GB}GB-base
     fi
-    if [ ! "`echo $_next_host | grep base$`" ]; then # ホストのイメージを展開（rescue はDEBIAN区画だけ、それ以外はSTRAGEを先に探す）
-        # rescue は _save_host が必ずDEBIAN区画に置く。STRAGEにあるのは前の版の U.sh が置いた古いもの（使わない）
+    if [ ! "`echo $_next_host | grep base$`" ]; then # ホストのイメージを展開（rescue はDEBIAN区画とSTRAGEの新しい方、それ以外はSTRAGEを先に探す）
+        # rescue は _save_host がDEBIAN区画に置く（rescue-USB でSTRAGEがある時だけSTRAGE、2026-12-29）。両方あれば新しい方
+        # （STRAGEにある古いものは、前の版の U.sh が置いたもの）
         if [ "$_next_host" = "${RAMDISK_GB}GB-rescue" ]; then
             if [ -f $MNT_DEBIAN/opt/$_next_host.img ]; then
                 _img=$MNT_DEBIAN/opt/$_next_host.img
+            fi
+            if [ -f $strage_opt/$_next_host.img ] && ( [ ! "$_img" ] || [ $strage_opt/$_next_host.img -nt "$_img" ] ); then
+                _img=$strage_opt/$_next_host.img
             fi
         elif [ -f $strage_opt/$_next_host.img ]; then
             _img=$strage_opt/$_next_host.img
@@ -3512,6 +3518,7 @@ rc_local_only() { # -r)
         fi
     fi
     _ramdisk_update_grub # イメージを展開した後で（イメージの /usr/local/sbin に負けない）
+    _fstab_add # イメージの /etc/fstab は展開しないので、その後で
     DOT_FILES
     cat <<EOF > /tmp/hosts.$TMP_LABEL
 127.0.0.1	localhost
@@ -3533,6 +3540,48 @@ EOF
         _put_usilic -r
     fi
     cd /opt
+}
+
+_fstab_add() { # -r: /opt/U.opt の FSTAB_ADD（/etc/fstab の行、1行に1つ）を /etc/fstab へ足す。同じマウントポイントの行は置き換える
+    # （2026-12-29、直接のユーザー依頼: 4GB-rescue で録画マシンのディレクトリを cifs でマウントする /etc/fstab の行が
+    # ベースイメージの中にあって変えにくい。U.opt で書き換えられるように）。例（U.opt、複数なら改行で区切る）:
+    #   FSTAB_ADD="//192.168.3.90/rec /mnt/rec cifs rw,user=usilic,pass=U,_netdev,nofail 0 0"
+    # noauto の無い行はここでマウントする（起動の後なので、systemd は fstab を読み終えている）
+    local _line _mp
+
+    if [ ! "$FSTAB_ADD" ]; then
+        return
+    fi
+    echo "$FSTAB_ADD" | while read -r _line
+    do
+        case "$_line" in
+            ""|"#"*) continue ;;
+        esac
+        _mp=`echo "$_line" | awk '{print $2}'`
+        awk -v m="$_mp" '$1 ~ /^#/ || $2 != m' /etc/fstab > /tmp/fstab_add.$TMP_LABEL
+        echo "$_line" >> /tmp/fstab_add.$TMP_LABEL
+        cat /tmp/fstab_add.$TMP_LABEL > /etc/fstab
+        echo "$_line -> /etc/fstab (FSTAB_ADD)"
+        mkdir -p $_mp
+        if [ "`echo "$_line" | awk '{print $3}'`" = cifs ]; then
+            _is_inst cifs-utils +
+        fi
+    done
+    rm -f /tmp/fstab_add.$TMP_LABEL
+    systemctl daemon-reload
+    echo "$FSTAB_ADD" | while read -r _line
+    do
+        case "$_line" in
+            ""|"#"*) continue ;;
+        esac
+        _mp=`echo "$_line" | awk '{print $2}'`
+        if ! echo "$_line" | awk '{print $4}' | tr ',' '\n' | grep -qx noauto && ! mountpoint -q $_mp; then
+            echo "mount $_mp"
+            if ! timeout 60 mount $_mp; then # ネットが無い等。起動は止めない
+                echo "-r: mount $_mp: failed (FSTAB_ADD). : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+            fi
+        fi
+    done
 }
 
 _save_host() {
@@ -3611,8 +3660,12 @@ _save_host() {
         _ram_img_kb=`df | grep \/$ | awk '{print $3}'`
         _ram_img_kb=$((`_tmpfs_size $_ram_img_kb | tail -n1`*11/10)) # ルートシステム長の1.1倍
     fi
-    # 保存先: rescue はDEBIAN区画（-m でUSBへそのまま写り、STRAGEが無くても起動できる）、それ以外はSTRAGE
-    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ]; then
+    # 保存先: rescue はDEBIAN区画（-m でUSBへそのまま写り、STRAGEが無くても起動できる）、それ以外はSTRAGE。
+    # ただし rescue-USB（DEBIAN区画がUSBメモリ）でSTRAGEがあれば、rescue もSTRAGEへ（2026-12-29、直接のユーザー依頼「USBメモリは
+    # 容量に乏しく書き込みも非常に遅いのでSTRAGEへ保存してほしい。マシンが替われば起動できないのはやむなしでいい」。
+    # 8GB-rescue を作って -s したら、STRAGE を設定した後でも USB メモリの /mnt/debian/opt へ写そうとして失敗した）。
+    # -r は rescue をDEBIAN区画とSTRAGEの新しい方から起動する（STRAGEが無いマシンでは USB メモリの方）
+    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && ( [ "$mnt_strage" = "$MNT_DEBIAN" ] || [ ! "`_on_usb`" ] ); then
         _dst=$MNT_DEBIAN/opt
     else
         _dst=$strage_opt
@@ -4363,6 +4416,13 @@ _nvidia_base() { # NVIDIA_LIST（純正ドライバのカーネル側）を BASE
     if [ ! "$NVIDIA_LIST" ] || ! _nvidia_gpu; then
         return
     fi
+    # apt に無ければ nouveau のまま先へ（2026-12-29、直接のユーザー報告: Debian 14（testing）で「E: パッケージ
+    # nvidia-open-kernel-dkms が見つかりません」。testing では nvidia の物がよく一時的に外れる）
+    if [ ! "`_is_inst ${NVIDIA_LIST%% *}`" ] && ! LANG=C apt-cache policy ${NVIDIA_LIST%% *} 2>/dev/null | grep -q '^ *Candidate: [^(]'; then
+        echo "-u: ${NVIDIA_LIST%% *}: not in apt (nouveau). : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+        NVIDIA_NA=y
+        return
+    fi
     for _p in $NVIDIA_LIST
     do
         grep -q "^$_p[[:space:]]" /opt/BASE.u 2>/dev/null || _missing="$_missing $_p"
@@ -4383,7 +4443,8 @@ _nvidia_base() { # NVIDIA_LIST（純正ドライバのカーネル側）を BASE
     _output_u BASE.u -p $LINENO
     echo "apt-get install -y --no-install-recommends $NVIDIA_LIST"
     if ! apt-get install -y --no-install-recommends $NVIDIA_LIST && ! _nvidia_configure; then
-        echo "-u: $NVIDIA_LIST: not installed. : $LINENO" >> /tmp/log.$TMP_LABEL
+        echo "-u: $NVIDIA_LIST: not installed (nouveau). : $LINENO" >> /tmp/log.$TMP_LABEL
+        NVIDIA_NA=y # rescue の img だけでも nouveau で作る（2026-12-29、RTX3050 の Debian 13 で 4GB-rescue.img が出来なかった）
         return
     fi
     if [ "$NVIDIA_NOUVEAU_FW" ] && [ "`_is_inst $NVIDIA_NOUVEAU_FW`" ]; then
@@ -4545,7 +4606,7 @@ _nvidia_pci_resize() { # $1（作ったカーネル）の pci_resize_resource �
 }
 
 _nvidia_module() { # $1（作ったカーネル）向けに dkms で純正ドライバのモジュールを組み立てる（RAM-*-base.gz へ /lib/modules ごと写る）
-    if [ ! "$NVIDIA_LIST" ] || [ ! "`_is_inst dkms`" ]; then
+    if [ ! "$NVIDIA_LIST" ] || [ "$NVIDIA_NA" ] || [ ! "`_is_inst dkms`" ]; then
         return
     fi
     # Debian の ${RESCUE_GB}GB（rescue）のカーネルは nouveau のまま（2026-11-27、直接のユーザー判断。他は空きに余裕がある）。
@@ -4695,6 +4756,7 @@ update_base() { # -u)
     fi
     U_BASE_PURGED=""
     U_BASE_MORE_LATER=""
+    NVIDIA_NA="" # _nvidia_base: nvidia が apt に無い・入らなかった（nouveau のまま）
     _nvidia_off
     _nvidia_base
     _zfs_base
@@ -4989,7 +5051,7 @@ EOF
             apt-get $BUILD_LIST -y
             apt-get install -y fakeroot libncurses-dev openssl
         fi
-        if [ "$RESCUE_IMG_ONLY" ]; then # イメージを作る間だけ入れる（下で外す）
+        if [ "$RESCUE_IMG_ONLY" ] && [ ! "$NVIDIA_NA" ]; then # イメージを作る間だけ入れる（下で外す）。nvidia が入らなかったら nouveau
             # 下で外すのは、ここで新しく入った物だけ（2026-12-01。前は autoremove で、前から入っていて誰も依存していない物が
             # あればそれも SSD の root から外れる）
             dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | sort > /tmp/img_only0.$TMP_LABEL
@@ -5012,7 +5074,7 @@ EOF
             echo "apt-get install -y $RESCUE_IMG_PURGE"
             apt-get install -y $RESCUE_IMG_PURGE
         fi
-        if [ "$RESCUE_IMG_ONLY" ]; then
+        if [ "$RESCUE_IMG_ONLY" ] && [ ! "$NVIDIA_NA" ]; then
             _x=`comm -13 /tmp/img_only0.$TMP_LABEL /tmp/img_only1.$TMP_LABEL | tr '\n' ' '`
             if [ "$_x" ]; then
                 echo "apt-get purge -y $_x"

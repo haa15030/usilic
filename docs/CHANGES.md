@@ -33426,6 +33426,31 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
    - Ubuntu: `GRUB_DISABLE_OS_PROBER=false`の行は初めからコメントで入っている。
      `-u`を済ませていれば、FreeBSDの項目(`40_custom`)は手で足さなくてよい。
 
+1632. **U.sh: nvidiaが取れない時はnouveauで続ける、rescue-USBの-sはSTRAGEへ、U.optのFSTAB_ADD/BUILD: nomodeset等(2026-12-29)**
+   直接のユーザー報告(年末までに終わらず、時々触って気づいた点)への対応:
+   - RTX3050のマシンのDebian 13で`-u`しても4GB-rescue.imgが作られず、やり直すと
+     nvidiaのドライバが入らないと出た。Debian 14でscriptを取ると「E: パッケージ
+     nvidia-open-kernel-dkms が見つかりません」。testingではnvidiaの物がよく一時的に
+     外れる。`_nvidia_base`で、入っておらず`apt-cache policy`に候補が無い時、または
+     入れるのに失敗した時は`NVIDIA_NA`を立ててnouveauのまま続ける(`_nvidia_module`・
+     rescueのimgを作る間だけ入れる`RESCUE_IMG_ONLY`も飛ばす)。Debian 13の方は
+     原因が未確認(`/opt/U.log`・`/opt/dkms-make.log`待ち)。
+   - rescue-USBで8GB-rescueの環境を作って`-s`すると、STRAGEを設定した後でも
+     USBメモリの`/mnt/debian/opt`へ写そうとして失敗した(rescueの保存先はいつも
+     DEBIAN区画だった)。DEBIAN区画がUSB(`_on_usb`)でSTRAGEがあれば、rescueも
+     STRAGEへ置く(ユーザー判断「マシンが替われば起動できないのはやむなし」)。
+     `-r`はrescueをDEBIAN区画とSTRAGEの新しい方から展開する。
+   - 4GB-rescueで録画マシンのディレクトリをcifsでマウントする/etc/fstabの行が
+     ベースイメージの中にあって変えにくい。U.optの`FSTAB_ADD`(1行に1つ、複数は
+     改行で区切る)を`-r`がイメージの展開の後で/etc/fstabへ足し(同じマウント
+     ポイントの行は置き換え)、noautoでなければマウントする(`_fstab_add`)。
+     `-m`がUSBへ書くU.optにも引き継ぐ。
+   - BUILD: Ubuntu 26.04のServer版・Debian 14(testing)のUSBは、RTX3050で
+     `nomodeset`を付けないと画面が黒いまま(GRUBの`e`で足す、3か所に※)。
+     Liveのシェルの`apt-get install -y ssh`の前に`apt-get update`。ログインの時の
+     「〜packages can be upgraded〜」は無視する。`wget`の`raw.githubusercontent.com`は
+     非公開の間は404なので、`scp`の方を先に書き、wgetは「公開した後は」に。
+   - 確かめたこと: `bash -n`とFSTAB_ADDを引き継ぐawkのみ。実機は未確認。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。
    - 1629のログで、pamで最初の起動をやり直した。
