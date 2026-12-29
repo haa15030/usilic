@@ -4598,9 +4598,18 @@ _nvidia_pci_resize() { # $1（作ったカーネル）の pci_resize_resource �
     # Debian 13 の linux-source 6.12.118 では4つ目（除く BAR）が増えていて（stable へ戻された変更）、trixie の 550.163.01 の
     # nv-pci.c が「too few arguments to function 'pci_resize_resource'」で組み立てられなかった。0 は「除く BAR 無し」（前と同じ動き）。
     # dkms は組み立てのたびに /usr/src/nvidia-* から写すので、そこを直す（版が上がって呼び方が変われば sed は何もしない）
-    local _f
+    # 配布のカーネルの headers は2つに分かれていて、pci.h は linux-headers-*-common の方（/lib/modules/$1/source がそこを指す。
+    # 2026-12-29、6.12.122+deb13-amd64 で linux-headers-$1 の方だけを見て、直さなかった）。宣言の「,」の数で引数を数える
+    local _f _h _decl=""
 
-    if ! grep -q 'pci_resize_resource(struct pci_dev \*dev, int i, int size,$' /usr/src/linux-headers-$1/include/linux/pci.h 2>/dev/null; then
+    for _h in /lib/modules/$1/source/include/linux/pci.h /lib/modules/$1/build/include/linux/pci.h /usr/src/linux-headers-$1/include/linux/pci.h
+    do
+        if [ -f $_h ]; then
+            _decl=`sed -n '/^int pci_resize_resource(/,/;/p' $_h | tr -d '\n'`
+            break
+        fi
+    done
+    if [ "`echo "$_decl" | tr -cd ,`" != ",,," ]; then # 4つでなければ（見つからない時も）何もしない
         return
     fi
     for _f in /usr/src/nvidia-*/nvidia/nv-pci.c
