@@ -3508,7 +3508,12 @@ rc_local_only() { # -r)
             else
                 cd /tmp/loop0.$TMP_LABEL
                 # 起動中のRAMDISKのもの（fstab は rc.local が u_root= で書いた）とtar自身は上書きしない。イメージ自体は書き換えない
-                tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces --exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py * | tar xfp - -C / # usilic-py: rc.local が写した DEBIAN区画の新しいもの（項目1587）
+                # 読む側の失敗も知らせる（2026-12-31、SATA の BadCRC・I/O error で一部が読めないまま展開され、lightdm が黒いままだった）
+                { tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces --exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py *; echo $? > /tmp/tar_status.$TMP_LABEL; } | tar xfp - -C / # usilic-py: rc.local が写した DEBIAN区画の新しいもの（項目1587）
+                _tar_status=`cat /tmp/tar_status.$TMP_LABEL 2>/dev/null`
+                if [ "${_tar_status:-0}" != 0 ]; then
+                    echo "-r: $_next_host.img: read error (tar $_tar_status): check the disk and its cable (dmesg: I/O error). : $LINENO" | tee -a /tmp/log.$TMP_LABEL
+                fi
                 cd /opt
                 _fs $LINENO umount /tmp/loop0.$TMP_LABEL
             fi

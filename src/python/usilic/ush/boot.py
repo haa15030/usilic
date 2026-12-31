@@ -179,8 +179,18 @@ def rc_local_only(env, log, option, out):
                 # 起動中のRAMDISKのもの(fstabはrc.localがu_root=で書いた)とtar自身は上書きしない。Python版(usilic-py)も
                 # (rc.localがDEBIAN区画の新しいものを写した後なので。イメージの中のものはイメージを作った時の古いもので、
                 # 直した版を試せなかった。2026-12-12、項目1587)
-                system.shell('tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces '
-                             '--exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py * | tar xfp - -C /', cwd=loop0)
+                # 読む側(tar cf)の失敗も知らせる(2026-12-31、STRAGEのSATAの「BadCRC」「I/O error」で8GB-rescue.imgの一部が
+                # 読めないまま展開され、Xが立ち上がりきらずlightdmが黒いままだった。原因が画面の流れたメッセージにしか無かった)
+                status = env.tmp + '/tar_status'
+                system.shell('{ tar cf - --exclude=etc/fstab --exclude=etc/rc.local --exclude=etc/network/interfaces '
+                             '--exclude=usr/bin/tar --exclude=usr/local/lib/usilic-py *; echo $? > %s; } | tar xfp - -C /'
+                             % status, cwd=loop0)
+                code = (system.read_text(status) or '0').strip()
+                if code != '0':
+                    message = '-r: %s.img: read error (tar %s): check the disk and its cable (dmesg: I/O error).' % (
+                        host, code)
+                    out(message)
+                    log.add(message)
                 fs(env, log, 'umount', loop0)
         else:
             host = '%dGB-base' % gb

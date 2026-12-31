@@ -33511,6 +33511,17 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      条件(RTX 3050・DP・3440x1440)を※に書いた。その後ユーザーがHDMIにつなぎ替えて
      試し、nouveauのままフル解像度で映った(DPの時だけ)ので、※に足した。
    - 確かめたこと: `bash -n`とFSTAB_ADDを引き継ぐawkのみ。実機は未確認。
+   - (2026-12-31)-r: イメージの展開で読む側(`tar cf`)の失敗をログへ。Debian 13の
+     8GB-baseで`setup-debian.sh`の後に`-s`した8GB-rescueで、lightdmが黒いまま(Xの
+     準備の合図を待ち続け、終わる時にnvidia_drmが警告、fbdevの描画が`blocked`)。
+     `nvidia-persistenced`(setup-debian.shが推奨ごと入れる、`-u`の4GB-rescueは
+     `--no-install-recommends`で入らない)を止めても同じ。起動の画面の写真に、
+     STRAGE(sde、ata3)から8GB-rescue.imgを展開する間の`BadCRC`・`I/O error`が
+     あった。イメージが一部読めないまま展開され、Xが立ち上がりきらなかったとみる。
+     パイプの左の終わりの値は捨てられていたので、`{ tar cf - …; echo $? > 〜; }`で
+     取り、0でなければ「read error (tar N): check the disk and its cable」と出して
+     ログへ(Python版のboot.pyとU.sh)。展開は止めない(既に途中まで書いている)。
+     確かめたこと: `bash -n`、試験61件。実機は未確認。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。
    - 1629のログで、pamで最初の起動をやり直した。
