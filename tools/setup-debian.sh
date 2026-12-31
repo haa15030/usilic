@@ -217,6 +217,11 @@ case "$gpu" in
       debian_components
       # nvidia-driverはカーネルのモジュールをDKMSでビルドするので、今のカーネルのヘッダが要る。
       apt_install "linux-headers-$(dpkg --print-architecture)" nvidia-driver firmware-misc-nonfree || die "nvidia-driver を入れられません"
+      # 推奨で入るnvidia-persistenced(GPUを使っていない間も初期化したままにする、計算用)は要らない。RTX 3050・Debian 13の
+      # 8GB-rescueで、起動のたびに90秒で時間切れになっていた(2026-12-31)
+      if systemctl is-enabled nvidia-persistenced >/dev/null 2>&1; then
+        systemctl disable nvidia-persistenced && echo "nvidia-persistenced を止めました(デスクトップでは要らない)"
+      fi
     else
       apt_install ubuntu-drivers-common || die "ubuntu-drivers-common を入れられません"
       if ! dpkg -l 'nvidia-driver-*' 2>/dev/null | grep -q '^ii'; then

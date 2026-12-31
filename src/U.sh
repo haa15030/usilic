@@ -3673,7 +3673,9 @@ _save_host() {
     # 8GB-rescue を作って -s したら、STRAGE を設定した後でも USB メモリの /mnt/debian/opt へ写そうとして失敗した）。
     # -r は rescue をDEBIAN区画とSTRAGEの新しい方から起動する（STRAGEが無いマシンでは USB メモリの方）。
     # RAMDISK の上だけ（-u は DEBIAN区画の /opt の rescue を使う。USB の外付け SSD の -u も DEBIAN区画へ）
-    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && ( [ ! "$ON_RAMDISK" ] || [ "$mnt_strage" = "$MNT_DEBIAN" ] || [ ! "`_on_usb`" ] ); then
+    # 4GB（RESCUE_GB）以外の rescue（8GB-rescue）も、RAMDISK の上でSTRAGEがあればSTRAGEへ（2026-12-31、直接のユーザー依頼。
+    # 内蔵SSDの8GB-rescue が DEBIAN区画へ入っていた。-u が作り -m が写すのは RESCUE_GB の rescue だけなので、それは DEBIAN区画のまま）
+    if [ "$_new_host" = "${RAMDISK_GB}GB-rescue" ] && ( [ ! "$ON_RAMDISK" ] || [ "$mnt_strage" = "$MNT_DEBIAN" ] || ( [ ! "`_on_usb`" ] && [ "$RAMDISK_GB" = "$RESCUE_GB" ] ) ); then
         _dst=$MNT_DEBIAN/opt
     else
         _dst=$strage_opt

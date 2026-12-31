@@ -33522,6 +33522,16 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      取り、0でなければ「read error (tar N): check the disk and its cable」と出して
      ログへ(Python版のboot.pyとU.sh)。展開は止めない(既に途中まで書いている)。
      確かめたこと: `bash -n`、試験61件。実機は未確認。
+     原因はUSBの外付けSSD自体とみられる(ケースはケーブルごと替えて試した、ユーザー)。
+   - (2026-12-31)setup-debian.sh: Debianでnvidia-driverを入れた後、推奨で入る
+     `nvidia-persistenced`を`systemctl disable`する(上の8GB-rescueで起動のたびに
+     90秒で時間切れ。デスクトップでは要らない)。
+   - (2026-12-31)-s: 4GB(RESCUE_GB)以外のrescue(8GB-rescue)も、RAMDISKの上で
+     STRAGEがあればSTRAGEへ(直接のユーザー依頼。Z390UDの内蔵SSD 128GBでは
+     USBでないので、12/29の直しでもDEBIAN区画の/optへ入っていた)。`-u`が作り`-m`が
+     写すのはRESCUE_GBのrescueだけなので、4GB-rescueは内蔵SSDではDEBIAN区画のまま。
+     `-r`は12/29からDEBIAN区画とSTRAGEの新しい方を展開するので変えていない
+     (save.pyとU.sh)。確かめたこと: `bash -n`・`sh -n`、試験61件。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。
    - 1629のログで、pamで最初の起動をやり直した。

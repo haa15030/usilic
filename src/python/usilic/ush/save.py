@@ -250,7 +250,10 @@ def save_host(env, log, option, args, out):
     # (RAMDISKの上でDEBIAN区画がUSBメモリ)でSTRAGEがあれば、rescueもSTRAGEへ(2026-12-29、直接のユーザー依頼「USBメモリは
     # 容量に乏しく書き込みも非常に遅いのでSTRAGEへ保存してほしい。マシンが替われば起動できないのはやむなしでいい」)。
     # -rはrescueをDEBIAN区画とSTRAGEの新しい方から展開する
-    rescue_to_strage = new_host == rescue and env.on_ramdisk and strage != env.mnt_debian and on_usb(env)
+    # 4GB(rescue_gb)以外のrescue(8GB-rescue)も、RAMDISKの上でSTRAGEがあればSTRAGEへ(2026-12-31、直接のユーザー依頼。内蔵SSDの
+    # 8GB-rescueがDEBIAN区画へ入っていた。-uが作り-mが写すのはrescue_gbのrescueだけなので、それはDEBIAN区画のまま)
+    rescue_to_strage = new_host == rescue and env.on_ramdisk and strage != env.mnt_debian and (
+        on_usb(env) or gb != env.rescue_gb)
     dst = env.mnt_debian + '/opt' if new_host == rescue and not rescue_to_strage else env.opt_dir(strage)
     bld = env.opt_dir(strage) if new_host == rescue and strage != env.mnt_debian else dst
     system.makedirs(dst)
