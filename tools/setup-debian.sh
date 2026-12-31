@@ -216,9 +216,16 @@ case "$gpu" in
     if [ "$distro" = debian ]; then
       debian_components
       # nvidia-driverはカーネルのモジュールをDKMSでビルドするので、今のカーネルのヘッダが要る。
-      apt_install "linux-headers-$(dpkg --print-architecture)" nvidia-driver firmware-misc-nonfree || die "nvidia-driver を入れられません"
-      # 推奨で入るnvidia-persistenced(GPUを使っていない間も初期化したままにする、計算用)は要らない。RTX 3050・Debian 13の
-      # 8GB-rescueで、起動のたびに90秒で時間切れになっていた(2026-12-31)
+      apt_install "linux-headers-$(dpkg --print-architecture)" firmware-misc-nonfree || die "nvidia-driver を入れられません"
+      # nvidia-driverは推奨(nvidia-persistenced・nvidia-settings・libnvidia-cfg1・libnvidia-egl-gbm1・CUDA・Vulkan等の17個)
+      # 無しで入れる(-uの4GB-rescueのRESCUE_IMG_ONLYと同じ)。RTX 3050・Debian 13の8GB-rescue(-uのRAMDISKの土台、nvidia-drmの
+      # fbdev=1)で、推奨ごと入れるとXorgが画面を調べる所(Platform probe)でnvidia_modesetのロックを待って回り続け、lightdmが
+      # 黒いままだった。推奨を外すと出た(2026-12-31、ユーザーが確かめた)
+      if ! dpkg-query -W -f='${Status}' nvidia-driver 2>/dev/null | grep -q '^install ok installed$'; then
+        apt-get install -y --no-install-recommends nvidia-driver || die "nvidia-driver を入れられません"
+      fi
+      # 前に推奨ごと入れた時のnvidia-persistenced(GPUを使っていない間も初期化したままにする、計算用)は止める。上の8GB-rescueで、
+      # 起動のたびに90秒で時間切れになっていた(2026-12-31)
       if systemctl is-enabled nvidia-persistenced >/dev/null 2>&1; then
         systemctl disable nvidia-persistenced && echo "nvidia-persistenced を止めました(デスクトップでは要らない)"
       fi

@@ -1007,11 +1007,15 @@ firefoxは、Debianは *apt-get install -y firefox-esr*、Ubuntuは *apt-get ins
 
 | GPU | Debian 13 | Ubuntu |
 |---|---|---|
-| NVIDIA | non-freeを足して(下の※) *apt-get install -y linux-headers-amd64 nvidia-driver firmware-misc-nonfree* | *apt-get install -y ubuntu-drivers-common && ubuntu-drivers install* |
+| NVIDIA | non-freeを足して(下の※) *apt-get install -y linux-headers-amd64 firmware-misc-nonfree && apt-get install -y --no-install-recommends nvidia-driver*(下の※) | *apt-get install -y ubuntu-drivers-common && ubuntu-drivers install* |
 | AMD | non-freeを足して *apt-get install -y firmware-amd-graphics* | 何もしない |
 | Intel | non-freeを足して *apt-get install -y firmware-misc-nonfree* | 何もしない |
 
 ※Debianのnon-free: `/etc/apt/sources.list.d/debian.sources`の`Components:`の行を`Components: main contrib non-free non-free-firmware`にし(古い形の`/etc/apt/sources.list`なら各`deb`行の`main`の後ろを同じに)、*apt-get update*。
+
+※Debianの`nvidia-driver`は推奨(`nvidia-persistenced`・`nvidia-settings`・CUDA・Vulkan等)を入れない。
+推奨ごと入れると、RTX 3050・Debian 13の8GB-rescue(U.shのRAMDISK)で、Xが画面を調べる所で止まってlightdmが黒いままだった(2026-12-31。外すと出た)。
+U.shの4GB-rescueも推奨無しで入れている。
 
 ※NVIDIAは、Xfceに初めてログインした後、端末で *xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false*(合成表示を切る。
 FreeBSDで画面が固まったことがある)。

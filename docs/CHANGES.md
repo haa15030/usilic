@@ -33532,6 +33532,19 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      写すのはRESCUE_GBのrescueだけなので、4GB-rescueは内蔵SSDではDEBIAN区画のまま。
      `-r`は12/29からDEBIAN区画とSTRAGEの新しい方を展開するので変えていない
      (save.pyとU.sh)。確かめたこと: `bash -n`・`sh -n`、試験61件。
+   - (2026-12-31)setup-debian.sh・BUILDの4.: Debianの`nvidia-driver`を
+     `--no-install-recommends`で入れる。上の8GB-rescueのlightdmが黒いままだったのは、
+     ディスクではなくこちらだった(HDDを替え`-e`からやり直しても同じ)。Xorgの
+     ログは`Platform probe … card0`で止まり、Xorgは`R`のまま。sysrqの`l`で、
+     Xorgが画面を調べて閉じた(`close`)時のfbdevの戻し(`drm_fbdev_client_restore`)
+     の中で、nvidia_modesetの`nvkms_ioctl_from_kapi`が`down_read_trylock`を回り
+     続けていた。4GB-rescueもnvidia-drmは`modeset=Y fbdev=Y`で出るので、fbdevだけでは
+     ない。違いは`nvidia-driver`の推奨17個(libnvidia-cfg1・libnvidia-egl-gbm1・
+     libnvidia-allocator1・libcuda1・nvidia-settings・nvidia-persistenced・Vulkan等、
+     `-u`の4GB-rescueは推奨無し)で、8GB-rescueで外して`-s`したらlightdmが出た
+     (ユーザーが確かめた)。17個のどれかまでは絞っていない。GRUBの`e`で
+     `nvidia-drm.fbdev=0`・`nvidia_current_open_drm.fbdev=0`を足しても`Y`のまま
+     (土台が早くに読み込み、modprobe.dの方が使われる)。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。
    - 1629のログで、pamで最初の起動をやり直した。

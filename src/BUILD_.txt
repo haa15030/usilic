@@ -875,11 +875,15 @@ GPUは≪lspci≫で見分ける(違う時は最後に≪--gpu=nvidia≫・≪--
 ⑥<b>4. GPUのドライバ</b>㊿#
 #
 ⑨GPU｜Debian 13｜Ubuntu㊿#
-⑨NVIDIA｜non-freeを足して(下の※) <i>apt-get install -y linux-headers-amd64 nvidia-driver firmware-misc-nonfree</i>｜<i>apt-get install -y ubuntu-drivers-common ＆＆ ubuntu-drivers install</i>㊿#
+⑨NVIDIA｜non-freeを足して(下の※) <i>apt-get install -y linux-headers-amd64 firmware-misc-nonfree ＆＆ apt-get install -y --no-install-recommends nvidia-driver</i>(下の※)｜<i>apt-get install -y ubuntu-drivers-common ＆＆ ubuntu-drivers install</i>㊿#
 ⑨AMD｜non-freeを足して <i>apt-get install -y firmware-amd-graphics</i>｜何もしない㊿#
 ⑨Intel｜non-freeを足して <i>apt-get install -y firmware-misc-nonfree</i>｜何もしない㊿#
 #
 ⑧※Debianのnon-free: ≪/etc/apt/sources.list.d/debian.sources≫の≪Components:≫の行を≪Components: main contrib non-free non-free-firmware≫にし(古い形の≪/etc/apt/sources.list≫なら各≪deb≫行の≪main≫の後ろを同じに)、<i>apt-get update</i>。㊿#
+#
+⑧※Debianの≪nvidia-driver≫は推奨(≪nvidia-persistenced≫・≪nvidia-settings≫・CUDA・Vulkan等)を入れない。
+推奨ごと入れると、RTX 3050・Debian 13の8GB-rescue(U.shのRAMDISK)で、Xが画面を調べる所で止まってlightdmが黒いままだった(2026-12-31。外すと出た)。
+U.shの4GB-rescueも推奨無しで入れている。㊿#
 #
 ⑧※NVIDIAは、Xfceに初めてログインした後、端末で <i>xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false</i>(合成表示を切る。
 FreeBSDで画面が固まったことがある)。㊿#
