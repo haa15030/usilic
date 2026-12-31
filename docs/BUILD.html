@@ -424,6 +424,7 @@ EOF</code></pre>
 <pre id="k55" class="key"><code>sh ~usilic/git/usilic/tools/setup-debian.sh usilic</code></pre>
 <p class="note">※<code>usilic</code>はインストーラで作ったユーザー名。DebianかUbuntuかは<code>/etc/os-release</code>で見分ける。GPUは<code>lspci</code>で見分ける(違う時は最後に<code>--gpu=nvidia</code>・<code>--gpu=amd</code>・<code>--gpu=intel</code>・<code>--gpu=none</code>)。キーボードがjpならjp106にし、Caps LockとCtrlを入れ替える(入れ替えない時は<code>--noswapcaps</code>)。途中で止まったら、同じコマンドをもう一度実行すれば続きから進む。記録は<code>/var/log/usilic-setup.log</code>。</p>
 <p class="note">※終わったら <em>reboot</em> し、6.へ進む(NVIDIAの合成表示はスクリプトが切ってある)。</p>
+<p class="note">※U.shのRAMDISK(<code>?GB-base</code>)の上で実行した時は、そのまま<em>reboot</em>すると入れたものが消えて<code>?GB-base</code>に戻る。先に <em>. U -s rescue</em> で保存する(<code>?GB-rescue.img</code>。既にあれば <em>. U -s rescue .</em> で上書き)。最後に<code>--save</code>を付けると(<code>--save=名前</code>なら <em>. U -s 名前</em>)、スクリプトが保存まで行う。記録(<code>/var/log/usilic-setup.log</code>)も、保存したイメージの中にだけ残る。</p>
 <h3 id="s18">3.〜6.を手で進める</h3>
 <h4 id="s19">3. パッケージ</h4>
 <p>rootで(Ubuntu Server (minimized)なら先に <em>unminimize</em> して <em>y</em>):</p>

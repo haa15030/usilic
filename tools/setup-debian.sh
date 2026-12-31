@@ -1,5 +1,5 @@
 #!/bin/sh
-# setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps]
+# setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps] [--save[=名前]]
 #
 # Debian 13・Ubuntu(26.10等)・Fedora・Arch Linux・openSUSEにusilicを入れる手順(docs/BUILD.mdのLinuxの節の2.〜6.)を、rootで一度に実行する
 # (2026-11-13、直接のユーザー依頼"Debian13はインストール時のTaskselでSSHしか選ばない環境へログイン後、スクリプトで
@@ -23,6 +23,8 @@
 # SDL2は、パッケージのもので日本語入力(fcitx5、D-Bus経由)が使えるので、FreeBSDのようにビルドし直さない。
 # どの段も、済んでいるものは飛ばすので、途中で止まったらもう一度実行すれば続きから進む。
 # 出力は画面と /var/log/usilic-setup.log の両方に残す。
+# U.shのRAMDISK(?GB-base)の上で動かした時は、rebootすると入れたものが消えるので、終わりに「. U -s rescue」で保存するよう
+# 知らせる。--saveを付けると、終わりにそれ(--save=名前なら「. U -s 名前」)まで行う(記録もイメージに入って残る)。
 
 set -u
 
@@ -66,15 +68,28 @@ echo "見つけたOS: ${PRETTY_NAME:-$ID}($distro として進めます)"
 user=""
 gpu=""
 swapcaps=yes
+save=""
 for arg in "$@"; do
   case "$arg" in
     --gpu=*) gpu=${arg#--gpu=} ;;
     --noswapcaps) swapcaps=no ;;
+    --save) save=rescue ;;
+    --save=*) save=${arg#--save=} ;;
     -*) die "知らないオプション: $arg" ;;
     *) user=$arg ;;
   esac
 done
-[ -n "$user" ] || die "使い方: sh setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps]"
+[ -n "$user" ] || die "使い方: sh setup-debian.sh ユーザー名 [--gpu=nvidia|amd|intel|none] [--noswapcaps] [--save[=名前]]"
+# U.shのRAMDISKの上か(-rのカーネルの引数: root=/dev/ram0 … u_gb=8)。そこでは保存しないとrebootで消える
+ramdisk_gb=""
+if grep -q 'root=/dev/ram0' /proc/cmdline 2>/dev/null; then
+  ramdisk_gb=$(sed -n 's/.* u_gb=\([0-9]*\).*/\1/p' /proc/cmdline)
+  [ -n "$ramdisk_gb" ] || ramdisk_gb="?"
+fi
+if [ -n "$save" ]; then
+  [ -n "$ramdisk_gb" ] || die "--save はU.shのRAMDISK(?GB-base)の上でだけ使えます(SSDに入れた時は保存は要りません)"
+  [ -f /usr/local/bin/U ] || die "--save: /usr/local/bin/U がありません(U.shの-uが作ります)"
+fi
 id "$user" >/dev/null 2>&1 || die "ユーザーがありません: $user"
 [ "$user" != root ] || die "rootではなく、インストーラで作ったユーザー名を指定してください"
 home=$(getent passwd "$user" | cut -d: -f6)
@@ -386,13 +401,34 @@ EOF
 fi
 
 say "終わりました"
-if [ "${reboot_needed:-no}" = yes ]; then
+if [ -n "$ramdisk_gb" ]; then
+  # RAMDISKでは、nvidiaは土台が既に使っている(nouveauは止めてある)。rebootすると入れたものは消えて${ramdisk_gb}GB-baseに戻る
+  if [ -n "$save" ]; then
+    say "保存: . U -s $save"
+    if sh /usr/local/bin/U -s "$save"; then
+      echo "保存しました。reboot すると ${ramdisk_gb}GB-$save で起動します(GRUBの一覧で選ぶ)。"
+    fi
+    echo "保存できていない時は、/opt/U.log_$(date +%Y-%m-%d) を見てください(同じ名前が既にある時は . U -s $save . で上書き)。"
+  else
+    echo "!!! RAMDISK(${ramdisk_gb}GB)の上なので、このまま reboot すると入れたものは消えます(${ramdisk_gb}GB-baseに戻る)。"
+    echo "!!! 先に保存してください: . U -s rescue (${ramdisk_gb}GB-rescue.img。既にあれば . U -s rescue . で上書き、別の名前なら . U -s 名前)"
+    echo "!!! (次からは --save を付けると、ここで保存まで行います)"
+  fi
+elif [ "${reboot_needed:-no}" = yes ]; then
   echo "NVIDIAのドライバを入れたので、必ず reboot してください(nouveauから切り替わるのは再起動の時)。"
   echo "UEFIのセキュアブートが有効だと、ドライバの署名の登録(MOK)を再起動の時に聞かれます(docs/BUILD.mdの注意点)。"
 fi
-echo "reboot して、Xfceに $user でログインしてください。"
+if [ -n "$ramdisk_gb" ]; then
+  echo "保存してから reboot し、Xfceに $user でログインしてください。"
+else
+  echo "reboot して、Xfceに $user でログインしてください。"
+fi
 echo "その後: アプリケーション → 設定 → Fcitx 5 の設定 でMozcがあることを確かめ、"
 echo "        usilic はログインすると自動で開きます(閉じた後は アプリケーション → アクセサリー → usilic、docs/BUILD.mdの5.・6.)。"
 echo "音声: パネルに音量のアイコンが無ければ、パネルを右クリック → パネル → 新しいアイテムの追加 → PulseAudio プラグイン。出力先(内蔵・HDMI)は"
 echo "      そのプラグインかpavucontrolで切り換える。HDMIが出ない時は pavucontrol の「設定」でカードの構成を変える。"
-echo "記録: $LOG"
+if [ -n "$ramdisk_gb" ]; then
+  echo "記録: $LOG(RAMDISKの上なので、保存したイメージの中にだけ残る。保存の後の行は入らない)"
+else
+  echo "記録: $LOG"
+fi

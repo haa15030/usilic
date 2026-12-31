@@ -33545,6 +33545,15 @@ CLAUDE.mdの作業ログ(項目1〜332)を、モード別(参照しやすさの�
      (ユーザーが確かめた)。17個のどれかまでは絞っていない。GRUBの`e`で
      `nvidia-drm.fbdev=0`・`nvidia_current_open_drm.fbdev=0`を足しても`Y`のまま
      (土台が早くに読み込み、modprobe.dの方が使われる)。
+   - (2026-12-31)setup-debian.sh: U.shのRAMDISK(`/proc/cmdline`の`root=/dev/ram0`・
+     `u_gb=`)の上で動かした時は、終わりに「このままrebootすると消える、先に
+     `. U -s rescue`」と出す(前は「必ずrebootしてください」だけで、そのままreboot
+     すると?GB-baseに戻る。直接のユーザー指摘)。`--save`(`--save=名前`)で、終わりに
+     `sh /usr/local/bin/U -s 名前`まで行う(既にある名前は上書きしない、`-s`が断る)。
+     `/var/log/usilic-setup.log`もRAMDISKでは保存したイメージの中にだけ残る、と知らせる。
+     BUILDの「2. 3.〜6.をスクリプトで進める」に※を足した。16GB等のrescueも、-dの
+     NVIDIA_DESKTOPは前から推奨無し、setup-debian.shも上で推奨無しにしたので、同じ
+     問題は起きない(GBに依らない)。確かめたこと: `sh -n`と`u_gb=`の取り出しのみ。
 1630. **-g: マスの寸法は字体を標準にして測る、表紙の太字の後にIPAゴシックへ替えると1ドット広かった(2026-12-15)**
    - まっさらなSequoia(pam)で、アイコンから起動した最初の起動だけ、字間が広かった(=pb.png、項目1629)。
    - 1629のログで、pamで最初の起動をやり直した。

@@ -966,6 +966,11 @@ GPUは`lspci`で見分ける(違う時は最後に`--gpu=nvidia`・`--gpu=amd`�
 
 ※終わったら *reboot* し、6.へ進む(NVIDIAの合成表示はスクリプトが切ってある)。
 
+※U.shのRAMDISK(`?GB-base`)の上で実行した時は、そのまま*reboot*すると入れたものが消えて`?GB-base`に戻る。
+先に *. U -s rescue* で保存する(`?GB-rescue.img`。既にあれば *. U -s rescue .* で上書き)。
+最後に`--save`を付けると(`--save=名前`なら *. U -s 名前*)、スクリプトが保存まで行う。
+記録(`/var/log/usilic-setup.log`)も、保存したイメージの中にだけ残る。
+
 ### 3.〜6.を手で進める
 
 #### 3. パッケージ
